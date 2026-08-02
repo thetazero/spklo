@@ -69,7 +69,7 @@ function buildTeamCardProps(team: [PlayerName, PlayerName], engine: Engine) {
 export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
   const [selectedPlayers, setSelectedPlayers] = useState<PlayerName[]>([])
 
-  const availablePlayers = Object.keys(engine.playerState.elos).sort()
+  const availablePlayers = engine.getPlayers().sort()
 
   const matchups = useMemo(() => {
     if (selectedPlayers.length < 4) return []

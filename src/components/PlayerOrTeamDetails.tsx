@@ -16,7 +16,7 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
   const [selectedPlayers, setSelectedPlayers] = useState<PlayerName[]>([])
 
   // Get all available players sorted by name
-  const availablePlayers = Object.keys(engine.playerState.elos).sort()
+  const availablePlayers = engine.getPlayers().sort()
 
   // Filter matches based on selected players
   const filteredMatches = useMemo(() => {
@@ -94,6 +94,7 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
             player={selectedPlayers[0]}
             elo={getPlayerElo(selectedPlayers[0])}
             matchCount={getMatchCount(selectedPlayers[0])}
+            eloStdev={engine.getEloStdev(selectedPlayers[0])}
           />
         )}
 

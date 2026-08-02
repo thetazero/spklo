@@ -17,65 +17,39 @@ interface TooltipData {
 export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   const [tooltip, setTooltip] = useState<TooltipData | null>(null)
 
+  // WHR fills in `smoothedElos`: the rating each player is judged to have had at
+  // that moment once the *whole* history is known. That is the curve worth
+  // plotting. Elo has no such thing, so fall back to the rating it went into the
+  // match with, plus a trailing point for the last update it applied.
+  const smoothed = allMatches.some(match => match.smoothedElos)
+
   const eloHistory = useMemo(() => {
     if (selectedPlayers.length === 0 || allMatches.length === 0) {
       return []
     }
 
-    if (selectedPlayers.length === 1) {
-      // Single player ELO history
-      const player = selectedPlayers[0]
-      const history: number[] = []
+    const eloAt = (match: MatchAnalysis, player: PlayerName): number =>
+      match.smoothedElos?.[player] ?? match.beforeElos[player] ?? 500
+    const eloAfter = (match: MatchAnalysis, player: PlayerName): number =>
+      eloAt(match, player) + (match.eloChanges.get(player) || 0)
 
-      // Filter matches for this player
-      const playerMatches = allMatches.filter(match =>
-        match.winTeam.has(player) || match.loseTeam.has(player)
-      )
-
-      for (const match of playerMatches) {
-        history.push(match.beforeElos[player] || 500)
-      }
-
-      // Add final data point showing elo after the last match
-      if (playerMatches.length > 0) {
-        const lastMatch = playerMatches[playerMatches.length - 1]
-        const lastBeforeElo = lastMatch.beforeElos[player] || 500
-        const lastEloChange = lastMatch.eloChanges.get(player) || 0
-        history.push(lastBeforeElo + lastEloChange)
-      }
-
-      return history
-    }
-
-    // Team ELO history (sum of individual ELOs)
-    const [player1, player2] = selectedPlayers
-    const history: number[] = []
-
-    // Filter matches for this team
-    const teamMatches = allMatches.filter(match =>
-      (match.winTeam.has(player1) && match.winTeam.has(player2)) ||
-      (match.loseTeam.has(player1) && match.loseTeam.has(player2))
+    const players = selectedPlayers.slice(0, 2)
+    // One player: every match they played. Two: only the ones they played
+    // together, charted as the team's combined rating.
+    const relevant = allMatches.filter(match =>
+      players.every(p => match.winTeam.has(p)) || players.every(p => match.loseTeam.has(p))
     )
+    if (relevant.length === 0) return []
 
-    for (const match of teamMatches) {
-      const elo1 = match.beforeElos[player1] || 500
-      const elo2 = match.beforeElos[player2] || 500
-      history.push(elo1 + elo2)
+    const history = relevant.map(match =>
+      players.reduce((sum, p) => sum + eloAt(match, p), 0)
+    )
+    if (!smoothed) {
+      const last = relevant[relevant.length - 1]
+      history.push(players.reduce((sum, p) => sum + eloAfter(last, p), 0))
     }
-
-    // Add final data point showing elo after the last match
-    if (teamMatches.length > 0) {
-      const lastMatch = teamMatches[teamMatches.length - 1]
-      const lastElo1 = lastMatch.beforeElos[player1] || 500
-      const lastElo2 = lastMatch.beforeElos[player2] || 500
-      const eloChange1 = lastMatch.eloChanges.get(player1) || 0
-      const eloChange2 = lastMatch.eloChanges.get(player2) || 0
-
-      history.push((lastElo1 + eloChange1) + (lastElo2 + eloChange2))
-    }
-
     return history
-  }, [selectedPlayers, allMatches])
+  }, [selectedPlayers, allMatches, smoothed])
 
   if (eloHistory.length === 0) return null
 
@@ -100,7 +74,8 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
 
   // Calculate points for the line
   const points = eloHistory.map((elo, index) => {
-    const x = marginLeft + (index / (eloHistory.length - 1)) * chartWidth
+    // A single-match history has no span to spread over; pin it to the left edge.
+    const x = marginLeft + (eloHistory.length > 1 ? index / (eloHistory.length - 1) : 0) * chartWidth
     const y = marginTop + chartHeight - ((elo - chartMin) / chartRange) * chartHeight
     return { x, y, elo, matchIndex: index }
   })
@@ -121,8 +96,16 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
 
   return (
     <div className="bg-gray-800 rounded-lg shadow-md p-6 mb-8">
-      <div className="flex justify-between items-center mb-4">
+      <div className="mb-4">
         <h2 className="text-2xl font-bold text-gray-100">ELO Over Time For {selectedPlayers.join(', ')}</h2>
+        {smoothed && (
+          // Worth flagging, because the match table below shows something else:
+          // the rating each player carried *into* the match, which is what its
+          // win probability was computed from.
+          <p className="text-sm text-gray-400 mt-1">
+            Whole-history fit — every later result revises these too.
+          </p>
+        )}
       </div>
       <div className="overflow-x-auto">
         <svg width={width} height={height} className="text-gray-100">

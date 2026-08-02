@@ -1,5 +1,5 @@
 import type { Match } from '../engine/types'
-import { Engine, type EngineConfig, type MatchAnalysis } from '../engine/main'
+import { createRatingEngine, type EngineConfig, type MatchAnalysis } from '../engine/main'
 import {
   computeSummaryStats,
   computeCalibrationBuckets,
@@ -74,7 +74,10 @@ export function runSplitEval(
   name = 'model',
   minGames = 0,
 ): EvalReport {
-  const engine = new Engine(config)
+  // Note: `finalize()` is deliberately not called. It re-fits the ratings the UI
+  // displays using the whole history; the metrics here only use the prediction
+  // each match was scored with *before* its result was known.
+  const engine = createRatingEngine(config)
   // The engine emits per-seed debug lines via console.log; silence them for the
   // batch run (we score many configs) and restore afterwards so the report prints.
   const realLog = console.log
