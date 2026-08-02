@@ -9,7 +9,7 @@ interface TeamRankingsProps {
 export function TeamRankings({ engine }: TeamRankingsProps) {
   const columns = [
     { header: 'Team ELO', type: 'number' as const },
-    { header: 'Games together', type: 'number' as const },
+    { header: 'Matches together', type: 'number' as const },
   ]
 
   const rows = Array.from(engine.pairMatchCounts.entries())
@@ -33,7 +33,7 @@ export function TeamRankings({ engine }: TeamRankingsProps) {
             />
           )
         },
-        // Games together column
+        // Matches together column
         {
           simple: matchCount,
           rendered: <span className="text-gray-400">{matchCount}</span>

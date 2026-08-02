@@ -10,6 +10,9 @@ interface TeamCardProps {
   player1: PlayerInfo
   player2: PlayerInfo
   pairMatchCount: number
+  // Omitted where no match history is available (e.g. hypothetical matchups).
+  wins?: number
+  losses?: number
   totalElo: number
 }
 
@@ -17,6 +20,8 @@ export function TeamCard({
   player1,
   player2,
   pairMatchCount,
+  wins,
+  losses,
   totalElo
 }: TeamCardProps) {
   return (
@@ -50,10 +55,17 @@ export function TeamCard({
         </div>
 
         <div className="text-center">
-          <div className="text-gray-400 text-sm mb-1">Games together</div>
+          <div className="text-gray-400 text-sm mb-1">Matches together</div>
           <div className="text-xl font-semibold text-gray-100">
             {pairMatchCount}
           </div>
+          {wins !== undefined && losses !== undefined && (
+            <div className="text-xs">
+              <span className="text-green-400">{wins}W</span>
+              <span className="text-gray-500"> · </span>
+              <span className="text-red-400">{losses}L</span>
+            </div>
+          )}
         </div>
       </div>
     </div>

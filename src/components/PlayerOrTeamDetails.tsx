@@ -38,6 +38,14 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
     )
   }, [selectedPlayers, matches])
 
+  // Win/loss record over the matches shown above: for one player their whole
+  // history, for two players only the matches they played on the same team.
+  const record = useMemo(() => {
+    const wins = filteredMatches.filter(match =>
+      selectedPlayers.every(player => match.winTeam.has(player))
+    ).length
+    return { wins, losses: filteredMatches.length - wins }
+  }, [filteredMatches, selectedPlayers])
 
   const handlePlayerSelect = (player: PlayerName, shiftKey: boolean) => {
     if (shiftKey) {
@@ -94,6 +102,8 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
             player={selectedPlayers[0]}
             elo={getPlayerElo(selectedPlayers[0])}
             matchCount={getMatchCount(selectedPlayers[0])}
+            wins={record.wins}
+            losses={record.losses}
           />
         )}
 
@@ -110,6 +120,8 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
               matchCount: getMatchCount(selectedPlayers[1])
             }}
             pairMatchCount={getPairMatchCount()}
+            wins={record.wins}
+            losses={record.losses}
             totalElo={getTotalElo()}
           />
         )}
