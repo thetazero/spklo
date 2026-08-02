@@ -17,17 +17,16 @@ interface TooltipData {
 export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   const [tooltip, setTooltip] = useState<TooltipData | null>(null)
 
-  // WHR fills in `smoothedElos`: the rating each player is judged to have had at
-  // that moment once the *whole* history is known. That is the curve worth
-  // plotting. Elo has no such thing, so fall back to the rating it went into the
-  // match with, plus a trailing point for the last update it applied.
-  const smoothed = allMatches.some(match => match.smoothedElos)
-
   const eloHistory = useMemo(() => {
     if (selectedPlayers.length === 0 || allMatches.length === 0) {
       return []
     }
 
+    // WHR fills in `smoothedElos`: the rating each player is judged to have had
+    // at that moment once the *whole* history is known. That is the curve worth
+    // plotting. Elo has no such thing, so fall back to the rating it went into
+    // the match with, plus a trailing point for the last update it applied.
+    const smoothed = allMatches.some(match => match.smoothedElos)
     const eloAt = (match: MatchAnalysis, player: PlayerName): number =>
       match.smoothedElos?.[player] ?? match.beforeElos[player] ?? 500
     const eloAfter = (match: MatchAnalysis, player: PlayerName): number =>
@@ -49,7 +48,7 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
       history.push(players.reduce((sum, p) => sum + eloAfter(last, p), 0))
     }
     return history
-  }, [selectedPlayers, allMatches, smoothed])
+  }, [selectedPlayers, allMatches])
 
   if (eloHistory.length === 0) return null
 
@@ -96,16 +95,8 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
 
   return (
     <div className="bg-gray-800 rounded-lg shadow-md p-6 mb-8">
-      <div className="mb-4">
+      <div className="flex justify-between items-center mb-4">
         <h2 className="text-2xl font-bold text-gray-100">ELO Over Time For {selectedPlayers.join(', ')}</h2>
-        {smoothed && (
-          // Worth flagging, because the match table below shows something else:
-          // the rating each player carried *into* the match, which is what its
-          // win probability was computed from.
-          <p className="text-sm text-gray-400 mt-1">
-            Whole-history fit — every later result revises these too.
-          </p>
-        )}
       </div>
       <div className="overflow-x-auto">
         <svg width={width} height={height} className="text-gray-100">
