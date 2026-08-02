@@ -15,24 +15,34 @@ export interface SplitMetrics {
   players: PlayerStats[]
 }
 
+/**
+ * Metrics over one subset of the match history, plus the per-match log losses
+ * that produced them. The losses are kept so two configs can be compared
+ * *paired* (match by match) rather than by their averages alone — see
+ * `pairedDelta`.
+ */
+export interface EvalView {
+  /** Experience threshold this view applied (0 = every match scored). */
+  minGames: number
+  /** Indices into the full match list, ascending. Config-independent. */
+  indices: number[]
+  /** -ln(p) for each scored match, aligned with `indices`. */
+  logLosses: number[]
+  metrics: SplitMetrics
+}
+
 export interface EvalReport {
   name: string
-  splitRatio: number
-  splitIndex: number
   totalMatches: number
-  /** Experience filter: a match is only *scored* if every player had at least
-   * this many games before it. 0 = score everything. The model still trains on
-   * every match regardless — this only changes which matches count toward metrics. */
-  minGames: number
-  /** How many matches actually got scored after the experience filter. */
-  scoredTrain: number
-  scoredTest: number
-  /** Metrics over the first `splitRatio` of matches (the tuning/warm-up set). */
-  train: SplitMetrics
-  /** Metrics over the held-out last `1 - splitRatio` of matches. Optimize this. */
-  test: SplitMetrics
-  /** Metrics over the full dataset (what the live Stats page currently shows). */
-  overall: SplitMetrics
+  /** Every match, scored prequentially. The honest whole-dataset objective. */
+  all: EvalView
+  /**
+   * Only matches where all four players already had >= `minGames` prior games.
+   * Same predictions, fewer of them — it drops the cold-start noise that
+   * dominates a debutant's first results. Blind to how a config treats
+   * newcomers, which is exactly why both views are always reported.
+   */
+  experienced: EvalView
 }
 
 /**
@@ -58,21 +68,40 @@ function metricsFor(matches: MatchAnalysis[]): SplitMetrics {
   }
 }
 
+function viewFor(analyzed: MatchAnalysis[], minPrior: number[], minGames: number): EvalView {
+  const indices: number[] = []
+  for (let i = 0; i < analyzed.length; i++) {
+    if (minPrior[i] >= minGames) indices.push(i)
+  }
+  const scored = indices.map(i => analyzed[i])
+  return {
+    minGames,
+    indices,
+    logLosses: scored.map(m => -Math.log(m.expectedWinProbability)),
+    metrics: metricsFor(scored),
+  }
+}
+
 /**
- * Run the engine over all matches in chronological order, then score the tuning
- * split (first `splitRatio`) and the held-out split (the rest) separately.
+ * Run the engine over every match in chronological order and score all of them.
  *
- * The model still updates on every match — the test slice is *prequential*: each
- * test prediction was made before its own outcome was seen, so it is genuinely
- * out-of-sample even though the ratings keep learning. This mirrors exactly how
- * the live app scores itself, just partitioned into train vs. held-out.
+ * There is no train/test split, because there is nothing to hold out: the eval
+ * is **prequential**. Every prediction in `MatchAnalysis.expectedWinProbability`
+ * was recorded before that match's own result reached the model, so *every*
+ * match is already an out-of-sample prediction. Splitting only threw away
+ * sample size — it did not buy independence the sequential scan hadn't already
+ * given us.
+ *
+ * What a split cannot protect against either way is selection bias: pick the
+ * winner of a leaderboard scored on this dataset and you have tuned on this
+ * dataset. `pairedDelta` is the honest guard there — it says whether a
+ * candidate's edge is bigger than the run-to-run noise.
  */
-export function runSplitEval(
+export function runEval(
   matches: Match[],
   config: EngineConfig,
-  splitRatio = 0.8,
   name = 'model',
-  minGames = 0,
+  minGames = 5,
 ): EvalReport {
   // Note: `finalize()` is deliberately not called. It re-fits the ratings the UI
   // displays using the whole history; the metrics here only use the prediction
@@ -89,29 +118,77 @@ export function runSplitEval(
     console.log = realLog
   }
 
-  const splitIndex = Math.floor(matches.length * splitRatio)
-  // Score only matches where every player already had >= minGames prior games.
-  // The model still learned from all of them; we just don't grade the ones whose
-  // ratings hadn't converged (debuts, near-debuts) — that's rating noise, not skill.
   const minPrior = computeMinPriorGames(matches)
-  const scored = (i: number) => minPrior[i] >= minGames
-
-  const trainMatches = analyzed.filter((_, i) => i < splitIndex && scored(i))
-  const testMatches = analyzed.filter((_, i) => i >= splitIndex && scored(i))
-  const overallMatches = minGames > 0 ? analyzed.filter((_, i) => scored(i)) : analyzed
 
   return {
     name,
-    splitRatio,
-    splitIndex,
     totalMatches: matches.length,
-    minGames,
-    scoredTrain: trainMatches.length,
-    scoredTest: testMatches.length,
-    train: metricsFor(trainMatches),
-    test: metricsFor(testMatches),
-    overall: metricsFor(overallMatches),
+    all: viewFor(analyzed, minPrior, 0),
+    experienced: viewFor(analyzed, minPrior, minGames),
   }
+}
+
+export interface PairedDelta {
+  /** mean(candidate loss) - mean(baseline loss) over the shared matches. Negative = better. */
+  meanDelta: number
+  /** Half-width of the 95% CI on `meanDelta` (paired, normal approximation). */
+  halfWidth95: number
+  /** Matches the two configs were compared on. */
+  n: number
+  /** True when the whole CI sits below zero — a real improvement, not noise. */
+  significant: boolean
+}
+
+/**
+ * Compare two configs match-by-match on the same slice. The per-match losses are
+ * highly correlated across configs (both find the same blowouts easy and the
+ * same upsets hard), so pairing cancels most of the variance and detects far
+ * smaller true differences than comparing two independent averages would.
+ *
+ * This replaces the old multi-split robustness run: it answers the same
+ * question ("is this edge real or is it noise?") from one pass over all the
+ * data instead of four passes over overlapping subsets.
+ */
+export function pairedDelta(candidate: EvalView, base: EvalView): PairedDelta {
+  const baseByIndex = new Map(base.indices.map((idx, k) => [idx, base.logLosses[k]]))
+  const deltas: number[] = []
+  candidate.indices.forEach((idx, k) => {
+    const b = baseByIndex.get(idx)
+    if (b !== undefined) deltas.push(candidate.logLosses[k] - b)
+  })
+
+  const n = deltas.length
+  if (n < 2) return { meanDelta: 0, halfWidth95: 0, n, significant: false }
+
+  const mean = deltas.reduce((a, b) => a + b, 0) / n
+  const variance = deltas.reduce((a, d) => a + (d - mean) ** 2, 0) / (n - 1)
+  const halfWidth95 = 1.96 * Math.sqrt(variance / n)
+
+  return {
+    meanDelta: mean,
+    halfWidth95,
+    n,
+    significant: Math.abs(mean) > halfWidth95,
+  }
+}
+
+/**
+ * Average log loss over each chronological chunk of the scored matches. A
+ * diagnostic, not an objective: it shows whether the model is still improving
+ * as history accumulates, or degrading as the player pool turns over.
+ */
+export function chronologicalSegments(view: EvalView, chunks = 4): number[] {
+  const n = view.logLosses.length
+  if (n === 0) return []
+  const out: number[] = []
+  for (let c = 0; c < chunks; c++) {
+    const from = Math.floor((n * c) / chunks)
+    const to = Math.floor((n * (c + 1)) / chunks)
+    if (to <= from) continue
+    const slice = view.logLosses.slice(from, to)
+    out.push(slice.reduce((a, b) => a + b, 0) / slice.length)
+  }
+  return out
 }
 
 export interface NamedConfig {
@@ -119,14 +196,37 @@ export interface NamedConfig {
   config: EngineConfig
 }
 
-/** Run several configs over the same split and sort by held-out log loss (best first). */
+export interface ComparisonRow {
+  report: EvalReport
+  /** Paired delta vs. the reference config on the experienced view (null for the reference itself). */
+  vsBaseExperienced: PairedDelta | null
+  /** Paired delta vs. the reference config on every match. */
+  vsBaseAll: PairedDelta | null
+}
+
+/**
+ * Score several configs over the same matches, each against `baseName` as the
+ * reference, sorted by log loss on the experienced view (best first).
+ */
 export function compareConfigs(
   matches: Match[],
   configs: NamedConfig[],
-  splitRatio = 0.8,
-  minGames = 0,
-): EvalReport[] {
-  return configs
-    .map(({ name, config }) => runSplitEval(matches, config, splitRatio, name, minGames))
-    .sort((a, b) => a.test.summary.avgLogLoss - b.test.summary.avgLogLoss)
+  minGames = 5,
+  baseName = configs[0]?.name,
+): ComparisonRow[] {
+  const reports = configs.map(({ name, config }) => runEval(matches, config, name, minGames))
+  const base = reports.find(r => r.name === baseName)
+
+  return reports
+    .map(report => ({
+      report,
+      vsBaseExperienced:
+        base && base !== report ? pairedDelta(report.experienced, base.experienced) : null,
+      vsBaseAll: base && base !== report ? pairedDelta(report.all, base.all) : null,
+    }))
+    .sort(
+      (a, b) =>
+        a.report.experienced.metrics.summary.avgLogLoss -
+        b.report.experienced.metrics.summary.avgLogLoss,
+    )
 }

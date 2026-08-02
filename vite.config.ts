@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -5,4 +6,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   base: '/spklo/',
+  test: {
+    // `.claude/worktrees/` holds full checkouts of other branches; without this,
+    // `vitest run src/eval/eval.test.ts` matches their copies too and prints a
+    // second, stale eval report.
+    exclude: ['**/node_modules/**', '**/dist/**', '.claude/**'],
+  },
 })
