@@ -88,7 +88,7 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
 
   return (
     <div className="max-w-4xl mx-auto">
-      <div className="bg-gray-800 rounded-lg shadow-md p-6 mb-8">
+      <div className="bg-gray-800 rounded-lg shadow-md p-4 sm:p-6 mb-6 sm:mb-8">
         <PlayerSelector
           availablePlayers={availablePlayers}
           selectedPlayers={selectedPlayers}
@@ -135,7 +135,7 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
       {/* Match History */}
       {selectedPlayers.length > 0 && filteredMatches.length > 0 && (
         <div>
-          <h2 className="text-2xl font-bold text-gray-100 mb-4">
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-100 mb-4">
             Match History ({filteredMatches.length} matches)
           </h2>
           <MatchTable matches={filteredMatches} selectedPlayers={selectedPlayers} />

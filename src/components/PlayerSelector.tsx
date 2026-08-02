@@ -16,8 +16,8 @@ export function PlayerSelector({
   maxPlayers = 2
 }: PlayerSelectorProps) {
   return (
-    <div className="mb-6">
-      <h3 className="text-lg font-semibold text-gray-100 mb-3">
+    <div className="mb-4 sm:mb-6">
+      <h3 className="text-base sm:text-lg font-semibold text-gray-100 mb-3">
         Select Players ({selectedPlayers.length}/{maxPlayers})
       </h3>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mb-4">
@@ -31,7 +31,7 @@ export function PlayerSelector({
               onClick={(e) => onPlayerSelect(player, e.shiftKey)}
               disabled={isDisabled}
               className={`
-                px-3 py-2 rounded text-sm font-medium transition-colors
+                min-h-11 px-3 py-2 rounded text-sm font-medium transition-colors truncate
                 ${isSelected
                   ? 'bg-blue-600 text-white'
                   : isDisabled
@@ -49,7 +49,7 @@ export function PlayerSelector({
       {selectedPlayers.length > 0 && (
         <button
           onClick={onClear}
-          className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 text-sm"
+          className="w-full sm:w-auto min-h-11 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 text-sm"
         >
           Clear Selection
         </button>
