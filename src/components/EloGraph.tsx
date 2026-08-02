@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import type { PlayerName } from '../engine/types'
 import type { MatchAnalysis } from '../engine/main'
 
@@ -16,6 +16,8 @@ interface TooltipData {
 
 export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   const [tooltip, setTooltip] = useState<TooltipData | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(800)
 
   const eloHistory = useMemo(() => {
     if (selectedPlayers.length === 0 || allMatches.length === 0) {
@@ -50,6 +52,20 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
     return history
   }, [selectedPlayers, allMatches])
 
+  // Draw the chart at whatever width the container actually has, so it never
+  // forces the page to scroll sideways on a phone.
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+
+    const update = () => setWidth(Math.max(260, el.clientWidth))
+    update()
+
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [eloHistory.length])
+
   if (eloHistory.length === 0) return null
 
   const minElo = Math.min(...eloHistory)
@@ -62,12 +78,25 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   const chartRange = chartMax - chartMin
 
   // SVG dimensions
-  const width = 800
-  const height = 300
-  const marginLeft = 60
-  const marginRight = 20
+  const isNarrow = width < 500
+  const height = isNarrow ? 220 : 300
+  const marginRight = isNarrow ? 10 : 20
   const marginTop = 20
-  const marginBottom = 40
+  const marginBottom = isNarrow ? 36 : 40
+
+  const tickFontSize = isNarrow ? 10 : 12
+  const labelFontSize = isNarrow ? 11 : 14
+  const pointRadius = isNarrow ? 3.5 : 5
+
+  // Reserve enough room on the left for the rotated axis label plus the widest
+  // tick label, so they never overlap on a narrow screen.
+  const axisLabelX = isNarrow ? 11 : 15
+  const yTickChars = Math.max(
+    String(Math.round(chartMin)).length,
+    String(Math.round(chartMax)).length
+  )
+  const marginLeft = Math.round(axisLabelX + 9 + 8 + yTickChars * tickFontSize * 0.62)
+
   const chartWidth = width - marginLeft - marginRight
   const chartHeight = height - marginTop - marginBottom
 
@@ -82,24 +111,43 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   // Create path for the line
   const pathData = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
 
-  // Y-axis ticks (5 ticks)
-  const yTicks = Array.from({ length: 5 }, (_, i) => {
-    const value = chartMin + (chartRange * i) / 4
+  // Y-axis ticks
+  const yTickCount = isNarrow ? 4 : 5
+  const yTicks = Array.from({ length: yTickCount }, (_, i) => {
+    const value = chartMin + (chartRange * i) / (yTickCount - 1)
     const y = marginTop + chartHeight - ((value - chartMin) / chartRange) * chartHeight
     return { value, y }
   })
 
-  // X-axis ticks (show every ~10th match or fewer if not many matches)
-  const xTickInterval = Math.max(1, Math.floor(eloHistory.length / 10))
+  // X-axis ticks (fewer labels when there is less room for them)
+  const xTickTarget = isNarrow ? 5 : 10
+  const xTickInterval = Math.max(1, Math.floor(eloHistory.length / xTickTarget))
   const xTicks = points.filter((_, i) => i % xTickInterval === 0 || i === eloHistory.length - 1)
 
   return (
-    <div className="bg-gray-800 rounded-lg shadow-md p-6 mb-8">
+    <div className="bg-gray-800 rounded-lg shadow-md p-4 sm:p-6 mb-6 sm:mb-8">
       <div className="flex justify-between items-center mb-4">
-        <h2 className="text-2xl font-bold text-gray-100">ELO Over Time For {selectedPlayers.join(', ')}</h2>
+        <h2 className="text-lg sm:text-2xl font-bold text-gray-100 break-words">
+          ELO Over Time For {selectedPlayers.join(', ')}
+        </h2>
       </div>
-      <div className="overflow-x-auto">
-        <svg width={width} height={height} className="text-gray-100">
+      <div ref={containerRef} className="w-full">
+        <svg
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          className="text-gray-100 max-w-full touch-manipulation"
+        >
+          {/* Tapping the background dismisses the tooltip on touch devices */}
+          <rect
+            x={0}
+            y={0}
+            width={width}
+            height={height}
+            fill="transparent"
+            onClick={() => setTooltip(null)}
+          />
+
           {/* Y-axis */}
           <line
             x1={marginLeft}
@@ -141,12 +189,12 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
                 opacity="0.2"
               />
               <text
-                x={marginLeft - 10}
+                x={marginLeft - 8}
                 y={tick.y}
                 textAnchor="end"
                 alignmentBaseline="middle"
                 fill="currentColor"
-                fontSize="12"
+                fontSize={tickFontSize}
               >
                 {Math.round(tick.value)}
               </text>
@@ -166,10 +214,10 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
               />
               <text
                 x={point.x}
-                y={height - marginBottom + 20}
+                y={height - marginBottom + 18}
                 textAnchor="middle"
                 fill="currentColor"
-                fontSize="12"
+                fontSize={tickFontSize}
               >
                 {point.matchIndex + 1}
               </text>
@@ -186,41 +234,56 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
             strokeLinejoin="round"
           />
 
-          {/* Data points */}
-          {points.map((point, i) => (
-            <circle
-              key={i}
-              cx={point.x}
-              cy={point.y}
-              r="5"
-              fill="#60a5fa"
-              stroke="#1e3a8a"
-              strokeWidth="1"
-              style={{ cursor: 'pointer' }}
-              onMouseEnter={() => setTooltip({
-                x: point.x,
-                y: point.y,
-                matchNumber: point.matchIndex + 1,
-                elo: point.elo
-              })}
-              onMouseLeave={() => setTooltip(null)}
-            />
-          ))}
+          {/* Data points. The transparent circle is an enlarged touch target. */}
+          {points.map((point, i) => {
+            const showTooltip = () => setTooltip({
+              x: point.x,
+              y: point.y,
+              matchNumber: point.matchIndex + 1,
+              elo: point.elo
+            })
+
+            return (
+              <g key={i}>
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={isNarrow ? 12 : 10}
+                  fill="transparent"
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={showTooltip}
+                  onMouseLeave={() => setTooltip(null)}
+                  onClick={showTooltip}
+                />
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={pointRadius}
+                  fill="#60a5fa"
+                  stroke="#1e3a8a"
+                  strokeWidth="1"
+                  pointerEvents="none"
+                />
+              </g>
+            )
+          })}
 
           {/* Tooltip */}
           {tooltip && (() => {
             // Position tooltip to the left if too close to right edge
-            const tooltipWidth = 140
-            const tooltipHeight = 50
+            const tooltipWidth = 120
+            const tooltipHeight = 44
             const showOnLeft = tooltip.x + tooltipWidth + 10 > width - marginRight
-            const tooltipX = showOnLeft ? tooltip.x - tooltipWidth - 10 : tooltip.x + 10
+            const rawX = showOnLeft ? tooltip.x - tooltipWidth - 10 : tooltip.x + 10
+            const tooltipX = Math.max(2, Math.min(rawX, width - tooltipWidth - 2))
 
             // Position tooltip above if too close to bottom
             const showAbove = tooltip.y + tooltipHeight > height - marginBottom
-            const tooltipY = showAbove ? tooltip.y - tooltipHeight - 10 : tooltip.y - 40
+            const rawY = showAbove ? tooltip.y - tooltipHeight - 10 : tooltip.y - 40
+            const tooltipY = Math.max(2, Math.min(rawY, height - tooltipHeight - 2))
 
             return (
-              <g>
+              <g pointerEvents="none">
                 {/* Tooltip background */}
                 <rect
                   x={tooltipX}
@@ -234,8 +297,8 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
                 />
                 {/* Tooltip text */}
                 <text
-                  x={tooltipX + 5}
-                  y={tooltipY + 15}
+                  x={tooltipX + 6}
+                  y={tooltipY + 17}
                   fill="#e5e7eb"
                   fontSize="12"
                   fontWeight="bold"
@@ -243,8 +306,8 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
                   Match #{tooltip.matchNumber}
                 </text>
                 <text
-                  x={tooltipX + 5}
-                  y={tooltipY + 30}
+                  x={tooltipX + 6}
+                  y={tooltipY + 33}
                   fill="#e5e7eb"
                   fontSize="12"
                 >
@@ -256,23 +319,21 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
 
           {/* Axis labels */}
           <text
-            x={width / 2}
-            y={height - 5}
+            x={marginLeft + chartWidth / 2}
+            y={height - 4}
             textAnchor="middle"
             fill="currentColor"
-            fontSize="14"
+            fontSize={labelFontSize}
             fontWeight="bold"
           >
             Match Number
           </text>
           <text
-            x={-height / 2}
-            y={15}
             textAnchor="middle"
             fill="currentColor"
-            fontSize="14"
+            fontSize={labelFontSize}
             fontWeight="bold"
-            transform={`rotate(-90, 15, ${height / 2})`}
+            transform={`translate(${axisLabelX}, ${marginTop + chartHeight / 2}) rotate(-90)`}
           >
             ELO Rating
           </text>

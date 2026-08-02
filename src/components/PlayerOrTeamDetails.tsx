@@ -38,6 +38,14 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
     )
   }, [selectedPlayers, matches])
 
+  // Win/loss record over the matches shown above: for one player their whole
+  // history, for two players only the matches they played on the same team.
+  const record = useMemo(() => {
+    const wins = filteredMatches.filter(match =>
+      selectedPlayers.every(player => match.winTeam.has(player))
+    ).length
+    return { wins, losses: filteredMatches.length - wins }
+  }, [filteredMatches, selectedPlayers])
 
   const handlePlayerSelect = (player: PlayerName, shiftKey: boolean) => {
     if (shiftKey) {
@@ -80,7 +88,7 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
 
   return (
     <div className="max-w-4xl mx-auto">
-      <div className="bg-gray-800 rounded-lg shadow-md p-6 mb-8">
+      <div className="bg-gray-800 rounded-lg shadow-md p-4 sm:p-6 mb-6 sm:mb-8">
         <PlayerSelector
           availablePlayers={availablePlayers}
           selectedPlayers={selectedPlayers}
@@ -94,6 +102,8 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
             player={selectedPlayers[0]}
             elo={getPlayerElo(selectedPlayers[0])}
             matchCount={getMatchCount(selectedPlayers[0])}
+            wins={record.wins}
+            losses={record.losses}
             eloStdev={engine.getEloStdev(selectedPlayers[0])}
           />
         )}
@@ -111,6 +121,8 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
               matchCount: getMatchCount(selectedPlayers[1])
             }}
             pairMatchCount={getPairMatchCount()}
+            wins={record.wins}
+            losses={record.losses}
             totalElo={getTotalElo()}
           />
         )}
@@ -124,7 +136,7 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
       {/* Match History */}
       {selectedPlayers.length > 0 && filteredMatches.length > 0 && (
         <div>
-          <h2 className="text-2xl font-bold text-gray-100 mb-4">
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-100 mb-4">
             Match History ({filteredMatches.length} matches)
           </h2>
           <MatchTable matches={filteredMatches} selectedPlayers={selectedPlayers} />
