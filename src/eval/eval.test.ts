@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import type { Match } from '../engine/types'
 import { loadEvalMatches, type EvalDataset } from './data'
-import { runSplitEval, compareConfigs } from './harness'
+import { runEval, compareConfigs, pairedDelta, chronologicalSegments } from './harness'
 import { formatReport, formatComparison } from './format'
 import { baseline, candidates } from './configs'
 import {
@@ -16,18 +16,19 @@ import type { MatchAnalysis } from '../engine/main'
 /**
  * The offline eval. Run it with:
  *
- *   npm run eval            # both datasets (cached), 80/20 split, full report
+ *   npm run eval            # both datasets (cached), full report + leaderboard
  *   npm run eval:refresh    # re-pull the live sheet, then eval
  *   EVAL_DATASET=old npm run eval
- *   EVAL_SPLIT=0.7 npm run eval
+ *   EVAL_MIN_GAMES=10 npm run eval   # move the "experienced" threshold
  *
- * No preview/dev server required — everything runs in Node via vitest.
+ * Every match is scored — the eval is prequential, so there is nothing to hold
+ * out. See the comment on `runEval` in harness.ts.
  */
 
 const dataset = (process.env.EVAL_DATASET as EvalDataset) || 'both'
-const splitRatio = process.env.EVAL_SPLIT ? Number(process.env.EVAL_SPLIT) : 0.8
-// Default to 5: score only matches where every player already had >=5 prior
-// games. Unfiltered, the held-out set is mostly unconverged-rating noise.
+// Threshold for the second, cold-start-free view of the same predictions. Every
+// match is still scored in the `all` view; this only decides which matches also
+// count toward the "experienced" numbers.
 const minGames = process.env.EVAL_MIN_GAMES ? Number(process.env.EVAL_MIN_GAMES) : 5
 const refresh = process.env.EVAL_REFRESH === '1'
 
@@ -40,24 +41,63 @@ beforeAll(async () => {
 }, 30_000)
 
 describe('eval report', () => {
-  it('prints the baseline train/test report and the config leaderboard', () => {
-    const report = runSplitEval(matches, baseline.config, splitRatio, baseline.name, minGames)
+  it('prints the full-history report and the config leaderboard', () => {
+    const report = runEval(matches, baseline.config, baseline.name, minGames)
     console.log('\n' + formatReport(report, true))
 
-    const leaderboard = compareConfigs(matches, candidates, splitRatio, minGames)
+    const leaderboard = compareConfigs(matches, candidates, minGames, baseline.name)
     console.log('\n' + formatComparison(leaderboard) + '\n')
 
-    // Sanity: the held-out slice is non-empty and metrics are finite.
-    expect(report.test.summary.totalMatches).toBeGreaterThan(0)
-    expect(Number.isFinite(report.test.summary.avgLogLoss)).toBe(true)
+    // Sanity: both views are non-empty and their metrics are finite.
+    expect(report.all.metrics.summary.totalMatches).toBe(matches.length)
+    expect(report.experienced.metrics.summary.totalMatches).toBeGreaterThan(0)
+    expect(Number.isFinite(report.all.metrics.summary.avgLogLoss)).toBe(true)
+    expect(Number.isFinite(report.experienced.metrics.summary.avgLogLoss)).toBe(true)
   }, 600_000)
 
-  it('beats a coin-flip baseline on the training split', () => {
-    const report = runSplitEval(matches, baseline.config, splitRatio, baseline.name)
-    // If the model can't even fit the data it was tuned on, something is wrong.
-    expect(report.train.summary.avgLogLoss).toBeLessThan(BASELINE_LOG_LOSS)
-    expect(report.train.summary.skillScore).toBeGreaterThan(0)
+  it('beats a coin-flip baseline over the whole history', () => {
+    const report = runEval(matches, baseline.config, baseline.name, minGames)
+    expect(report.all.metrics.summary.avgLogLoss).toBeLessThan(BASELINE_LOG_LOSS)
+    expect(report.all.metrics.summary.skillScore).toBeGreaterThan(0)
   }, 600_000)
+})
+
+describe('paired comparison', () => {
+  const view = (indices: number[], logLosses: number[]) =>
+    ({ minGames: 0, indices, logLosses, metrics: null }) as never
+
+  it('reports zero difference against itself', () => {
+    const v = view([0, 1, 2], [0.5, 0.6, 0.7])
+    const d = pairedDelta(v, v)
+    expect(d.meanDelta).toBeCloseTo(0, 12)
+    expect(d.significant).toBe(false)
+    expect(d.n).toBe(3)
+  })
+
+  it('pairs on match index, ignoring matches the other view did not score', () => {
+    const cand = view([0, 1, 5], [0.4, 0.4, 0.4])
+    const base = view([1, 5, 9], [0.5, 0.6, 0.1])
+    const d = pairedDelta(cand, base)
+    expect(d.n).toBe(2) // indices 1 and 5 only
+    expect(d.meanDelta).toBeCloseTo((-0.1 + -0.2) / 2, 12)
+  })
+
+  it('calls a consistent edge significant and a noisy one not', () => {
+    const idx = Array.from({ length: 100 }, (_, i) => i)
+    const base = view(idx, idx.map(() => 0.7))
+    // Every match improves by exactly 0.05 — zero variance, clearly real.
+    const consistent = view(idx, idx.map(() => 0.65))
+    expect(pairedDelta(consistent, base).significant).toBe(true)
+    // Same mean edge, but swamped by alternating ±1 swings.
+    const noisy = view(idx, idx.map((_, i) => 0.65 + (i % 2 === 0 ? 1 : -1)))
+    expect(pairedDelta(noisy, base).significant).toBe(false)
+  })
+
+  it('splits the scored matches into chronological chunks', () => {
+    const v = view([0, 1, 2, 3], [1, 1, 3, 3])
+    expect(chronologicalSegments(v, 2)).toEqual([1, 3])
+    expect(chronologicalSegments(view([], []), 4)).toEqual([])
+  })
 })
 
 describe('metric math', () => {

@@ -1,6 +1,6 @@
 import { BASELINE_LOG_LOSS, type SummaryStats, type CalibrationBucket, type PlayerStats } from './metrics'
 import { formatRelativeDiff, computeRelativeDifference, defaultCalibrationBucketCount } from './metrics'
-import type { EvalReport, SplitMetrics } from './harness'
+import { chronologicalSegments, type ComparisonRow, type EvalReport, type EvalView, type PairedDelta, type SplitMetrics } from './harness'
 
 const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`
 
@@ -40,7 +40,7 @@ function playerTable(players: PlayerStats[]): string[] {
   return lines
 }
 
-function splitBlock(title: string, split: SplitMetrics, verbose: boolean): string[] {
+function metricsBlock(title: string, split: SplitMetrics, verbose: boolean): string[] {
   const lines = [`${title}:`, ...summaryLines(split.summary)]
   if (verbose) {
     lines.push('', '  — calibration —', ...calibrationTable(split.calibration))
@@ -49,45 +49,69 @@ function splitBlock(title: string, split: SplitMetrics, verbose: boolean): strin
   return lines
 }
 
-/** Full human-readable report for a single config, train vs. held-out test. */
+/** `0.6821 0.6604 0.6390 0.6112` — log loss per chronological quarter. */
+function segmentLine(view: EvalView): string {
+  const segs = chronologicalSegments(view)
+  if (segs.length < 2) return ''
+  return `  by quarter (oldest→newest): ${segs.map(s => s.toFixed(4)).join('  ')}`
+}
+
+/** Full human-readable report for a single config over the whole history. */
 export function formatReport(report: EvalReport, verbose = true): string {
-  const heldOut = report.totalMatches - report.splitIndex
-  const filterLine = report.minGames > 0
-    ? `  experience filter: only scoring matches where every player had ≥ ${report.minGames} prior games`
-      + `  →  train ${report.scoredTrain} / test ${report.scoredTest} scored`
-    : null
   const header = [
     '='.repeat(64),
     `  ${report.name}`,
-    `  split ${pct(report.splitRatio, 0)} → train ${report.splitIndex} / test ${heldOut} of ${report.totalMatches} matches`,
-    ...(filterLine ? [filterLine] : []),
+    `  ${report.totalMatches} matches, all scored prequentially (no train/test split)`,
     '='.repeat(64),
   ]
   return [
     ...header,
     '',
-    ...splitBlock('TRAIN (first ' + pct(report.splitRatio, 0) + ')', report.train, verbose),
+    ...metricsBlock('ALL MATCHES', report.all.metrics, verbose),
+    segmentLine(report.all),
     '',
-    ...splitBlock('TEST (held-out last ' + pct(1 - report.splitRatio, 0) + ')  ← optimize this', report.test, verbose),
+    ...metricsBlock(
+      `EXPERIENCED ONLY (every player had ≥ ${report.experienced.minGames} prior games)`,
+      report.experienced.metrics,
+      verbose,
+    ),
+    segmentLine(report.experienced),
     '',
   ].join('\n')
 }
 
+/** `-0.0132 ±0.0041 *` — negative is better, `*` means the CI excludes zero. */
+function deltaCell(d: PairedDelta | null): string {
+  if (!d) return '     — (ref)'
+  const sign = d.meanDelta >= 0 ? '+' : '−'
+  const mark = d.significant ? '*' : ' '
+  return `${sign}${Math.abs(d.meanDelta).toFixed(4)} ±${d.halfWidth95.toFixed(4)}${mark}`
+}
+
 /** One-line-per-config leaderboard, assumed already sorted best-first. */
-export function formatComparison(reports: EvalReport[]): string {
+export function formatComparison(rows: ComparisonRow[]): string {
+  const minGames = rows[0]?.report.experienced.minGames ?? 0
   const lines = [
-    '='.repeat(90),
-    '  CONFIG COMPARISON (sorted by held-out test log loss, best first)',
-    '='.repeat(90),
-    '  rank  config                    test loss  test brier  test acc  test skill  train loss',
-    '  ' + '-'.repeat(86),
+    '='.repeat(104),
+    `  CONFIG COMPARISON (sorted by log loss on matches between players with ≥${minGames} prior games)`,
+    '='.repeat(104),
+    '  rank  config                    exp loss  Δ vs ref (95% CI)   all loss  Δ vs ref (95% CI)   exp acc',
+    '  ' + '-'.repeat(100),
   ]
-  reports.forEach((r, i) => {
-    const t = r.test.summary
+  rows.forEach((row, i) => {
+    const exp = row.report.experienced.metrics.summary
+    const all = row.report.all.metrics.summary
     lines.push(
-      `  ${String(i + 1).padStart(4)}  ${r.name.padEnd(24)}  ${t.avgLogLoss.toFixed(4).padStart(9)}  ${t.brier.toFixed(4).padStart(10)}  ${(t.accuracy * 100).toFixed(1).padStart(7)}%  ${(t.skillScore * 100).toFixed(1).padStart(9)}%  ${r.train.summary.avgLogLoss.toFixed(4).padStart(10)}`,
+      `  ${String(i + 1).padStart(4)}  ${row.report.name.padEnd(24)}  ${exp.avgLogLoss.toFixed(4).padStart(8)}  ${deltaCell(row.vsBaseExperienced).padStart(17)}  ${all.avgLogLoss.toFixed(4).padStart(8)}  ${deltaCell(row.vsBaseAll).padStart(17)}  ${(exp.accuracy * 100).toFixed(1).padStart(6)}%`,
     )
   })
-  lines.push('='.repeat(90))
+  lines.push('  ' + '-'.repeat(100))
+  lines.push(
+    `  Δ is the paired per-match log-loss difference vs. the reference config (negative = better).`,
+    `  "*" = the 95% CI excludes zero, i.e. the difference is larger than the noise.`,
+    `  A config must win BOTH columns to be a real improvement: "exp" is blind to newcomers,`,
+    `  "all" is dominated by them.`,
+  )
+  lines.push('='.repeat(104))
   return lines.join('\n')
 }

@@ -17,8 +17,9 @@ export type EngineConfig = EloConfig | WhrConfig;
  * curve after each result, so a rating reflects everything that happened
  * before *and* after — see src/engine/whr.ts.
  *
- * Tuned with the offline harness (`npm run eval`, 80/20 prequential split,
- * scoring only matches where all four players had >=5 prior games).
+ * Tuned with the offline harness (`npm run eval`), which scores every match
+ * prequentially and reports both all matches and only those between players
+ * with >=5 prior games.
  */
 export const DEFAULT_WHR_CONFIG: WhrConfig = {
     model: "whr",

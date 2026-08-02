@@ -8,14 +8,13 @@ import {
 import type { NamedConfig } from './harness'
 
 /**
- * Configs to evaluate.
- *   npm run eval                              (single 80/20 split, full report)
- *   npx vitest run src/eval/multisplit.test.ts  (robust mean over splits)
- * Both apply the experience filter by default (EVAL_MIN_GAMES=5) — they score
- * only matches where every player already had >=5 prior games, so tuning is not
- * dominated by unconverged-rating noise. Override with EVAL_MIN_GAMES=0 to score
- * everything. Then promote the winner into DEFAULT_WHR_CONFIG in
- * src/engine/main.ts.
+ * Configs to evaluate: `npm run eval`.
+ *
+ * Every match is scored (the eval is prequential — see harness.ts), and the
+ * report gives two views of the same predictions: all matches, and only those
+ * between players with >=5 prior games (EVAL_MIN_GAMES). A candidate has to beat
+ * the reference on both, by more than its 95% CI, before it gets promoted into
+ * DEFAULT_WHR_CONFIG in src/engine/main.ts.
  */
 
 export const baseline: NamedConfig = {
