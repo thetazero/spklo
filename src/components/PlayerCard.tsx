@@ -6,9 +6,11 @@ interface PlayerCardProps {
   matchCount: number
   wins: number
   losses: number
+  /** 1-sigma posterior uncertainty, if the model has one (WHR does, Elo doesn't). */
+  eloStdev?: number
 }
 
-export function PlayerCard({ player, elo, matchCount, wins, losses }: PlayerCardProps) {
+export function PlayerCard({ player, elo, matchCount, wins, losses, eloStdev = 0 }: PlayerCardProps) {
   return (
     <div className="bg-gray-900 rounded-lg p-4 sm:p-6">
       <div className="grid grid-cols-3 gap-3 sm:gap-6">
@@ -21,6 +23,9 @@ export function PlayerCard({ player, elo, matchCount, wins, losses }: PlayerCard
           <div className="text-gray-400 text-xs sm:text-sm mb-1">ELO</div>
           <div className="text-2xl sm:text-3xl font-bold text-blue-400">
             {Math.round(elo)}
+            {eloStdev > 0 && (
+              <span className="text-base font-normal text-gray-500"> ±{Math.round(eloStdev)}</span>
+            )}
           </div>
         </div>
 

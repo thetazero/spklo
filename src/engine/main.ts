@@ -1,118 +1,62 @@
-import type { Match, PlayerName } from "./types.ts";
+import type { Match, MatchAnalysis, RatingEngine } from "./types.ts";
 
-import { calculateChanges } from "./eloChanger.ts";
-import { PlayerEloState } from "./PlayerEloState.ts";
+import { EloEngine, type EloConfig } from "./elo.ts";
+import { WhrEngine, type WhrConfig } from "./whr.ts";
 
-export interface EngineConfig {
-    highK: number;
-    normalK: number;
-    highKMatchCount: number;
-}
+export type { Match, MatchAnalysis, PlayerName, RatingEngine } from "./types.ts";
+export { EloEngine, type EloConfig } from "./elo.ts";
+export { WhrEngine, type WhrConfig, natToElo, ELO_ORIGIN, ELO_PER_NAT } from "./whr.ts";
 
-export interface MatchAnalysis {
-    eloChanges: Map<PlayerName, number>;
-    expectedWinProbability: number;
-    winTeam: Set<PlayerName>;
-    loseTeam: Set<PlayerName>;
-    beforeElos: { [key in PlayerName]: number };
-}
+/** What the pages type their `engine` prop as. Either model satisfies it. */
+export type Engine = RatingEngine;
 
-export class Engine {
-    playerState: PlayerEloState;
-    bceLoss: number;
-    // How many matches each teammate pair has played together. Not a rating
-    // input — just co-occurrence, used by the Teams UI.
-    pairMatchCounts: Map<string, number>;
-    config: EngineConfig;
+export type EngineConfig = EloConfig | WhrConfig;
 
-    constructor(config: EngineConfig) {
-        this.config = config;
-        this.playerState = new PlayerEloState({
-            normalK: config.normalK,
-            highK: config.highK,
-            highKMatchCount: config.highKMatchCount,
-        });
-        this.bceLoss = 0;
-        this.pairMatchCounts = new Map();
-    }
+/**
+ * Whole-History Rating. Unlike Elo, it re-fits every player's entire rating
+ * curve after each result, so a rating reflects everything that happened
+ * before *and* after — see src/engine/whr.ts.
+ *
+ * Tuned with the offline harness (`npm run eval`, 80/20 prequential split,
+ * scoring only matches where all four players had >=5 prior games).
+ */
+export const DEFAULT_WHR_CONFIG: WhrConfig = {
+    model: "whr",
+    // Tuned over a drift x prior sweep scored on BOTH eval objectives, because
+    // they disagree sharply. Judged only on matches between experienced players
+    // (EVAL_MIN_GAMES=5), a very weak debut prior keeps winning — it lets a
+    // newcomer be rated off their own results immediately. Judged on every match,
+    // that same prior is a disaster: it makes the model wildly overconfident
+    // about players it has barely seen, and newcomers are a large share of the
+    // recent data. These values beat the old Elo model on both objectives.
+    driftEloPerStep: 6,
+    priorEloStdev: 200,
+    matchesPerStep: 1,
+    varianceShrink: true,
+    // A cap, not a count: the refit after each match stops as soon as it stops
+    // moving. Leaving it half-converged makes each later refit finish digesting
+    // *earlier* matches, and that movement then shows up in the next match's
+    // `eloChanges` as if the match had caused it.
+    incrementalSweeps: 100,
+    finalSweeps: 100,
+};
 
-    getElo(player: PlayerName): number {
-        return this.playerState.getElo(player);
-    }
+/**
+ * The previous production model, kept as the eval baseline. A per-pair "team
+ * chemistry" adjustment was evaluated and removed: it OVERFIT — lower train
+ * loss but higher held-out loss on matches between rated players.
+ */
+export const DEFAULT_ELO_CONFIG: EloConfig = {
+    model: "elo",
+    normalK: 20.0,
+    highK: 80,
+    highKMatchCount: 10,
+};
 
-    getMatchCount(player: PlayerName): number {
-        return this.playerState.getMatchCount(player);
-    }
+export const DEFAULT_ENGINE_CONFIG: EngineConfig = DEFAULT_WHR_CONFIG;
 
-    getKFactor(player: PlayerName): number {
-        return this.playerState.getKFactor(player);
-    }
-
-    getPairKey(player1: PlayerName, player2: PlayerName): string {
-        return player1 < player2 ? `${player1}:${player2}` : `${player2}:${player1}`;
-    }
-
-    getPairMatchCount(player1: PlayerName, player2: PlayerName): number {
-        return this.pairMatchCounts.get(this.getPairKey(player1, player2)) || 0;
-    }
-
-    getCombinedElo(players: Set<PlayerName>): number {
-        return Array.from(players).reduce((sum, player) => sum + this.getElo(player), 0);
-    }
-
-    analyzeMatch(match: Match): MatchAnalysis {
-        // Assert exactly 2 players per team
-        if (match.winner.size !== 2 || match.loser.size !== 2) {
-            throw new Error(`Expected exactly 2 players per team, got ${match.winner.size} winners and ${match.loser.size} losers`);
-        }
-        // Combined team ELOs = sum of the two players' ratings.
-        const winnerElo = this.getCombinedElo(match.winner);
-        const loserElo = this.getCombinedElo(match.loser);
-
-        const [winner1, winner2] = Array.from(match.winner);
-        const [loser1, loser2] = Array.from(match.loser);
-
-        // Calculate Elo changes using EloChanger
-        const { playerChanges, expectedWinProbability } = calculateChanges(
-            match.winner,
-            match.loser,
-            winnerElo,
-            loserElo,
-            (player) => this.getKFactor(player),
-        );
-
-        // Update BCE loss: -log(p) where p is the predicted probability of the actual outcome
-        this.bceLoss += -Math.log(expectedWinProbability);
-
-        // Capture state before updating
-        const beforeElos: { [key in PlayerName]: number } = {};
-        for (const player of match.winner) {
-            beforeElos[player] = this.getElo(player);
-        }
-        for (const player of match.loser) {
-            beforeElos[player] = this.getElo(player);
-        }
-
-        // Apply Elo changes and update match counts
-        for (const [player, change] of playerChanges) {
-            this.playerState.addElo(player, change);
-            this.playerState.incrementMatchCount(player);
-        }
-
-        // Track how often each teammate pair has played together (Teams UI stat).
-        const winnerKey = this.getPairKey(winner1, winner2);
-        const loserKey = this.getPairKey(loser1, loser2);
-        this.pairMatchCounts.set(winnerKey, (this.pairMatchCounts.get(winnerKey) || 0) + 1);
-        this.pairMatchCounts.set(loserKey, (this.pairMatchCounts.get(loserKey) || 0) + 1);
-
-        return {
-            eloChanges: playerChanges,
-            expectedWinProbability,
-            winTeam: match.winner,
-            loseTeam: match.loser,
-            beforeElos,
-        }
-    }
+export function createRatingEngine(config: EngineConfig = DEFAULT_ENGINE_CONFIG): RatingEngine {
+    return config.model === "whr" ? new WhrEngine(config) : new EloEngine(config);
 }
 
 export interface EngineAndMatches {
@@ -120,25 +64,17 @@ export interface EngineAndMatches {
     analyzedMatches: MatchAnalysis[];
 }
 
-export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
-    // Team rating is just the sum of the two players' Elos. A per-pair "chemistry"
-    // adjustment was evaluated (src/eval, experience-filtered objective) and
-    // removed: it OVERFIT — lower train loss but higher held-out loss on matches
-    // between rated players — so turning it off improved every eval objective.
-    normalK: 20.0,
-    highK: 80,
-    highKMatchCount: 10,
-};
-
+/**
+ * Feed every match through the model in chronological order. Each analysis
+ * records the prediction made *before* that match's result was known, so the
+ * Stats page is scoring genuine out-of-sample predictions.
+ */
 export function createEngine(
     matches: Match[],
     config: EngineConfig = DEFAULT_ENGINE_CONFIG,
 ): EngineAndMatches {
-    const engine = new Engine(config);
-    const analyzed_matches: MatchAnalysis[] = [];
-    for (const match of matches) {
-        const analysis = engine.analyzeMatch(match);
-        analyzed_matches.push(analysis);
-    }
-    return { engine, analyzedMatches: analyzed_matches };
+    const engine = createRatingEngine(config);
+    const analyzedMatches = matches.map((match) => engine.analyzeMatch(match));
+    engine.finalize();
+    return { engine, analyzedMatches };
 }
