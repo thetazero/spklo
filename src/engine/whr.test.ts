@@ -129,6 +129,25 @@ describe('WHR ratings', () => {
     expect(withShrink).toBeLessThan(withoutShrink)
   })
 
+  it('always widens the winning team\'s margin, even when a winner\'s own rating falls', () => {
+    // An individual winner CAN lose rating: the fit re-attributes credit inside
+    // a team, and may decide the partner carried it. What must never happen is
+    // the winning team's combined rating failing to gain on the losing team's.
+    const roster = ['A', 'B', 'C', 'D', 'E', 'F']
+    const engine = new WhrEngine(config())
+    for (let i = 0; i < 60; i++) {
+      // Rotate which four play and how they pair up, so the invariant is tested
+      // across mismatched teams and not just one repeated fixture.
+      const [p0, p1, p2, p3] = [0, 1, 2, 3].map(k => roster[(i + k) % roster.length])
+      const teams = i % 2 === 0 ? match([p0, p1], [p2, p3]) : match([p0, p2], [p1, p3])
+      const strength = (team: Set<PlayerName>) =>
+        Array.from(team).reduce((sum, p) => sum + engine.getElo(p), 0)
+      const before = strength(teams.winner) - strength(teams.loser)
+      engine.analyzeMatch(teams)
+      expect(strength(teams.winner) - strength(teams.loser)).toBeGreaterThan(before - 1e-6)
+    }
+  })
+
   it('gets less unsure about a player the more they play', () => {
     const matches = [
       ...Array.from({ length: 20 }, () => match(['A', 'B'], ['C', 'D'])),

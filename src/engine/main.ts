@@ -22,15 +22,22 @@ export type EngineConfig = EloConfig | WhrConfig;
  */
 export const DEFAULT_WHR_CONFIG: WhrConfig = {
     model: "whr",
-    // Tuned over a 6-split sweep of drift x prior; both are interior optima, and
-    // the whole region drift 8-12 / prior 750-2000 scores within noise of this.
-    // The weak debut prior is what the data wants: it lets a newcomer be rated
-    // off their own results quickly instead of being pinned near the average.
-    driftEloPerStep: 10,
-    priorEloStdev: 1000,
+    // Tuned over a drift x prior sweep scored on BOTH eval objectives, because
+    // they disagree sharply. Judged only on matches between experienced players
+    // (EVAL_MIN_GAMES=5), a very weak debut prior keeps winning — it lets a
+    // newcomer be rated off their own results immediately. Judged on every match,
+    // that same prior is a disaster: it makes the model wildly overconfident
+    // about players it has barely seen, and newcomers are a large share of the
+    // recent data. These values beat the old Elo model on both objectives.
+    driftEloPerStep: 6,
+    priorEloStdev: 200,
     matchesPerStep: 1,
     varianceShrink: true,
-    incrementalSweeps: 2,
+    // A cap, not a count: the refit after each match stops as soon as it stops
+    // moving. Leaving it half-converged makes each later refit finish digesting
+    // *earlier* matches, and that movement then shows up in the next match's
+    // `eloChanges` as if the match had caused it.
+    incrementalSweeps: 100,
     finalSweeps: 100,
 };
 

@@ -46,6 +46,12 @@ If the user just wants to see current numbers, run `npm run eval` and summarize 
 2. Run `npm run eval`.
 3. Read the **CONFIG COMPARISON** table (sorted by held-out **test log loss**, lower = better).
    Watch the train-vs-test gap — a candidate that only improves train loss is overfitting.
+   **Then re-run with `EVAL_MIN_GAMES=0` before believing any winner.** The default
+   filter scores only matches between experienced players, so it is blind to how a
+   config treats newcomers — and newcomers are a large share of recent matches. WHR's
+   debut prior (`priorEloStdev`) trades directly between the two: the filtered
+   objective wanted 1000, the unfiltered one wanted 200, and the shipped value is
+   the one that beats the old Elo model on *both*.
 4. Prefer `npx vitest run src/eval/multisplit.test.ts` before shipping — a single 80/20
    split scores only ~30 matches, so differences under ~0.01 log loss there are noise.
 5. To ship a winner, copy its values into `DEFAULT_WHR_CONFIG` in `src/engine/main.ts`

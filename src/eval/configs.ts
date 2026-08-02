@@ -37,10 +37,10 @@ export const candidates: NamedConfig[] = [
   baseline,
   // The model WHR replaced, kept so every run shows whether it is still an improvement.
   elo('elo (old prod)', {}),
-  whr('drift=6', { driftEloPerStep: 6 }),
-  whr('drift=16', { driftEloPerStep: 16 }),
-  whr('prior=500', { priorEloStdev: 500 }),
-  whr('prior=2000', { priorEloStdev: 2000 }),
+  whr('drift=4', { driftEloPerStep: 4 }),
+  whr('drift=10', { driftEloPerStep: 10 }),
+  whr('prior=150', { priorEloStdev: 150 }),
+  whr('prior=300', { priorEloStdev: 300 }),
   whr('no shrink', { varianceShrink: false }),
   whr('step=4 matches', { matchesPerStep: 4 }),
 ]

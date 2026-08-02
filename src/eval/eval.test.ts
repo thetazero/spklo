@@ -50,14 +50,14 @@ describe('eval report', () => {
     // Sanity: the held-out slice is non-empty and metrics are finite.
     expect(report.test.summary.totalMatches).toBeGreaterThan(0)
     expect(Number.isFinite(report.test.summary.avgLogLoss)).toBe(true)
-  })
+  }, 600_000)
 
   it('beats a coin-flip baseline on the training split', () => {
     const report = runSplitEval(matches, baseline.config, splitRatio, baseline.name)
     // If the model can't even fit the data it was tuned on, something is wrong.
     expect(report.train.summary.avgLogLoss).toBeLessThan(BASELINE_LOG_LOSS)
     expect(report.train.summary.skillScore).toBeGreaterThan(0)
-  })
+  }, 600_000)
 })
 
 describe('metric math', () => {

@@ -43,5 +43,7 @@ describe('multi-split robustness', () => {
       )
     })
     console.log('')
-  })
+    // WHR re-fits the whole history after every match, so a full sweep of the
+    // candidate list over four splits is tens of seconds, not milliseconds.
+  }, 600_000)
 })
