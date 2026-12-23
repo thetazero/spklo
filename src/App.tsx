@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { HashRouter, Routes, Route, Link, Navigate } from 'react-router-dom'
 import { fetchGames, toMatch } from './data/load'
 import { createEngine, type EngineAndMatches } from './engine/main'
-import { TeamsPage } from './pages/Teams'
 import { MatchesPage } from './pages/Matches'
 import { PlayersPage } from './pages/Players'
 import { StatsPage } from './pages/Stats'
@@ -40,11 +39,6 @@ function App() {
           <nav className="mb-8">
             <ul className="flex flex-wrap gap-2 sm:gap-4 justify-center">
               <li>
-                <Link to="teams" className="inline-block px-3 py-2 sm:px-4 bg-gray-800 hover:bg-gray-700 rounded text-gray-100 text-sm sm:text-base">
-                  Teams
-                </Link>
-              </li>
-              <li>
                 <Link to="players" className="inline-block px-3 py-2 sm:px-4 bg-gray-800 hover:bg-gray-700 rounded text-gray-100 text-sm sm:text-base">
                   Players
                 </Link>
@@ -73,13 +67,13 @@ function App() {
           </nav>
 
           <Routes>
-            <Route path="" element={<Navigate to="teams" replace />} />
             <Route path="details" element={<DetailsPage engine={engineData.engine} matches={engineData.analyzedMatches} />} />
             <Route path="players" element={<PlayersPage engine={engineData.engine} />} />
-            <Route path="teams" element={<TeamsPage engine={engineData.engine} />} />
             <Route path="matches" element={<MatchesPage matches={engineData.analyzedMatches} />} />
             <Route path="balanced" element={<BalancedTeamPage engine={engineData.engine} />} />
             <Route path="stats" element={<StatsPage matches={engineData.analyzedMatches} />} />
+            {/* Also #/teams, which was the first page until 2026-12-23. */}
+            <Route path="*" element={<Navigate to="/players" replace />} />
           </Routes>
         </div>
       </div>
