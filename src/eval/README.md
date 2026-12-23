@@ -7,11 +7,11 @@ same code (`metrics.ts`), plus extra metrics.
 ## Run it
 
 ```bash
-npm run eval            # both datasets (cached), full report + leaderboard
-npm run eval:refresh    # re-pull the live Google Sheet, then eval
+npm run eval            # every game (cached), full report + leaderboard
+npm run eval:refresh    # fetch the live games again, then eval
 npm run eval:watch      # re-run on save while iterating
 
-EVAL_DATASET=old npm run eval      # local matches.json only (fully offline/reproducible)
+EVAL_DATASET=old npm run eval      # only the games tagged `old` (2021)
 EVAL_MIN_GAMES=10 npm run eval     # move the "experienced players" threshold (default 5)
 ```
 
@@ -69,6 +69,6 @@ For each view:
 
 ## Data
 
-`data.ts` mirrors the app's `DatasetType.BOTH` (local `matches.json` + the live sheet)
-but caches the combined set to `src/data/.eval-cache.json` (gitignored) so repeated
-tuning runs see identical data. `npm run eval:refresh` re-pulls the sheet.
+`data.ts` fetches the live games and caches them in `src/data/.games-cache.json`
+(gitignored) so repeated tuning runs see identical data. `npm run eval:refresh`
+fetches them again.

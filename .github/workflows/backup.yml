@@ -1,0 +1,22 @@
+# Every day, the log of games is committed to the `backup` branch. The log only ever grows, so a
+# new copy must begin with the whole of the last one; if it doesn't, this fails and keeps the old.
+name: Backup
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency: backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # GitHub turns a schedule off after 60 days without a commit, and a winter can go by without a game.
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/backup.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v4
+      - run: bash .github/backup.sh https://spike.losha.dev/api/log

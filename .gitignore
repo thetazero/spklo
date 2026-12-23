@@ -12,8 +12,8 @@ dist
 dist-ssr
 *.local
 
-# Cached snapshot of the live match sheet used by the offline eval
-src/data/.eval-cache.json
+# Cached snapshot of the live games used by the offline eval
+src/data/.games-cache.json
 
 # Editor directories and files
 .vscode/*
@@ -25,3 +25,5 @@ src/data/.eval-cache.json
 *.njsproj
 *.sln
 *.sw?
+
+server/target
