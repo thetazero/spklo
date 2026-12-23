@@ -13,6 +13,7 @@
 ```
 
 - `at` is when it was recorded (UTC); `played` is the day of the game, `null` where nobody kept it.
+- A `fix` changes only the fields it names; `"played":null` takes the date away.
 - `era` is `old` for the letters-only file of 2021 and `new` for everything since.
 - Games are in the order played: undated ones first, then by day, then as recorded.
 - A last line cut short by a crash was never confirmed to anyone: it goes to `games.jsonl.torn`. Any other bad line stops
