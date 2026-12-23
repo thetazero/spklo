@@ -6,7 +6,7 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 pub type Team = [String; 2];
 
@@ -30,11 +30,11 @@ pub enum Change {
         win: Team,
         lose: Team,
     },
-    /// A correction: only the fields it names change.
+    /// A correction: only the fields it names change. `"played": null` takes the date away.
     Fix {
         game: u64,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        played: Option<String>,
+        #[serde(default, deserialize_with = "named", skip_serializing_if = "Option::is_none")]
+        played: Option<Option<String>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         win: Option<Team>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -43,12 +43,20 @@ pub enum Change {
     Remove { game: u64, why: String },
 }
 
+/// Tells a field that is there and null, `Some(None)`, from one that is not there, `None`.
+fn named<'de, D: Deserializer<'de>>(field: D) -> Result<Option<Option<String>>, D::Error> {
+    Option::deserialize(field).map(Some)
+}
+
 /// A line of the log. Ids count up from 1 with no gaps; a game's id is its event's.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Event {
     id: u64,
     /// When it was recorded, UTC.
     at: String,
+    /// The next line was recorded by the same request, so without it this one does not count.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    more: bool,
     #[serde(flatten)]
     change: Change,
 }
@@ -124,7 +132,7 @@ impl State {
                 }
                 let i = self.find(*game)?;
                 let mut fixed = self.games[i].clone();
-                fixed.played = played.clone().or(fixed.played);
+                fixed.played = played.clone().unwrap_or(fixed.played);
                 fixed.win = win.clone().unwrap_or(fixed.win);
                 fixed.lose = lose.clone().unwrap_or(fixed.lose);
                 check_game(&fixed)?;
@@ -167,19 +175,27 @@ pub struct Log {
 }
 
 impl Log {
-    /// Opens and replays it. A last line with no newline is a write cut short, which nobody was
-    /// told had worked: it is moved to `<path>.torn`. Any other bad line is an error.
+    /// Opens and replays it. A write cut short, which nobody was told had worked, is moved to
+    /// `<path>.torn`: a last line with no newline, and the lines before it of the same request.
+    /// Any other bad line is an error.
     pub fn open(path: &Path) -> Result<Log, String> {
         let fail = |e: io::Error| format!("{}: {e}", path.display());
         let mut file = OpenOptions::new().read(true).append(true).create(true).open(path).map_err(fail)?;
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).map_err(fail)?;
 
-        let whole = bytes.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
+        let mut events: Vec<(Event, usize)> = Vec::new();
+        let mut read = 0;
+        for line in bytes.split_inclusive(|b| *b == b'\n').filter(|line| line.ends_with(b"\n")) {
+            let event = serde_json::from_slice(line).map_err(|e| format!("{}:{}: {e}", path.display(), events.len() + 1))?;
+            read += line.len();
+            events.push((event, read));
+        }
+        while events.pop_if(|(event, _)| event.more).is_some() {}
+        let whole = events.last().map_or(0, |(_, end)| *end);
         let mut state = State::default();
-        for (n, line) in bytes[..whole].split_inclusive(|b| *b == b'\n').enumerate() {
+        for (n, (event, _)) in events.iter().enumerate() {
             let at = |e: String| format!("{}:{}: {e}", path.display(), n + 1);
-            let event: Event = serde_json::from_slice(line).map_err(|e| at(e.to_string()))?;
             if event.id != state.events + 1 {
                 return Err(at(format!("event {} where {} should be", event.id, state.events + 1)));
             }
@@ -188,7 +204,7 @@ impl Log {
         if whole < bytes.len() {
             let torn = path.with_extension("jsonl.torn");
             let mut out = OpenOptions::new().append(true).create(true).open(&torn).map_err(fail)?;
-            out.write_all(&bytes[whole..]).and_then(|()| out.write_all(b"\n")).and_then(|()| out.sync_all()).map_err(fail)?;
+            out.write_all(&bytes[whole..]).and_then(|()| if bytes.ends_with(b"\n") { Ok(()) } else { out.write_all(b"\n") }).and_then(|()| out.sync_all()).map_err(fail)?;
             file.set_len(whole as u64).and_then(|()| file.sync_all()).map_err(fail)?;
             eprintln!("the last write was cut short: moved {} bytes to {}", bytes.len() - whole, torn.display());
             bytes.truncate(whole);
@@ -217,10 +233,10 @@ impl Log {
         if changes.is_empty() {
             return Err(AppendError::Bad("no events".into()));
         }
-        let (mut state, mut lines, at) = (self.state.clone(), Vec::new(), utc(now));
+        let (mut state, mut lines, at, last) = (self.state.clone(), Vec::new(), utc(now), changes.len() - 1);
         for (i, change) in changes.into_iter().enumerate() {
             state.apply(&change).map_err(|e| AppendError::Bad(format!("event {}: {e}", i + 1)))?;
-            let event = Event { id: state.events, at: at.clone(), change };
+            let event = Event { id: state.events, at: at.clone(), more: i < last, change };
             serde_json::to_writer(&mut lines, &event).expect("an event is always JSON");
             lines.push(b'\n');
         }
@@ -296,6 +312,20 @@ mod tests {
     }
 
     #[test]
+    fn a_fix_can_take_the_date_away() {
+        let path = temp("undate");
+        let mut log = Log::open(&path).unwrap();
+        add(&mut log, vec![game(Some("2026-12-20")), game(Some("2026-12-21"))]).unwrap();
+        let fix = |json| vec![serde_json::from_str(json).unwrap()];
+        add(&mut log, fix(r#"{"type":"fix","game":1,"win":["Losha","August"]}"#)).unwrap();
+        assert_eq!(log.state().games()[0].played.as_deref(), Some("2026-12-20"));
+        add(&mut log, fix(r#"{"type":"fix","game":2,"played":null}"#)).unwrap();
+        let games = log.state().games();
+        assert_eq!((games[0].id, games[0].played.clone()), (2, None));
+        assert_eq!(Log::open(&path).unwrap().state().games(), games);
+    }
+
+    #[test]
     fn a_bad_event_records_none_of_them() {
         let path = temp("bad");
         let mut log = Log::open(&path).unwrap();
@@ -335,6 +365,26 @@ mod tests {
         assert!(Log::open(&path).err().unwrap().contains(":2:"));
         fs::write(&path, [&good[..], &good[..]].concat()).unwrap();
         assert!(Log::open(&path).err().unwrap().contains("event 1 where 2"));
+    }
+
+    #[test]
+    fn a_crash_part_way_through_a_request_records_none_of_it() {
+        let path = temp("part");
+        let mut log = Log::open(&path).unwrap();
+        add(&mut log, vec![game(None), game(None)]).unwrap();
+        let good = log.bytes().to_vec();
+        add(&mut log, vec![game(None), game(None), game(None)]).unwrap();
+        let all = log.bytes().to_vec();
+        for cut in good.len()..all.len() {
+            fs::write(&path, &all[..cut]).unwrap();
+            let mut log = Log::open(&path).unwrap();
+            assert_eq!((log.state().events, log.bytes()), (2, &good[..]), "cut at {cut}");
+            assert_eq!(fs::read(&path).unwrap(), good);
+            add(&mut log, vec![game(None)]).unwrap();
+            assert_eq!(Log::open(&path).unwrap().state().events, 3);
+        }
+        fs::write(&path, &all).unwrap();
+        assert_eq!(Log::open(&path).unwrap().state().events, 5);
     }
 
     #[test]
