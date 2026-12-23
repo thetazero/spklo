@@ -173,6 +173,34 @@ export class WhrEngine implements RatingEngine {
         return Array.from(players).reduce((sum, player) => sum + this.getElo(player), 0);
     }
 
+    /** The chance `team` beats `opponents` in the next match, from what has been fitted so far. */
+    getWinProbability(team: Set<PlayerName>, opponents: Set<PlayerName>): number {
+        const step = this.nextStep();
+        let strengthDiff = 0;
+        let totalVariance = 0;
+        for (const player of team) {
+            const { mean, variance } = this.beliefAt(player, step);
+            strengthDiff += mean;
+            totalVariance += variance;
+        }
+        for (const player of opponents) {
+            const { mean, variance } = this.beliefAt(player, step);
+            strengthDiff -= mean;
+            totalVariance += variance;
+        }
+        // Averaging the logistic over a Gaussian belief pulls it toward 50%.
+        // 3/pi^2 is the usual logistic-to-probit matching constant (Glicko's g).
+        const shrink = this.config.varianceShrink
+            ? 1 / Math.sqrt(1 + (3 * totalVariance) / (Math.PI * Math.PI))
+            : 1;
+        return clampProbability(sigmoid(strengthDiff * shrink));
+    }
+
+    /** The time step the next match falls in. */
+    private nextStep(): number {
+        return Math.floor(this.matchesSeen / this.config.matchesPerStep);
+    }
+
     /**
      * A player's whole rating curve, in Elo, with a 1-sigma band. This is the
      * retrospective fit — the same game can move points that are already in the
@@ -212,35 +240,16 @@ export class WhrEngine implements RatingEngine {
 
     analyzeMatch(match: Match): MatchAnalysis {
         assertTwoVsTwo(match);
-        const step = Math.floor(this.matchesSeen / this.config.matchesPerStep);
+        const step = this.nextStep();
         const winners = Array.from(match.winner);
         const losers = Array.from(match.loser);
 
         // --- Predict first, from the fit that has not seen this result yet.
-        const beliefs = new Map<PlayerName, { mean: number; variance: number }>();
-        for (const player of [...winners, ...losers]) {
-            beliefs.set(player, this.beliefAt(player, step));
-        }
-        let strengthDiff = 0;
-        let totalVariance = 0;
-        for (const player of winners) {
-            strengthDiff += beliefs.get(player)!.mean;
-            totalVariance += beliefs.get(player)!.variance;
-        }
-        for (const player of losers) {
-            strengthDiff -= beliefs.get(player)!.mean;
-            totalVariance += beliefs.get(player)!.variance;
-        }
-        // Averaging the logistic over a Gaussian belief pulls it toward 50%.
-        // 3/pi^2 is the usual logistic-to-probit matching constant (Glicko's g).
-        const shrink = this.config.varianceShrink
-            ? 1 / Math.sqrt(1 + (3 * totalVariance) / (Math.PI * Math.PI))
-            : 1;
-        const expectedWinProbability = clampProbability(sigmoid(strengthDiff * shrink));
+        const expectedWinProbability = this.getWinProbability(match.winner, match.loser);
         this.bceLoss += -Math.log(expectedWinProbability);
 
         const beforeElos: { [key in PlayerName]: number } = {};
-        for (const [player, belief] of beliefs) beforeElos[player] = natToElo(belief.mean);
+        for (const player of [...winners, ...losers]) beforeElos[player] = this.getElo(player);
 
         // --- Then fold the result in and refit.
         const shiftAtPrediction = this.levelShift;
