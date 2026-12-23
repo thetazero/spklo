@@ -48,9 +48,17 @@ export function Table({ label, columns, rows, sortedBy, ranked = false }: TableP
     sortedRows.sort((a, b) => {
       const aValue = a.cells[sortColumn].simple
       const bValue = b.cells[sortColumn].simple
-      const comparison = type === 'number'
-        ? (aValue as number) - (bValue as number)
-        : String(aValue).localeCompare(String(bValue))
+
+      let comparison = 0
+      if (type === 'number') {
+        // No number (shown as a dash) goes last either way; NaN would break the whole order.
+        const missing = Number(Number.isNaN(aValue)) - Number(Number.isNaN(bValue))
+        if (missing !== 0) return missing
+        if (Number.isNaN(aValue)) return 0
+        comparison = (aValue as number) - (bValue as number)
+      } else {
+        comparison = String(aValue).localeCompare(String(bValue))
+      }
 
       return sortDirection === 'asc' ? comparison : -comparison
     })

@@ -65,7 +65,7 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   const minElo = Math.min(...eloHistory)
   const maxElo = Math.max(...eloHistory)
   const range = maxElo - minElo
-  const padding = range * 0.1 || 50 // 10% padding or at least 50 points
+  const padding = Math.max(range * 0.1, 50) // 10% padding or at least 50 points
 
   const chartMin = minElo - padding
   const chartMax = maxElo + padding

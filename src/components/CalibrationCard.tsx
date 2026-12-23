@@ -1,5 +1,5 @@
 import type { MatchAnalysis } from '../engine/main'
-import { computeCalibrationBuckets } from '../eval/metrics'
+import { computeCalibrationBuckets, computeRelativeDifference, formatRelativeDiff } from '../eval/metrics'
 import { Table } from './Table'
 
 interface CalibrationCardProps {
@@ -19,7 +19,7 @@ export function CalibrationCard({ matches, numBuckets = 10 }: CalibrationCardPro
   ]
 
   const rows = buckets.map((bucket) => {
-    const relativeDifference = (bucket.predictedWinRate / bucket.observedWinRate - 1) * 100
+    const relativeDifference = computeRelativeDifference(bucket.predictedWinRate, bucket.observedWinRate)
 
     return [
       {
@@ -38,7 +38,7 @@ export function CalibrationCard({ matches, numBuckets = 10 }: CalibrationCardPro
         simple: relativeDifference,
         rendered: (
           <span className="font-bold">
-            {relativeDifference > 0 ? '+' : ''}{relativeDifference.toFixed(1)}%
+            {formatRelativeDiff(relativeDifference)}
           </span>
         )
       },

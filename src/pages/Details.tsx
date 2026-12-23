@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { EloGraph } from '../components/EloGraph'
 import { MatchTable } from '../components/MatchTable'
@@ -51,8 +51,9 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
       select(selectedPlayers.filter(p => p !== player))
       return
     }
-    // Shift+click: exactly this one player
-    select(shiftKey ? [player] : [...selectedPlayers, player])
+    // Shift+click, or a third player: exactly this one
+    const isFull = selectedPlayers.length >= MAX_PLAYERS
+    select(shiftKey || isFull ? [player] : [...selectedPlayers, player])
     setIsPicking(false)
     window.scrollTo(0, 0)
     // The button that was pressed goes away with the list.
@@ -111,23 +112,28 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
     >
       {showPicker && (
         <div className="p-4 md:px-0 md:pt-0">
+          {player1 && (
+            <p className="mb-4 font-medium">
+              {player2 ? 'Tap someone else to see only them.' : `Tap who to see with ${player1}.`}
+            </p>
+          )}
           <PlayerSelector
             engine={engine}
             selectedPlayers={selectedPlayers}
             onPlayerSelect={handlePlayerSelect}
-            maxPlayers={MAX_PLAYERS}
           />
         </div>
       )}
 
       {filteredMatches.length > 0 && (
-        <>
+        // The key starts a new selection on its latest match and first page.
+        <Fragment key={selectedPlayers.join()}>
           <EloGraph allMatches={matches} selectedPlayers={selectedPlayers} />
           <h2 className="px-4 pt-6 text-xl font-extrabold md:px-0">
             Match history ({filteredMatches.length} matches)
           </h2>
           <MatchTable matches={filteredMatches} selectedPlayers={selectedPlayers} />
-        </>
+        </Fragment>
       )}
 
       {player2 && filteredMatches.length === 0 && (

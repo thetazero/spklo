@@ -6,12 +6,13 @@ interface PlayerSelectorProps {
   engine: Engine
   selectedPlayers: PlayerName[]
   onPlayerSelect: (player: PlayerName, shiftKey: boolean) => void
-  maxPlayers: number
+  /** Past this many, the rest cannot be picked. */
+  maxPlayers?: number
 }
 
 const REGULARS = 12
 
-export function PlayerSelector({ engine, selectedPlayers, onPlayerSelect, maxPlayers }: PlayerSelectorProps) {
+export function PlayerSelector({ engine, selectedPlayers, onPlayerSelect, maxPlayers = Infinity }: PlayerSelectorProps) {
   const isFull = selectedPlayers.length >= maxPlayers
 
   // The people most likely to be there come first; both groups are by name.

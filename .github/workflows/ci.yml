@@ -19,7 +19,7 @@ jobs:
       - run: npm run build
       - run: npm run lint
       # Not src/eval: it needs the live games.
-      - run: npx vitest run src/engine
+      - run: npx vitest run src/engine src/components
       - run: bash .github/backup.test.sh
   server:
     runs-on: ubuntu-latest

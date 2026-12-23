@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import { detailsLink } from '../data/detailsLink'
 import type { PlayerName } from '../engine/types'
 
 interface PlayerInfo {
@@ -29,8 +31,13 @@ export function TeamCard({ players, pairMatchCount, wins, losses, totalElo }: Te
         </dd>
       </div>
       {players.map(({ name, elo, matchCount }) => (
-        <div key={name}>
-          <dt className="text-sm font-bold">{name}</dt>
+        <div key={name} className="relative">
+          <dt className="text-sm font-bold">
+            {/* Wide enough for a thumb: the link covers the rating below it too. */}
+            <Link to={detailsLink(name)} className="underline underline-offset-2 after:absolute after:inset-0">
+              {name}
+            </Link>
+          </dt>
           <dd>
             <span className="text-xl font-extrabold">{Math.round(elo)}</span>{' '}
             <span className="text-sm font-medium whitespace-nowrap">{matchCount} matches</span>
