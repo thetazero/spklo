@@ -16,8 +16,8 @@ import type { MatchAnalysis } from '../engine/main'
 /**
  * The offline eval. Run it with:
  *
- *   npm run eval            # both datasets (cached), full report + leaderboard
- *   npm run eval:refresh    # re-pull the live sheet, then eval
+ *   npm run eval            # every game (cached), full report + leaderboard
+ *   npm run eval:refresh    # fetch the live games again, then eval
  *   EVAL_DATASET=old npm run eval
  *   EVAL_MIN_GAMES=10 npm run eval   # move the "experienced" threshold
  *

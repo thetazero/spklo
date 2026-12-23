@@ -20,13 +20,13 @@ From the project root:
 
 ```bash
 npm run eval            # full-history report + config leaderboard
-npm run eval:refresh    # re-pull the live Google Sheet first, then eval
+npm run eval:refresh    # fetch the live games again first, then eval
 npm run eval:watch      # re-run automatically on save while iterating
 ```
 
 Env overrides:
 
-- `EVAL_DATASET=old|both` — `both` (default) = local matches.json + live sheet; `old` = local only (fully offline, reproducible).
+- `EVAL_DATASET=old|both` — `both` (default) = every game; `old` = only those tagged `old` (2021).
 - `EVAL_MIN_GAMES=5` — the threshold for the "experienced players" view (below).
 
 ## Why there is no train/test split
@@ -90,7 +90,7 @@ Per view:
 - `src/eval/configs.ts` — candidate configs to compare (edit this to iterate).
 - `src/eval/metrics.ts` — all metric math; shared with the Stats-page UI components.
 - `src/eval/harness.ts` — the prequential run, the two views, `pairedDelta`.
-- `src/eval/data.ts` — loads + caches match data (`.eval-cache.json`, gitignored).
+- `src/eval/data.ts` — loads + caches match data (`.games-cache.json`, gitignored).
 - `src/eval/eval.test.ts` — the vitest entry that prints the report.
 - `src/engine/main.ts` — `DEFAULT_WHR_CONFIG` / `DEFAULT_ELO_CONFIG`, where a tuned winner gets promoted.
 - `src/engine/whr.ts` — the production model; `src/engine/elo.ts` — the baseline it replaced.
