@@ -13,6 +13,7 @@
 ```
 
 - `at` is when it was recorded (UTC); `played` is the day of the game, `null` where nobody kept it.
+- A `fix` changes only the fields it names; `"played":null` takes the date away.
 - `era` is `old` for the letters-only file of 2021 and `new` for everything since.
 - Games are in the order played: undated ones first, then by day, then as recorded.
 - `"more":true` says the next line came in the same request. A request counts only when all its lines are there.

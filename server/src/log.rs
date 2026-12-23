@@ -6,7 +6,7 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 pub type Team = [String; 2];
 
@@ -30,17 +30,22 @@ pub enum Change {
         win: Team,
         lose: Team,
     },
-    /// A correction: only the fields it names change.
+    /// A correction: only the fields it names change. `"played": null` takes the date away.
     Fix {
         game: u64,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        played: Option<String>,
+        #[serde(default, deserialize_with = "named", skip_serializing_if = "Option::is_none")]
+        played: Option<Option<String>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         win: Option<Team>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lose: Option<Team>,
     },
     Remove { game: u64, why: String },
+}
+
+/// Tells a field that is there and null, `Some(None)`, from one that is not there, `None`.
+fn named<'de, D: Deserializer<'de>>(field: D) -> Result<Option<Option<String>>, D::Error> {
+    Option::deserialize(field).map(Some)
 }
 
 /// A line of the log. Ids count up from 1 with no gaps; a game's id is its event's.
@@ -127,7 +132,7 @@ impl State {
                 }
                 let i = self.find(*game)?;
                 let mut fixed = self.games[i].clone();
-                fixed.played = played.clone().or(fixed.played);
+                fixed.played = played.clone().unwrap_or(fixed.played);
                 fixed.win = win.clone().unwrap_or(fixed.win);
                 fixed.lose = lose.clone().unwrap_or(fixed.lose);
                 check_game(&fixed)?;
@@ -304,6 +309,20 @@ mod tests {
         let mut log = Log::open(&temp("late")).unwrap();
         add(&mut log, vec![game(Some("2026-12-23")), game(Some("2026-12-20")), game(None)]).unwrap();
         assert_eq!(log.state().games().iter().map(|g| g.id).collect::<Vec<_>>(), [3, 2, 1]);
+    }
+
+    #[test]
+    fn a_fix_can_take_the_date_away() {
+        let path = temp("undate");
+        let mut log = Log::open(&path).unwrap();
+        add(&mut log, vec![game(Some("2026-12-20")), game(Some("2026-12-21"))]).unwrap();
+        let fix = |json| vec![serde_json::from_str(json).unwrap()];
+        add(&mut log, fix(r#"{"type":"fix","game":1,"win":["Losha","August"]}"#)).unwrap();
+        assert_eq!(log.state().games()[0].played.as_deref(), Some("2026-12-20"));
+        add(&mut log, fix(r#"{"type":"fix","game":2,"played":null}"#)).unwrap();
+        let games = log.state().games();
+        assert_eq!((games[0].id, games[0].played.clone()), (2, None));
+        assert_eq!(Log::open(&path).unwrap().state().games(), games);
     }
 
     #[test]
