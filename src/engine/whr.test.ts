@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { Match, PlayerName } from './types'
 import { WhrEngine, type WhrConfig, ELO_ORIGIN, ELO_PER_NAT } from './whr'
 import { solveSymmetricTridiagonal, tridiagonalInverseDiagonal } from './tridiagonal'
-import { DEFAULT_WHR_CONFIG } from './main'
+import { DEFAULT_ELO_CONFIG, DEFAULT_WHR_CONFIG, EloEngine } from './main'
 
 const config = (overrides: Partial<WhrConfig> = {}): WhrConfig => ({
   ...DEFAULT_WHR_CONFIG,
@@ -127,6 +127,17 @@ describe('WHR ratings', () => {
     const withoutShrink = raw.analyzeMatch(next).expectedWinProbability
     expect(withShrink).toBeGreaterThan(0.5)
     expect(withShrink).toBeLessThan(withoutShrink)
+  })
+
+  it('gives the same chance for a match that might be played as for the match itself', () => {
+    const next = match(['A', 'E'], ['C', 'D'])
+    for (const engine of [new WhrEngine(config()), new EloEngine(DEFAULT_ELO_CONFIG)]) {
+      for (let i = 0; i < 6; i++) engine.analyzeMatch(match(['A', 'B'], ['C', 'D']))
+      const chance = engine.getWinProbability(next.winner, next.loser)
+      expect(chance).toBeGreaterThan(0.5)
+      expect(engine.getWinProbability(next.loser, next.winner)).toBeCloseTo(1 - chance, 12)
+      expect(engine.analyzeMatch(next).expectedWinProbability).toBe(chance)
+    }
   })
 
   it('always widens the winning team\'s margin, even when a winner\'s own rating falls', () => {
