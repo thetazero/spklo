@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { act, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createEngine, type Match, type MatchAnalysis } from '../engine/main'
+import { CalibrationCard } from './CalibrationCard'
+import { PlayerCalibrationCard } from './PlayerCalibrationCard'
+import { PlayerOrTeamDetails } from './PlayerOrTeamDetails'
+
+let root: Root
+let page: HTMLElement
+
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  page = document.body.appendChild(document.createElement('div'))
+  root = createRoot(page)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  page.remove()
+  vi.unstubAllGlobals()
+})
+
+const show = (node: ReactNode) => act(() => root.render(node))
+const click = (tag: string, text: string) => {
+  const found = [...page.querySelectorAll<HTMLElement>(tag)].find(el => el.textContent!.startsWith(text))
+  if (!found) throw new Error(`no ${tag} says ${text}`)
+  act(() => found.click())
+}
+const column = (n: number) => [...page.querySelectorAll(`tbody td:nth-child(${n})`)].map(td => td.textContent)
+const times = (n: number, win: string[], lose: string[]): Match[] =>
+  Array.from({ length: n }, () => ({ winner: new Set(win), loser: new Set(lose) }))
+
+const details = (matches: Match[]) => {
+  const { engine, analyzedMatches } = createEngine(matches)
+  show(<PlayerOrTeamDetails engine={engine} matches={analyzedMatches} />)
+}
+
+it('Details: another selection starts on its first page', () => {
+  details([...times(50, ['Ann', 'Bob'], ['Cat', 'Dan']), ...times(3, ['Ann', 'Cat'], ['Bob', 'Dan'])])
+  click('button', 'Ann')
+  click('button', 'Next')
+  click('button', 'Next')
+  expect(page.textContent).toContain('Page 3 of 3')
+  click('button', 'Cat')
+  expect(page.textContent).toContain('Page 1 of 1')
+  expect(page.querySelectorAll('tbody tr')).toHaveLength(3)
+})
+
+it('Details: the graph of a rating that hardly moved has an axis that can be read', () => {
+  details(times(3, ['Ann', 'Bob'], ['Cat', 'Dan']))
+  click('button', 'Ann')
+  const ticks = [...page.querySelectorAll('svg text[text-anchor=end]')].map(tick => tick.textContent)
+  expect(ticks.length).toBeGreaterThan(1)
+  expect(new Set(ticks).size).toBe(ticks.length)
+})
+
+/** Matches with the chance the winners were given. */
+const analyzed = (win: string, lose: string, chance: number, n: number): MatchAnalysis[] =>
+  times(n, [win, 'x'], [lose, 'y']).map(match => ({
+    eloChanges: new Map(), expectedWinProbability: chance, winTeam: match.winner, loseTeam: match.loser, beforeElos: {},
+  }))
+
+it('Stats: a player with no wins does not break sorting by difference', () => {
+  const matches = [
+    ...analyzed('Ann', 'Bea', 0.9, 10),
+    ...analyzed('Bob', 'Cat', 0.6, 10),
+    ...analyzed('Cat', 'Bob', 0.3, 10),
+    ...analyzed('Dan', 'Ann', 0.8, 10),
+  ]
+  show(<PlayerCalibrationCard matches={matches} />)
+  for (const direction of [-1, 1]) {
+    click('th', 'Difference')
+    const shown = column(4)
+    // Bea, and y, who is on every losing side.
+    expect(shown.slice(-2)).toEqual(['—', '—'])
+    const numbers = shown.slice(0, -2).map(text => parseFloat(text!))
+    expect(numbers).toEqual([...numbers].sort((a, b) => direction * (a - b)))
+  }
+})
+
+it('Stats: a range where the favourite never won has no difference, not Infinity', () => {
+  show(<CalibrationCard matches={analyzed('Ann', 'Bob', 0.25, 2)} numBuckets={5} />)
+  expect(column(4)).toEqual(['—'])
+})
