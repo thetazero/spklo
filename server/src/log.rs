@@ -301,6 +301,20 @@ mod tests {
     }
 
     #[test]
+    fn a_fix_can_take_the_date_away() {
+        let path = temp("undate");
+        let mut log = Log::open(&path).unwrap();
+        add(&mut log, vec![game(Some("2026-12-20")), game(Some("2026-12-21"))]).unwrap();
+        let fix = |json| vec![serde_json::from_str(json).unwrap()];
+        add(&mut log, fix(r#"{"type":"fix","game":1,"win":["Losha","August"]}"#)).unwrap();
+        assert_eq!(log.state().games()[0].played.as_deref(), Some("2026-12-20"));
+        add(&mut log, fix(r#"{"type":"fix","game":2,"played":null}"#)).unwrap();
+        let games = log.state().games();
+        assert_eq!((games[0].id, games[0].played.clone()), (2, None));
+        assert_eq!(Log::open(&path).unwrap().state().games(), games);
+    }
+
+    #[test]
     fn a_bad_event_records_none_of_them() {
         let path = temp("bad");
         let mut log = Log::open(&path).unwrap();
@@ -340,20 +354,6 @@ mod tests {
         assert!(Log::open(&path).err().unwrap().contains(":2:"));
         fs::write(&path, [&good[..], &good[..]].concat()).unwrap();
         assert!(Log::open(&path).err().unwrap().contains("event 1 where 2"));
-    }
-
-    #[test]
-    fn a_fix_can_take_the_date_away() {
-        let path = temp("undate");
-        let mut log = Log::open(&path).unwrap();
-        add(&mut log, vec![game(Some("2026-12-20")), game(Some("2026-12-21"))]).unwrap();
-        let fix = |json| vec![serde_json::from_str(json).unwrap()];
-        add(&mut log, fix(r#"{"type":"fix","game":1,"win":["Losha","August"]}"#)).unwrap();
-        assert_eq!(log.state().games()[0].played.as_deref(), Some("2026-12-20"));
-        add(&mut log, fix(r#"{"type":"fix","game":2,"played":null}"#)).unwrap();
-        let games = log.state().games();
-        assert_eq!((games[0].id, games[0].played.clone()), (2, None));
-        assert_eq!(Log::open(&path).unwrap().state().games(), games);
     }
 
     #[test]
