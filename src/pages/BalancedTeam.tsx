@@ -17,10 +17,6 @@ interface MatchupResult {
   team1WinProbability: number
 }
 
-function calculateWinProbability(teamElo: number, opponentElo: number): number {
-  return 1 / (1 + Math.pow(10, (opponentElo - teamElo) / 400))
-}
-
 function findAllMatchups(players: PlayerName[], engine: Engine): MatchupResult[] {
   const matchups: MatchupResult[] = []
 
@@ -48,7 +44,7 @@ function findAllMatchups(players: PlayerName[], engine: Engine): MatchupResult[]
         team1Elo,
         team2Elo,
         eloDifference: Math.abs(team1Elo - team2Elo),
-        team1WinProbability: calculateWinProbability(team1Elo, team2Elo)
+        team1WinProbability: engine.getWinProbability(new Set(team1), new Set(team2))
       })
     }
   }

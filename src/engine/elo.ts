@@ -64,6 +64,10 @@ export class EloEngine implements RatingEngine {
         return Array.from(players).reduce((sum, player) => sum + this.getElo(player), 0);
     }
 
+    getWinProbability(team: Set<PlayerName>, opponents: Set<PlayerName>): number {
+        return 1 / (1 + Math.pow(10, (this.getCombinedElo(opponents) - this.getCombinedElo(team)) / 400));
+    }
+
     analyzeMatch(match: Match): MatchAnalysis {
         assertTwoVsTwo(match);
         // Combined team ELOs = sum of the two players' ratings.

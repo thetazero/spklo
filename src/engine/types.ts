@@ -35,6 +35,8 @@ export interface RatingEngine {
     /** Every player the model has seen. */
     getPlayers(): PlayerName[];
     getCombinedElo(players: Set<PlayerName>): number;
+    /** The chance `team` beats `opponents` in the next match. */
+    getWinProbability(team: Set<PlayerName>, opponents: Set<PlayerName>): number;
     getPairMatchCount(player1: PlayerName, player2: PlayerName): number;
     /** How many matches each teammate pair has played together (Teams UI stat). */
     pairMatchCounts: Map<string, number>;
