@@ -7,15 +7,9 @@ interface EloGraphProps {
   selectedPlayers: PlayerName[]
 }
 
-interface TooltipData {
-  x: number
-  y: number
-  matchNumber: number
-  elo: number
-}
-
 export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
-  const [tooltip, setTooltip] = useState<TooltipData | null>(null)
+  /** Which match is read out; the latest one until someone points at another. */
+  const [picked, setPicked] = useState<number | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(800)
 
@@ -80,22 +74,19 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   // SVG dimensions
   const isNarrow = width < 500
   const height = isNarrow ? 220 : 300
-  const marginRight = isNarrow ? 10 : 20
-  const marginTop = 20
+  const marginRight = 12
+  const marginTop = 12
   const marginBottom = isNarrow ? 36 : 40
 
-  const tickFontSize = isNarrow ? 10 : 12
-  const labelFontSize = isNarrow ? 11 : 14
-  const pointRadius = isNarrow ? 3.5 : 5
+  const tickFontSize = 12
+  const pointRadius = 3
 
-  // Reserve enough room on the left for the rotated axis label plus the widest
-  // tick label, so they never overlap on a narrow screen.
-  const axisLabelX = isNarrow ? 11 : 15
+  // Reserve enough room on the left for the widest tick label.
   const yTickChars = Math.max(
     String(Math.round(chartMin)).length,
     String(Math.round(chartMax)).length
   )
-  const marginLeft = Math.round(axisLabelX + 9 + 8 + yTickChars * tickFontSize * 0.62)
+  const marginLeft = Math.round(8 + yTickChars * tickFontSize * 0.62)
 
   const chartWidth = width - marginLeft - marginRight
   const chartHeight = height - marginTop - marginBottom
@@ -122,78 +113,81 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   // X-axis ticks (fewer labels when there is less room for them)
   const xTickTarget = isNarrow ? 5 : 10
   const xTickInterval = Math.max(1, Math.floor(eloHistory.length / xTickTarget))
-  const xTicks = points.filter((_, i) => i % xTickInterval === 0 || i === eloHistory.length - 1)
+  // The last match always gets its label, so one just before it would sit on top of it.
+  const xTicks = points.filter((_, i) =>
+    i === eloHistory.length - 1 || (i % xTickInterval === 0 && eloHistory.length - 1 - i >= xTickInterval / 2)
+  )
+
+  // Hundreds of matches on a phone would run the dots together into a rope, so
+  // they are only drawn when there is room between them.
+  const showDots = eloHistory.length === 1 || chartWidth / (eloHistory.length - 1) >= pointRadius * 3
+
+  const lastIndex = points.length - 1
+  const activeIndex = Math.min(picked ?? lastIndex, lastIndex)
+  const active = points[activeIndex]
+
+  // Pick by the nearest match, so a finger can slide along the line.
+  const pickNearest = (e: React.PointerEvent<SVGSVGElement>) => {
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left
+    const index = Math.round(((x - marginLeft) / chartWidth) * lastIndex)
+    setPicked(Math.max(0, Math.min(lastIndex, index)))
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    const target = {
+      ArrowLeft: activeIndex - 1,
+      ArrowRight: activeIndex + 1,
+      Home: 0,
+      End: lastIndex,
+    }[e.key]
+    if (target === undefined) return
+    e.preventDefault()
+    setPicked(Math.max(0, Math.min(lastIndex, target)))
+  }
 
   return (
-    <div className="bg-gray-800 rounded-lg shadow-md p-4 sm:p-6 mb-6 sm:mb-8">
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-lg sm:text-2xl font-bold text-gray-100 break-words">
-          ELO Over Time For {selectedPlayers.join(', ')}
-        </h2>
+    <section className="bg-white px-4 pt-4 pb-3 md:rounded-2xl">
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 className="text-xl font-extrabold">ELO over time</h2>
+        <p>
+          Match #{activeIndex + 1}: <span className="font-extrabold">{Math.round(active.elo)}</span>
+        </p>
       </div>
       <div ref={containerRef} className="w-full">
         <svg
           width={width}
           height={height}
           viewBox={`0 0 ${width} ${height}`}
-          className="text-gray-100 max-w-full touch-manipulation"
+          className="max-w-full cursor-crosshair touch-pan-y select-none"
+          role="slider"
+          tabIndex={0}
+          aria-label={`ELO over time for ${selectedPlayers.join(' and ')}, by match`}
+          aria-valuemin={1}
+          aria-valuemax={points.length}
+          aria-valuenow={activeIndex + 1}
+          aria-valuetext={`Match ${activeIndex + 1}, ELO ${Math.round(active.elo)}`}
+          onKeyDown={handleKeyDown}
+          onPointerDown={pickNearest}
+          onPointerMove={pickNearest}
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPicked(null) }}
         >
-          {/* Tapping the background dismisses the tooltip on touch devices */}
-          <rect
-            x={0}
-            y={0}
-            width={width}
-            height={height}
-            fill="transparent"
-            onClick={() => setTooltip(null)}
-          />
-
-          {/* Y-axis */}
-          <line
-            x1={marginLeft}
-            y1={marginTop}
-            x2={marginLeft}
-            y2={height - marginBottom}
-            stroke="currentColor"
-            strokeWidth="2"
-          />
-
-          {/* X-axis */}
-          <line
-            x1={marginLeft}
-            y1={height - marginBottom}
-            x2={width - marginRight}
-            y2={height - marginBottom}
-            stroke="currentColor"
-            strokeWidth="2"
-          />
-
           {/* Y-axis ticks and labels */}
           {yTicks.map((tick, i) => (
             <g key={i}>
-              <line
-                x1={marginLeft - 5}
-                y1={tick.y}
-                x2={marginLeft}
-                y2={tick.y}
-                stroke="currentColor"
-                strokeWidth="1"
-              />
               <line
                 x1={marginLeft}
                 y1={tick.y}
                 x2={width - marginRight}
                 y2={tick.y}
-                stroke="currentColor"
-                strokeWidth="0.5"
-                opacity="0.2"
+                className="stroke-line"
+                strokeWidth="1"
               />
               <text
                 x={marginLeft - 8}
                 y={tick.y}
                 textAnchor="end"
-                alignmentBaseline="middle"
-                fill="currentColor"
+                dominantBaseline="middle"
+                className="fill-ink"
                 fontSize={tickFontSize}
               >
                 {Math.round(tick.value)}
@@ -201,144 +195,58 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
             </g>
           ))}
 
-          {/* X-axis ticks and labels */}
+          {/* X-axis labels */}
           {xTicks.map((point, i) => (
-            <g key={i}>
-              <line
-                x1={point.x}
-                y1={height - marginBottom}
-                x2={point.x}
-                y2={height - marginBottom + 5}
-                stroke="currentColor"
-                strokeWidth="1"
-              />
-              <text
-                x={point.x}
-                y={height - marginBottom + 18}
-                textAnchor="middle"
-                fill="currentColor"
-                fontSize={tickFontSize}
-              >
-                {point.matchIndex + 1}
-              </text>
-            </g>
+            <text
+              key={i}
+              x={point.x}
+              y={height - marginBottom + 16}
+              textAnchor="middle"
+              className="fill-ink"
+              fontSize={tickFontSize}
+            >
+              {point.matchIndex + 1}
+            </text>
           ))}
 
-          {/* ELO line */}
+          <line
+            x1={active.x}
+            y1={marginTop}
+            x2={active.x}
+            y2={height - marginBottom}
+            className="stroke-soft"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+          />
+
           <path
             d={pathData}
             fill="none"
-            stroke="#60a5fa"
-            strokeWidth="2"
+            className="stroke-ink"
+            strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
-          {/* Data points. The transparent circle is an enlarged touch target. */}
-          {points.map((point, i) => {
-            const showTooltip = () => setTooltip({
-              x: point.x,
-              y: point.y,
-              matchNumber: point.matchIndex + 1,
-              elo: point.elo
-            })
+          {showDots && points.map((point, i) => (
+            <circle key={i} cx={point.x} cy={point.y} r={pointRadius} className="fill-ink" />
+          ))}
 
-            return (
-              <g key={i}>
-                <circle
-                  cx={point.x}
-                  cy={point.y}
-                  r={isNarrow ? 12 : 10}
-                  fill="transparent"
-                  style={{ cursor: 'pointer' }}
-                  onMouseEnter={showTooltip}
-                  onMouseLeave={() => setTooltip(null)}
-                  onClick={showTooltip}
-                />
-                <circle
-                  cx={point.x}
-                  cy={point.y}
-                  r={pointRadius}
-                  fill="#60a5fa"
-                  stroke="#1e3a8a"
-                  strokeWidth="1"
-                  pointerEvents="none"
-                />
-              </g>
-            )
-          })}
+          {/* The ball is on the match being read out. */}
+          <circle cx={active.x} cy={active.y} r="8" className="fill-ball stroke-ink" strokeWidth="2.5" />
 
-          {/* Tooltip */}
-          {tooltip && (() => {
-            // Position tooltip to the left if too close to right edge
-            const tooltipWidth = 120
-            const tooltipHeight = 44
-            const showOnLeft = tooltip.x + tooltipWidth + 10 > width - marginRight
-            const rawX = showOnLeft ? tooltip.x - tooltipWidth - 10 : tooltip.x + 10
-            const tooltipX = Math.max(2, Math.min(rawX, width - tooltipWidth - 2))
-
-            // Position tooltip above if too close to bottom
-            const showAbove = tooltip.y + tooltipHeight > height - marginBottom
-            const rawY = showAbove ? tooltip.y - tooltipHeight - 10 : tooltip.y - 40
-            const tooltipY = Math.max(2, Math.min(rawY, height - tooltipHeight - 2))
-
-            return (
-              <g pointerEvents="none">
-                {/* Tooltip background */}
-                <rect
-                  x={tooltipX}
-                  y={tooltipY}
-                  width={tooltipWidth}
-                  height={tooltipHeight}
-                  fill="#1f2937"
-                  stroke="#60a5fa"
-                  strokeWidth="1"
-                  rx="4"
-                />
-                {/* Tooltip text */}
-                <text
-                  x={tooltipX + 6}
-                  y={tooltipY + 17}
-                  fill="#e5e7eb"
-                  fontSize="12"
-                  fontWeight="bold"
-                >
-                  Match #{tooltip.matchNumber}
-                </text>
-                <text
-                  x={tooltipX + 6}
-                  y={tooltipY + 33}
-                  fill="#e5e7eb"
-                  fontSize="12"
-                >
-                  ELO: {Math.round(tooltip.elo)}
-                </text>
-              </g>
-            )
-          })()}
-
-          {/* Axis labels */}
           <text
             x={marginLeft + chartWidth / 2}
             y={height - 4}
             textAnchor="middle"
-            fill="currentColor"
-            fontSize={labelFontSize}
+            className="fill-ink"
+            fontSize={tickFontSize}
             fontWeight="bold"
           >
-            Match Number
-          </text>
-          <text
-            textAnchor="middle"
-            fill="currentColor"
-            fontSize={labelFontSize}
-            fontWeight="bold"
-            transform={`translate(${axisLabelX}, ${marginTop + chartHeight / 2}) rotate(-90)`}
-          >
-            ELO Rating
+            Match number
           </text>
         </svg>
       </div>
-    </div>
+    </section>
   )
 }

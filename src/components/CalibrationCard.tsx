@@ -20,7 +20,6 @@ export function CalibrationCard({ matches, numBuckets = 10 }: CalibrationCardPro
 
   const rows = buckets.map((bucket) => {
     const relativeDifference = (bucket.predictedWinRate / bucket.observedWinRate - 1) * 100
-    const diffColor ='text-gray-400'
 
     return [
       {
@@ -38,22 +37,22 @@ export function CalibrationCard({ matches, numBuckets = 10 }: CalibrationCardPro
       {
         simple: relativeDifference,
         rendered: (
-          <span className={`font-semibold ${diffColor}`}>
+          <span className="font-bold">
             {relativeDifference > 0 ? '+' : ''}{relativeDifference.toFixed(1)}%
           </span>
         )
       },
       {
         simple: bucket.count,
-        rendered: <span className="text-gray-400">{bucket.count}</span>
+        rendered: bucket.count
       }
     ]
   })
 
   return (
-    <div className="bg-gray-800 rounded-lg p-4 sm:p-6">
-      <h2 className="text-xl sm:text-2xl font-bold mb-4">Model Calibration</h2>
-      <Table columns={columns} rows={rows} />
-    </div>
+    <section>
+      <h2 className="px-4 pb-2 text-xl font-extrabold md:px-0">Model Calibration</h2>
+      <Table label="Model Calibration" columns={columns} rows={rows} />
+    </section>
   )
 }

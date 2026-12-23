@@ -1,1 +1,61 @@
 @import "tailwindcss";
+
+/*
+ * The look is the kit itself on a sunny day: a yellow ball, a black net, grass.
+ * Yellow is the ball, and it is only ever where the point went: the page you are
+ * on, whoever is top, the side that won, the players you picked.
+ */
+@theme {
+  --font-sans: ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+
+  --color-ball: #ffe04a;
+  --color-ball-deep: #efc600;
+  --color-ink: #12180f;
+  --color-soft: #48523f;
+  --color-line: #d5dccb;
+  --color-grass: #edf2e4;
+  --color-up: #12602b;
+  --color-down: #a81c16;
+
+  /* Height of the bar of pages at the bottom of a phone. */
+  --spacing-bar: calc(4rem + env(safe-area-inset-bottom));
+
+  --animate-bounce-in: bounce-in 0.7s both;
+
+  @keyframes bounce-in {
+    0% { transform: translateY(-90px); animation-timing-function: ease-in; }
+    45% { transform: translateY(0); animation-timing-function: ease-out; }
+    65% { transform: translateY(-22px); animation-timing-function: ease-in; }
+    85% { transform: translateY(0); animation-timing-function: ease-out; }
+    93% { transform: translateY(-5px); animation-timing-function: ease-in; }
+    100% { transform: translateY(0); }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-grass);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: break-word;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  nav :focus-visible {
+    outline-color: white;
+    outline-offset: -3px;
+  }
+}
