@@ -139,7 +139,8 @@ export function PlayerOrTeamDetails({ engine, matches }: PlayerOrTeamDetailsProp
           <h2 className="text-xl sm:text-2xl font-bold text-gray-100 mb-4">
             Match History ({filteredMatches.length} matches)
           </h2>
-          <MatchTable matches={filteredMatches} selectedPlayers={selectedPlayers} />
+          {/* The key starts a new selection on its first page. */}
+          <MatchTable key={selectedPlayers.join()} matches={filteredMatches} selectedPlayers={selectedPlayers} />
         </div>
       )}
     </div>
