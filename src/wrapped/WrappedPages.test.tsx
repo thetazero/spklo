@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { PlayedMatch } from '../data/load'
 import { createEngine } from '../engine/main'
 import { WrappedPage, WrappedPlayerPage } from './WrappedPages'
 
@@ -28,13 +29,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const open = (path: string) => act(() => root.render(
+const open = (path: string, rated = engine, played: PlayedMatch[] = matches) => act(() => root.render(
   <MemoryRouter initialEntries={[path]}>
     <main>
       <Routes>
         <Route path="/" element={<p>Home</p>} />
-        <Route path="wrapped/:year" element={<WrappedPage matches={matches} />} />
-        <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={engine} matches={matches} />} />
+        <Route path="wrapped/:year" element={<WrappedPage matches={played} />} />
+        <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={rated} matches={played} />} />
       </Routes>
     </main>
   </MemoryRouter>,
@@ -61,9 +62,13 @@ it('lists who has one', () => {
 it('goes through a year, and left-handed leads to the same one', () => {
   open('/wrapped/2026/player/AnnLeft')
   const seen = through()
-  expect(seen[0]).toContain('11 gamesOver 2 days of spikeball.You played 5 of the games left-handed.')
-  expect(seen[1]).toContain('You teamed up most withBob6 games together.')
-  expect(seen.some((t) => t.includes('You faced mostCat6 games, and you won 6.'))).toBe(true)
+  // 5 left-handed games are a card of their own, so the first says nothing of them.
+  expect(seen[0]).toMatch(/11 gamesOver 2 days of spikeball\.(?!You)/)
+  const left = seen.findIndex((t) => t.includes("Left-handed, you're"))
+  expect(seen[left]).toMatch(/Left-handed, you're\dth overall\d+ usual\d+ left-handed(\d+ apart)?Won 0 of 5/)
+  expect(seen[left - 1]).toContain('Your rating over 2026')
+  expect(seen[1]).toContain('You teamed up most withBob11 games together.')
+  expect(seen.some((t) => t.includes('Your toughest opponentCatYou won 6 of 11.Going by the ratings, it should have been '))).toBe(true)
   expect(seen.at(-2)).toContain('The group played12 gamesYou were in 11')
   expect(seen.at(-1)).toContain('Share')
   // Beside the card: to its left goes back, to its right goes on.
@@ -114,12 +119,56 @@ it('counts a winning streak up, and ends on its last five wins', () => {
 it('is shorter for someone there on their all-time matches', () => {
   open('/wrapped/2026/player/Old')
   const seen = through()
+  expect(seen[0]).not.toContain('day')
   expect(seen.some((t) => t.includes('Won with Eveagainst Cat and Dan'))).toBe(true)
   expect(seen.some((t) => t.includes('All-time31 games'))).toBe(true)
   expect(seen.some((t) => t.includes('toughest'))).toBe(false)
 })
 
+const variantGames: [string, string[], string[]][] = [
+  ...Array.from({ length: 5 }, (): [string, string[], string[]] => ['2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan']]),
+  ...Array.from({ length: 5 }, (): [string, string[], string[]] => ['2026-01-02', ['Cat', 'Dan'], ['CrippleAnn', 'BobLeft']]),
+  ['2026-01-03', ['Cat', 'DanLeft'], ['Ann', 'Bob']],
+]
+const one = createEngine(variantGames.map(([, w, l]) => ({ winner: new Set(w), loser: new Set(l) })))
+const played = one.analyzedMatches.map((match, i) => ({ ...match, played: variantGames[i][0] }))
+
+it('compares someone injured for a day', () => {
+  open('/wrapped/2026/player/CrippleAnn', one.engine, played)
+  const ann = through()
+  expect(ann.join()).not.toContain('Cripple')
+  expect(ann[0]).not.toContain('left-handed')
+  while (!text().includes("Injured, you're")) press('ArrowLeft')
+  const plot = page.querySelector('[role=dialog] svg')!
+  expect(plot.getAttribute('aria-label')).toMatch(/^Rated \d+ usually and \d+ injured, \d+ apart$/)
+  // One day is a dot, beside the one line of the usual rating.
+  expect(plot.querySelectorAll('.wrapped-line')).toHaveLength(1)
+  expect(plot.querySelectorAll('circle')).toHaveLength(1)
+})
+
+it('mentions a few left-handed games only on the first card', () => {
+  open('/wrapped/2026/player/Dan', one.engine, played)
+  const dan = through()
+  expect(dan[0]).toContain('You played 1 of the games left-handed.')
+  expect(dan.some((t) => t.includes("Left-handed, you're"))).toBe(false)
+})
+
+it('says so when it was all in one day, and who they faced most when nobody was tough', () => {
+  const day = createEngine(Array.from({ length: 10 }, () => ({ winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) })))
+  open('/wrapped/2026/player/Ann', day.engine, day.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
+  const seen = through()
+  expect(seen[0]).toContain('10 gamesAll in one day.')
+  expect(seen.some((t) => t.includes('You faced mostCat10 games, and you won 10.'))).toBe(true)
+})
+
 it('says when someone has none', () => {
   open('/wrapped/2026/player/Eve')
   expect(text()).toContain('no wrapped here')
+})
+
+it('says who an upset was with and against, and nothing more', () => {
+  const strong = Array.from({ length: 10 }, () => ({ winner: new Set(['Cat', 'Dan']), loser: new Set(['Ann', 'Bob']) }))
+  const upset = createEngine([...strong, { winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) }])
+  open('/wrapped/2026/player/Ann', upset.engine, upset.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
+  expect(through().find((t) => t.includes('Your biggest upset'))).toMatch(/Your biggest upset\d+% chancewith Bobbeat Cat \+\sDanBack/)
 })
