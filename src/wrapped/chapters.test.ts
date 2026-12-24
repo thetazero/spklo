@@ -13,7 +13,7 @@ const named = (name: string, won = 3): Named => ({ name, matches: 6, wins: won, 
 const since: AllTime = { since: '2021', matches: 90, wins: 40, ratings: [] }
 const full: PlayerWrapped = {
   name: 'Ann', matches: 12, wins: 9, days: 3, played: wins(6), left: 0, partner: named('Bob'), toughest: named('Cat'), opponent: named('Dan'),
-  upset: { match, chance: 0.2 }, underdogWins: 6, streak: wins(6), ratings: [600, 620].map((elo) => ({ day: '2026-01-01', elo })),
+  upset: { match, chance: 0.2 }, underdogWins: 6, underdogExpected: 2, streak: wins(6), ratings: [600, 620].map((elo) => ({ day: '2026-01-01', elo })),
 }
 const rank = (place: number): Rank => ({ place, elo: 600 })
 const cards = (more: Partial<PlayerWrapped> = {}, place: Rank | null = rank(11), all: AllTime | null = since, ever?: PlayerWrapped) =>

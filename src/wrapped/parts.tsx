@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { useVariants } from '../data/variants'
 import { count, ordinal } from './count'
 import { ems } from './text'
 import type { Named, Upset } from './wrapped'
@@ -38,11 +39,12 @@ const whole = (name: string) => name.replaceAll(' ', '\u00a0')
 
 /** One sentence down the card, and then how it went. */
 export function UpsetCard({ name, upset: { match, chance } }: { name: string; upset: Upset }) {
+  const { label } = useVariants()
   const percent = Math.max(1, Math.round(chance * 100))
-  const partner = [...match.winTeam].filter((one) => one !== name).map(whole).join()
+  const partner = [...match.winTeam].filter((one) => one !== name).map(label).map(whole).join()
   return (
     <Card words label={`You and ${partner} had ${/^(8\d?|11|18)$/.test(`${percent}`) ? 'an' : 'a'}`} big={`${percent}% chance`}>
-      <p>of beating {[...match.loseTeam].map(whole).join(' and ')}.</p>
+      <p>of beating {[...match.loseTeam].map(label).map(whole).join(' and ')}.</p>
       <p className="upset-won mt-3 font-semibold">You won.</p>
     </Card>
   )
@@ -74,9 +76,12 @@ export function StartCard({ label, group, place, days, left }: {
   )
 }
 
-/** Wins that the ratings gave to the other side. */
-export function UnderdogCard({ wins, all }: { wins: number; all: boolean }) {
-  return all
-    ? <Card words big={count(wins, 'win', 'wins')}><p>You were the underdog in all of them.</p></Card>
-    : <Card words big={count(wins, 'time', 'times')}><p className="text-balance">you won a game you were supposed to lose.</p></Card>
+/** Wins that the ratings gave to the other side, and how many of them they would have given. `all`: they had no others. */
+export function UnderdogCard({ wins, expected, all }: { wins: number; expected: number; all: boolean }) {
+  return (
+    <Card words label={`You were the underdog in${all ? ' all' : ''}`} big={count(wins, 'game', 'games')}>
+      <p>that you won.</p>
+      <p className="mt-3 text-balance">Going by the ratings, you should have won {Math.round(expected) || 'none'} of them.</p>
+    </Card>
+  )
 }

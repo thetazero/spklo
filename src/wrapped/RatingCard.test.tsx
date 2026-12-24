@@ -110,7 +110,7 @@ it('is finished from the start with reduced motion', () => {
 })
 
 const lefty = {
-  name: 'AnnLeft', how: 'left' as const, place: '8th', ratings: [400, 410].map((elo) => ({ day: '2026-01-02', elo })), at: [2, 3], usualAt: [0, 1],
+  name: 'AnnLeft', how: 'left-handed', place: '8th', ratings: [400, 410].map((elo) => ({ day: '2026-01-02', elo })), at: [2, 3], usualAt: [0, 1],
 }
 const folded = <RatingCard year="2026" place="5th" ratings={[520, 540].map((elo) => ({ day: '2026-01-01', elo }))} variant={lefty} />
 

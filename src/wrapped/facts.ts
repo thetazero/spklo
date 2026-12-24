@@ -1,4 +1,5 @@
 import type { PlayedMatch } from '../data/load'
+import type { Variants } from '../data/variants'
 import { mostWith, partnersOf } from './bars'
 import { wasUnderdog } from './chapters'
 import { count } from './count'
@@ -18,11 +19,11 @@ const STREAK_MIN = 3
  * that a rating fell, or a rating or a place far down. With `ever`, few games this year, they are of all the matches instead.
  */
 export function factsOf(
-  { kind }: Ending, wrapped: PlayerWrapped, matches: PlayedMatch[], all: PlayedMatch[], rank: Rank | null, ever?: PlayerWrapped,
+  { kind }: Ending, wrapped: PlayerWrapped, matches: PlayedMatch[], variants: Variants, rank: Rank | null, ever?: PlayerWrapped,
 ): Fact[] {
   const { name, matches: games, streak, days } = ever ?? wrapped
   const label = (text: string) => (ever ? `${text}, all-time` : text)
-  const teammates = partnersOf(matches, all, name)
+  const teammates = partnersOf(matches, variants, name)
   const partners = mostWith(teammates)
   const faced = rival(ever ?? wrapped)
   const place = topPlace(rank)

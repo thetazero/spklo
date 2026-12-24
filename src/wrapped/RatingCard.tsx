@@ -1,3 +1,4 @@
+import { capital } from '../data/variants'
 import { Card } from './parts'
 import { RatingLine } from './RatingLine'
 import { ratingPoints, reached, valueAt } from './trace'
@@ -11,11 +12,6 @@ const shortDay = (day: string) =>
 
 /** A rating up this much leads with that, for someone without a place to show. */
 const GAIN_MIN = 5
-
-const HOW = {
-  left: { start: 'Left-handed', name: 'left-handed' },
-  injured: { start: 'Injured', name: 'injured' },
-}
 
 /** With `variant`, how they do left-handed or injured comes in after it, on the same scale. */
 export function RatingCard({ ratings: played, year, place, variant }: {
@@ -44,10 +40,10 @@ export function RatingCard({ ratings: played, year, place, variant }: {
     )}>
       {place && <p>{place} overall</p>}
       <RatingLine ratings={ratings} drawn={drawn} dayText={shortDay} shared={shared} second={variant && shared && {
-        points: ratingPoints(other, { ...shared, at: variant.at }), elo: other.at(-1)!, name: HOW[variant.how].name, drawn: both - drawn,
+        points: ratingPoints(other, { ...shared, at: variant.at }), elo: other.at(-1)!, name: variant.how, drawn: both - drawn,
       } || undefined} />
       {variant?.place && (
-        <p className={`mt-4 text-base rating-late ${both === 2 ? '' : 'rating-hidden'}`}>{HOW[variant.how].start}, you're {variant.place} overall.</p>
+        <p className={`mt-4 text-base rating-late ${both === 2 ? '' : 'rating-hidden'}`}>{capital(variant.how)}, you're {variant.place} overall.</p>
       )}
       {fell(ratings) && (
         <p className={`mt-4 text-base text-muted rating-late ${drawn === 1 ? '' : 'rating-hidden'}`}>You'll get them in {Number(year) + 1}.</p>

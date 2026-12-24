@@ -51,3 +51,11 @@ it('never says that a rating fell, or a place past 10th', () => {
   // An earlier year has no place of its own.
   expect(ending(year(400, 499), null)).toMatchObject({ kind: 'climb', words: null })
 })
+
+it('writes names as told, and says how good a streak was', () => {
+  const label = (name: string) => `${name}!`
+  expect(ending(year(500, 500, { upset: upset(0.2) }), at(12), { label }).detail).toEqual(['Ann and Bob!', 'beat Cat! and Dan!'])
+  const record = { card: 'long', poster: 'The longest ever' }
+  expect(ending(year(500, 500, everything), at(12), { record }).detail).toEqual(['The longest ever'])
+  expect(ending(year(500, 500, { upset: upset(0.2) }), at(12), { record }).detail.join()).not.toContain('longest')
+})

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { PlayedMatch } from '../data/load'
+import { makeVariants } from '../data/variants'
 import { barsOf, mostWith, partnersOf } from './bars'
 
 const match = (win: string[], lose: string[], chance = 0.5): PlayedMatch => ({
@@ -35,7 +36,7 @@ it('shows a streak unbroken by a left-handed match in it', () => {
 })
 
 it('counts who they played with left-handed too', () => {
-  expect(partnersOf(all, all, 'Ann')).toEqual(['Bob', 'Eve', 'Bob'])
+  expect(partnersOf(all, makeVariants([{ name: 'AnnLeft', of: 'Ann', as: 'left-handed' }, { name: 'BobLeft', of: 'Bob', as: 'left-handed' }]), 'Ann')).toEqual(['Bob', 'Eve', 'Bob'])
 })
 
 it('says who they played with most, both of two and none of more', () => {

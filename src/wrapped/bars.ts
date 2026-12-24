@@ -1,6 +1,6 @@
 import type { PlayedMatch } from '../data/load'
+import type { Variants } from '../data/variants'
 import type { PlayerName } from '../engine/types'
-import { personOf } from './wrapped'
 
 /** One of a person's matches. */
 export interface Bar {
@@ -24,11 +24,9 @@ export function barsOf(matches: PlayedMatch[], name: PlayerName, lit: PlayedMatc
 }
 
 /** Who a person played each of their matches with, however either was playing. */
-export function partnersOf(matches: PlayedMatch[], all: PlayedMatch[], name: PlayerName): PlayerName[] {
-  const people = new Map([...new Set(all.flatMap((match) => [...match.winTeam, ...match.loseTeam]))]
-    .map((player) => [player, personOf(all, player)]))
+export function partnersOf(matches: PlayedMatch[], { person }: Variants, name: PlayerName): PlayerName[] {
   return matches.flatMap((match) => [match.winTeam, match.loseTeam].flatMap((team) => {
-    const players = [...team].map((player) => people.get(player)!)
+    const players = [...team].map(person)
     return players.includes(name) ? players.filter((player) => player !== name) : []
   }))
 }

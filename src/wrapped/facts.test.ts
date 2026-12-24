@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { PlayedMatch } from '../data/load'
+import { makeVariants } from '../data/variants'
 import { factsOf } from './facts'
 import { ending, type Rank } from './headline'
 import type { Named, PlayerWrapped } from './wrapped'
@@ -15,7 +16,7 @@ const year = (from: number, to: number, more: Partial<PlayerWrapped> = {}) => ({
   upset, underdogWins: 2, streak: games, ratings: [{ day: '2026-01-01', elo: from }, { day: '2026-01-02', elo: to }], ...more,
 }) as PlayerWrapped
 const said = (wrapped: PlayerWrapped, rank: Rank | null, ever?: PlayerWrapped, matches = games) =>
-  factsOf(ending(wrapped, rank), wrapped, matches, matches, rank, ever).map(({ label, value }) => `${label}: ${value}`)
+  factsOf(ending(wrapped, rank), wrapped, matches, makeVariants([]), rank, ever).map(({ label, value }) => `${label}: ${value}`)
 
 it('has four, and leaves out what the headline says', () => {
   const [, ...rest] = ['Games: 12', 'Most with: Bob', 'Toughest opponent: Cat']

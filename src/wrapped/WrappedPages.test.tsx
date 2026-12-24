@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { PlayedMatch } from '../data/load'
+import { makeVariants, VariantsContext } from '../data/variants'
 import { createEngine } from '../engine/main'
 import { StartCard, UnderdogCard, UpsetCard } from './parts'
 import { Poster } from './Poster'
@@ -18,6 +19,10 @@ const games: [string, string[], string[]][] = [
 ]
 const { engine, analyzedMatches } = createEngine(games.map(([, w, l]) => ({ winner: new Set(w), loser: new Set(l) })))
 const matches = analyzedMatches.map((match, i) => ({ ...match, played: games[i][0] }))
+const who = makeVariants([
+  ...['Ann', 'Bob', 'Dan'].map((of) => ({ name: `${of}Left`, of, as: 'left-handed' })),
+  { name: 'CrippleAnn', of: 'Ann', as: 'injured' },
+])
 
 let root: Root
 let page: HTMLElement
@@ -34,7 +39,7 @@ afterEach(() => {
 })
 
 const open = (path: string, rated = engine, played: PlayedMatch[] = matches) => act(() => root.render(
-  <MemoryRouter key={path} initialEntries={[path]}>
+  <VariantsContext value={who}><MemoryRouter key={path} initialEntries={[path]}>
     <main>
       <Routes>
         <Route path="/" element={<p>Home</p>} />
@@ -42,7 +47,7 @@ const open = (path: string, rated = engine, played: PlayedMatch[] = matches) => 
         <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={rated} matches={played} />} />
       </Routes>
     </main>
-  </MemoryRouter>,
+  </MemoryRouter></VariantsContext>,
 ))
 const text = () => page.querySelector('main')!.textContent!
 const press = (key: string) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key })) })
@@ -149,7 +154,7 @@ it('mentions a few left-handed games only on the first card', () => {
   open('/wrapped/2026/player/Dan', one.engine, played)
   const dan = through()
   expect(dan[0]).toContain('You played 1 of them left-handed.')
-  expect(dan.slice(1).join()).not.toContain('eft-handed')
+  expect(dan.slice(1).join()).not.toContain('them left-handed')
 })
 
 it('says so when it was all in one day, and who they faced most when nobody was tough', () => {
@@ -197,13 +202,25 @@ it('says where someone is by games down to the 5th, among the dots of the group'
   expect([...page.querySelectorAll('circle')].map((dot) => dot.getAttribute('fill') === 'var(--color-fg)')).toEqual([true, false, true])
 })
 
-it('says how often they won as the underdog, or that it was every time', () => {
-  const said = (all: boolean) => {
-    act(() => root.render(<UnderdogCard wins={4} all={all} />))
+it('says how many of their wins as the underdog were expected, and when those are all they had', () => {
+  const said = (expected: number, all = false) => {
+    act(() => root.render(<UnderdogCard wins={4} expected={expected} all={all} />))
     return page.textContent
   }
-  expect(said(false)).toBe('4 timesyou won a game you were supposed to lose.')
-  expect(said(true)).toBe('4 winsYou were the underdog in all of them.')
+  expect(said(1.2)).toBe('You were the underdog in4 gamesthat you won.Going by the ratings, you should have won 1 of them.')
+  expect(said(0.5)).toContain('should have won 1 of them')
+  expect(said(0.49)).toContain('should have won none of them')
+  expect(said(1.3, true)).toContain('You were the underdog in all4 gamesthat you won.')
+})
+
+it('writes a name that is someone playing another way as who it is, and says how good a streak was', () => {
+  open('/wrapped/2026/player/Cat')
+  const cat = through()
+  expect(cat.join()).not.toMatch(/AnnLeft/)
+  expect(cat.find((t) => t.includes('longest winning streak'))).toMatch(/The 3rd longest of anyone in 2026.*beat Ann \(left-handed\) \+ Bob/)
+  open('/wrapped/2026/player/Old')
+  const old = through()
+  expect(old.find((t) => t.includes('all-time longest winning streak'))).toContain('Nobody has ever had a longer one')
 })
 
 it('says "an" before a number that is read with a vowel', () => {
