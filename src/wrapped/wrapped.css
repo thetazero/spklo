@@ -169,5 +169,16 @@
     transition: none;
   }
 }
-/* As large as lets a name of nine letters stay whole. */
-.wrapped-big { font-size: min(4rem, 15.5vw); }
+.wrapped-big {
+  container-type: inline-size;
+  margin-top: 0.5rem;
+  font-weight: 700;
+  font-variant-numeric: normal;
+  line-height: 1.1;
+}
+.wrapped-big p { font-size: min(4rem, 96cqw / var(--ems)); }
+.wrapped-words { line-height: 0.95; }
+.wrapped-words p {
+  font-size: min(8.5rem, 17dvh, 96cqw / var(--ems));
+  letter-spacing: -0.03em;
+}

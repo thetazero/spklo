@@ -19,7 +19,7 @@ export function RatingCard({ ratings, year, place }: { ratings: PlayerWrapped['r
   const [first, now] = [elos[0], elos.at(-1)!].map(Math.round)
   return (
     // Read out as the finished card: only the hidden number changes.
-    <Card label={`Your rating over ${year}`} big={(
+    <Card label={`Your rating over ${year}`} text={`${now}`} big={(
       <>
         <span aria-hidden="true" className="tabular-nums">{Math.round(valueAt(elos, reached(ratingPoints(elos)), drawn))}</span>
         <span className="sr-only">{now}</span>
