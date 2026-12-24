@@ -3,13 +3,13 @@ import { formatDay } from '../data/day'
 import type { PlayedMatch } from '../data/load'
 import { playedDays } from './summary'
 
-/** Beside a day's heading: the way to its card. */
-export function RecapLink({ day }: { day: string }) {
+/** The way to a day's card. `quiet` is for beside a heading that repeats for every day. */
+export function RecapLink({ day, quiet = false }: { day: string; quiet?: boolean }) {
   return (
     <Link
       to={`/day/${day}`}
       aria-label={`Recap of ${formatDay(day)}`}
-      className="flex min-h-11 shrink-0 items-center rounded-lg bg-fill px-4 font-medium text-accent"
+      className={`flex min-h-11 shrink-0 items-center font-medium text-accent ${quiet ? 'px-3' : 'rounded-lg bg-fill px-4'}`}
     >
       Recap
     </Link>

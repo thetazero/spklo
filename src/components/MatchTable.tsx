@@ -4,7 +4,7 @@ import type { PlayedMatch } from '../data/load'
 import { RecapLink } from '../day/RecapLink'
 import type { PlayerName } from '../engine/types'
 import { Button } from './Button'
-import { Matchup, type MatchupSide } from './Matchup'
+import { MatchRow } from './MatchRow'
 
 interface MatchTableProps {
   matches: PlayedMatch[]
@@ -12,24 +12,6 @@ interface MatchTableProps {
 }
 
 const MATCHES_PER_PAGE = 20
-
-function toSide(match: PlayedMatch, won: boolean): MatchupSide {
-  const players = Array.from(won ? match.winTeam : match.loseTeam).map((name) => {
-    const eloDelta = match.eloChanges.get(name)
-    if (eloDelta === undefined) {
-      console.log(match)
-      throw new Error('Elo delta missing for a player')
-    }
-    return { name, elo: match.beforeElos[name] || 500, eloDelta }
-  })
-  return {
-    label: won ? 'Won' : 'Lost',
-    won,
-    players,
-    totalElo: players.reduce((sum, p) => sum + p.elo, 0),
-    winProbability: won ? match.expectedWinProbability : 1 - match.expectedWinProbability,
-  }
-}
 
 export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
   const [currentPage, setCurrentPage] = useState(0)
@@ -47,10 +29,6 @@ export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
     topRef.current?.scrollIntoView()
   }
 
-  // The winners go on the left, except that the selected players always do.
-  const selectedLost = (match: PlayedMatch): boolean =>
-    selectedPlayers.length > 0 && selectedPlayers.every(p => match.loseTeam.has(p))
-
   // Matches in a row from the same day share one heading.
   const days: { played: string | null; matches: { key: number; match: PlayedMatch }[] }[] = []
   currentMatches.forEach((match, idx) => {
@@ -59,30 +37,22 @@ export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
   })
 
   return (
-    <div ref={topRef} className="md:scroll-mt-14">
+    <div ref={topRef} className="max-w-xl md:scroll-mt-14">
       {days.map((day) => (
         <section key={day.matches[0].key}>
-          <div className="flex min-h-11 items-center justify-between gap-3 px-4 pt-5 pb-1 text-sm font-semibold md:px-0">
-            <h3>
+          <div className="flex min-h-11 items-center gap-1 px-4 pt-4 text-sm md:px-0">
+            <h3 className="font-semibold">
               {day.played ? <time dateTime={day.played}>{formatDay(day.played)}</time> : 'Date not recorded'}
             </h3>
-            {day.played && <RecapLink day={day.played} />}
+            {day.played && <RecapLink day={day.played} quiet />}
           </div>
-          <ol className="md:grid md:grid-cols-2 md:gap-x-10">
-            {day.matches.map(({ key, match }) => {
-              const winners = toSide(match, true)
-              const losers = toSide(match, false)
-              return (
-                <li key={key} className="mx-4 border-b border-line py-3 md:mx-0">
-                  {selectedLost(match) ? <Matchup left={losers} right={winners} /> : <Matchup left={winners} right={losers} />}
-                </li>
-              )
-            })}
+          <ol className="border-t border-line">
+            {day.matches.map(({ key, match }) => <MatchRow key={key} match={match} selectedPlayers={selectedPlayers} />)}
           </ol>
         </section>
       ))}
 
-      <div className="flex items-center justify-between gap-2 p-4 md:justify-center md:gap-6">
+      <div className="flex items-center justify-between gap-2 p-4 md:px-0">
         <Button className="w-28" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0}>Previous</Button>
         <span className="text-center text-sm text-muted">
           <span className="block font-medium">Page {currentPage + 1} of {totalPages}</span>

@@ -7,6 +7,7 @@ import { createEngine, type Match, type MatchAnalysis } from '../engine/main'
 import { CalibrationCard } from './CalibrationCard'
 import { PlayerCalibrationCard } from './PlayerCalibrationCard'
 import { DetailsPage } from '../pages/Details'
+import { MatchesPage } from '../pages/Matches'
 
 let root: Root
 let page: HTMLElement
@@ -78,6 +79,33 @@ it('Details: the graph of a rating that hardly moved has an axis that can be rea
   const ticks = [...page.querySelectorAll('svg text[text-anchor=end]')].map(tick => tick.textContent)
   expect(ticks.length).toBeGreaterThan(1)
   expect(new Set(ticks).size).toBe(ticks.length)
+})
+
+it('Details: a match is who won until it is pressed, and then its ratings too', () => {
+  details([...times(1, ['Ann', 'Bob'], ['Cat', 'Dan']), ...times(1, ['Cat', 'Ann'], ['Bob', 'Dan'])])
+  click('button', 'Bob')
+  const rows = [...page.querySelectorAll<HTMLElement>('main ol > li')]
+  // Newest first. Bob is on the page already, so a row has who else was there.
+  expect(rows.map(row => row.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+    'Lostwith Dan vs Cat + Ann', 'Wonwith Ann vs Cat + Dan',
+  ])
+  const button = rows[1].querySelector('button')!
+  expect(button.getAttribute('aria-expanded')).toBe('false')
+  act(() => button.click())
+  expect(button.getAttribute('aria-expanded')).toBe('true')
+  const opened = document.getElementById(button.getAttribute('aria-controls')!)!.textContent!
+  expect(opened).toMatch(/^Won, with a \d+\.\d% chance to winAnn\d+\+\d+\.\dBob\d+\+\d+\.\dTeam ELO\d+Lost/)
+  expect(opened).toMatch(/Lost, with a \d+\.\d% chance to winCat\d+-\d+\.\dDan\d+-\d+\.\dTeam ELO\d+$/)
+  expect(rows[0].textContent).not.toContain('Team ELO')
+  act(() => button.click())
+  expect(rows[1].textContent).not.toContain('Team ELO')
+})
+
+it('Matches: a row has the winners first, and a day its recap', () => {
+  const { analyzedMatches } = createEngine(times(1, ['Ann', 'Bob'], ['Cat', 'Dan']))
+  show(<MemoryRouter><MatchesPage matches={analyzedMatches.map(match => ({ ...match, played: '2026-12-23' }))} /></MemoryRouter>)
+  expect(page.querySelector('ol > li')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Ann + Bob beatCat + Dan')
+  expect(page.querySelector('a')!.getAttribute('href')).toBe('/day/2026-12-23')
 })
 
 /** Matches with the chance the winners were given. */
