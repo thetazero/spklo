@@ -161,15 +161,16 @@ const both = [
   ...times(2, ['AnnLeft', 'Cat'], ['Bob', 'Dan']),
   ...times(1, ['CrippleBob', 'Eve'], ['Ann', 'Dan']),
 ]
-const withVariants = (page: 'players' | 'matches' | 'details' | 'balanced' | 'day', path = '/') => {
-  const history = historyOf(rowsOf(both.map(match => ({ ...match, played: '2026-12-23' }))))
+const newer = vi.fn()
+const withVariants = (page: 'players' | 'matches' | 'details' | 'balanced' | 'day', path = '/', matches = both) => {
+  const history = historyOf(rowsOf(matches.map(match => ({ ...match, played: '2026-12-23' }))))
   show(
     <VariantsContext value={variants}>
       <MemoryRouter initialEntries={[path]}>
         {page === 'players' && <PlayersPage history={history} />}
         {page === 'matches' && <MatchesPage matches={history.rows} />}
         {page === 'details' && <DetailsPage history={history} />}
-        {page === 'balanced' && <BalancedTeamPage history={history} />}
+        {page === 'balanced' && <BalancedTeamPage history={history} onNewer={newer} />}
         {page === 'day' && <DayPage matches={history.rows} />}
       </MemoryRouter>
     </VariantsContext>,
@@ -281,23 +282,54 @@ it('Balanced: the teams of a former pick are marked as old, and never replace th
   expect(old()).toBe('false')
   pick('Eve')
   expect(old()).toBe('true')
+  // Without Ann, there is nothing left of them: no team of someone who is not picked.
+  pick('Ann')
+  expect(page.textContent).not.toContain('Most balanced')
+  expect(page.textContent).toContain('Loading teams...')
+  pick('Ann')
+  expect(old()).toBe('true')
   pick('AnnLeft')
-  await asked[2].answer(200, { version: 1, matchups: answers })
+  await asked[4].answer(200, { version: 1, matchups: answers })
   await asked[1].answer(200, { version: 1, matchups: [] })
   expect(old()).toBe('false')
   expect(page.textContent).toContain('ELO difference 12.3')
+  // Someone starting over sees nothing of them.
   click('button', 'Clear')
+  pick('Ann', 'Bob', 'Cat', 'Eve')
   expect(page.textContent).not.toContain('Most balanced')
+  expect(page.textContent).toContain('Loading teams...')
+  await asked[5].answer(200, { version: 1, matchups: [] })
+  expect(page.textContent).toContain('No two teams can be made of them.')
+})
+
+it('Balanced: has the history loaded again when the server is ahead of it, and drops a name that is gone', async () => {
+  const asked = server()
+  newer.mockClear()
+  withVariants('balanced')
+  pick('Ann', 'Bob', 'Cat', 'Dan')
+  await asked[0].answer(200, { version: 1, matchups: answers })
+  expect(newer).not.toHaveBeenCalled()
+  pick('Eve')
+  await asked[1].answer(200, { version: 2, matchups: answers })
+  expect(newer).toHaveBeenCalledTimes(1)
+  withVariants('balanced', '/', both.slice(0, 5))
+  expect(status()).toBe('4 picked')
+  expect(asked.at(-1)!.url).toBe('/api/balanced?players=Ann&players=Bob&players=Cat&players=Dan')
 })
 
 it('Balanced: says when the teams could not be loaded, and tries again', async () => {
   const asked = server()
   withVariants('balanced')
   pick('Ann', 'Bob', 'Cat', 'Dan')
-  await asked[0].answer(503, { error: 'x' })
-  expect(page.querySelector('[role=alert]')!.textContent).toContain('Could not load the teams: 503')
+  await asked[0].answer(502, 'not from the server')
+  expect(page.querySelector('[role=alert]')!.textContent).toContain('Could not load the teams: 502')
   click('button', 'Try again')
-  await asked[1].answer(200, { version: 1, matchups: answers })
+  newer.mockClear()
+  await asked[1].answer(400, { error: '"Ann" has not played a game' })
+  expect(page.querySelector('[role=alert]')!.textContent).toContain('Error: "Ann" has not played a game')
+  expect(newer).toHaveBeenCalledTimes(1)
+  click('button', 'Try again')
+  await asked[2].answer(200, { version: 1, matchups: answers })
   expect(page.querySelector('[role=alert]')).toBeNull()
-  expect(page.textContent).toContain('ELO difference 12.3')
+  expect(page.textContent).toContain('ELO difference 40.0')
 })

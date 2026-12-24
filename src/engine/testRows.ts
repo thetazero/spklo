@@ -26,4 +26,4 @@ export function rowsOf(matches: Played[], others = 0): Row[] {
     });
 }
 
-export const historyOf = (rows: readonly Row[]) => new History(rows, start);
+export const historyOf = (rows: readonly Row[]) => new History(rows, start, 1);

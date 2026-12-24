@@ -45,8 +45,11 @@ to win both before it ships. Both come from one engine pass, so this costs nothi
    CI**. Negative is better; a `*` means that the CI excludes zero. Going match by match cancels how hard each match is, so
    it sees much smaller differences than two averages would.
 4. Make one that wins *both* columns with a `*` the `PRODUCTION` of `whr.rs`.
-5. The numbers on the site change, so the tests that hold them fail. `UPDATE_SAVED=1 cargo test` in `server/` writes the saved
-   tables anew, and `npm run wrapped` the Wrapped stories. Read what changed before committing it.
+5. The numbers on the site change, so the files that hold them have to. `npm run formula` writes them all anew: the saved tables
+   in `server/tests/`, the matches and metrics the site's tests read, and the Wrapped stories. Read in the diff what changed,
+   `src/wrapped/stories.txt` above all.
+6. `npx vitest run`. Some tests in `src/wrapped/` name real people's cards with their numbers, such as an 18% win. Those that no
+   longer hold are changed by hand, because each is there to show a rule: look for someone else it is true of.
 
 ## What's measured
 

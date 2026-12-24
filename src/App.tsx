@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { HashRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
-import { fetchHistory } from './data/load'
+import { fetchHistory, type Data } from './data/load'
 import { makeVariants, VariantsContext, type Variants } from './data/variants'
 import { DayPage } from './day/DayPage'
 import type { History } from './engine/history'
@@ -30,16 +30,12 @@ function App() {
   const [data, setData] = useState<{ history: History; variants: Variants; behind: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const show = ({ history, variants, behind }: Data) => setData({ history, variants: makeVariants(variants), behind })
+  // If it fails, what is on the page is still right for its moment.
+  const loadAgain = useCallback(() => { fetchHistory().then(show, () => {}) }, [])
+
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const { history, variants, behind } = await fetchHistory()
-        setData({ history, variants: makeVariants(variants), behind })
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load matches')
-      }
-    }
-    loadData()
+    fetchHistory().then(show, (err) => setError(err instanceof Error ? err.message : 'Failed to load matches'))
   }, [])
 
   if (error) {
@@ -68,7 +64,7 @@ function App() {
         <div className="min-h-dvh pb-bar md:pb-8">
           <Nav />
           {behind && (
-            <p className="mx-auto max-w-4xl px-4 py-2 text-down" role="alert">Something went wrong with the ratings: the latest matches are not here yet.</p>
+            <p className="mx-auto max-w-4xl px-4 py-2 text-down" role="alert">Something went wrong with the ratings: the latest changes are not here yet.</p>
           )}
           <Routes>
             <Route path="details" element={<DetailsPage history={history} />} />
@@ -78,7 +74,7 @@ function App() {
             {/* Not linked from any page: it goes out as a link when the year is over. */}
             <Route path="wrapped/:year" element={<WrappedPage history={history} />} />
             <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage history={history} />} />
-            <Route path="balanced" element={<BalancedTeamPage history={history} />} />
+            <Route path="balanced" element={<BalancedTeamPage history={history} onNewer={loadAgain} />} />
             <Route path="stats" element={<StatsPage matches={history.rows} />} />
             {/* Also #/teams, which was the first page until 2026-12-23. */}
             <Route path="*" element={<Navigate to="/players" replace />} />

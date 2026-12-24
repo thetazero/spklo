@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type Ref } from 'react'
 import type { History, PlayerName } from '../engine/history'
 import { Button } from '../components/Button'
 import { Matchup, type MatchupSide } from '../components/Matchup'
@@ -21,15 +21,21 @@ function toSide(label: string, { players, elo, chance, together }: Side): Matchu
   }
 }
 
-export function BalancedTeamPage({ history }: { history: History }) {
-  const [selectedPlayers, setSelectedPlayers] = useState<PlayerName[]>([])
-  const resultRef = useRef<HTMLElement>(null)
+interface BalancedTeamPageProps {
+  history: History
+  /** Asks for the history again: the server has a newer one. */
+  onNewer: () => void
+}
+
+export function BalancedTeamPage({ history, onNewer }: BalancedTeamPageProps) {
+  const [picked, setSelectedPlayers] = useState<PlayerName[]>([])
+  // A name can go when a match is corrected.
+  const selectedPlayers = picked.filter(name => history.getMatchCount(name) > 0)
+  const resultRef = useRef<HTMLDivElement>(null)
 
   const { any, person } = useVariants()
   const people = new Set(selectedPlayers.map(person)).size
-
   const missing = MIN_PLAYERS - people
-  const { matchups, loading, error, retry } = useBalanced(selectedPlayers, missing <= 0)
 
   const handlePlayerSelect = (player: PlayerName, shiftKey: boolean) => {
     if (shiftKey) {
@@ -42,8 +48,6 @@ export function BalancedTeamPage({ history }: { history: History }) {
       }
     }
   }
-
-  const mostBalanced = matchups[0]
 
   return (
     <Page title="Balanced" intro={`Pick four or more players to get the fairest teams.${any ? ' Pick someone both ways and the teams use whichever is fairer.' : ''}`}>
@@ -64,22 +68,42 @@ export function BalancedTeamPage({ history }: { history: History }) {
             {missing > 0 && <span className="block text-sm font-normal text-muted">{missing} more needed</span>}
           </p>
           <Button onClick={() => setSelectedPlayers([])}>Clear</Button>
-          {mostBalanced && (
+          {missing <= 0 && (
             <Button primary onClick={() => resultRef.current?.scrollIntoView()}>See teams</Button>
           )}
         </div>
       )}
 
+      {/* Gone with the fourth person, so the next four never see the teams of these. */}
+      {missing <= 0 && <Teams ref={resultRef} players={selectedPlayers} version={history.version} onNewer={onNewer} />}
+    </Page>
+  )
+}
+
+interface TeamsProps {
+  ref: Ref<HTMLDivElement>
+  players: PlayerName[]
+  version: number
+  onNewer: () => void
+}
+
+function Teams({ ref, players, version, onNewer }: TeamsProps) {
+  const { matchups, loading, error, retry } = useBalanced(players, version, onNewer)
+  const mostBalanced = matchups[0]
+
+  return (
+    <div ref={ref} className="md:scroll-mt-14">
       {error && (
         <div className="px-4 pt-6 md:px-0" role="alert">
           <p className="mb-4 text-down">Error: {error}</p>
           <Button onClick={retry}>Try again</Button>
         </div>
       )}
+      {!loading && !error && !mostBalanced && <p className="px-4 pt-6 text-muted md:px-0" role="status">No two teams can be made of them.</p>}
       {loading && !mostBalanced && <p className="px-4 pt-6 text-muted md:px-0" role="status">Loading teams...</p>}
 
       {mostBalanced && (
-        <section ref={resultRef} aria-busy={loading} className="pt-6 aria-busy:opacity-50 md:scroll-mt-14">
+        <section aria-busy={loading} className="pt-6 aria-busy:opacity-50">
           <h2 className="px-4 text-lg font-semibold md:px-0">Most balanced matchup</h2>
           <p className="px-4 pb-3 text-sm text-muted md:px-0">
             ELO difference <span className="font-medium text-fg">{mostBalanced.difference.toFixed(1)}</span>
@@ -117,7 +141,7 @@ export function BalancedTeamPage({ history }: { history: History }) {
           </ol>
         </section>
       )}
-    </Page>
+    </div>
   )
 }
 

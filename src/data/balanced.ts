@@ -16,38 +16,48 @@ export interface BalancedMatchup {
   teams: [Side, Side]
 }
 
-type Answer = { matchups: BalancedMatchup[] } | { error: string }
-
-const keyOf = (players: PlayerName[]) => new URLSearchParams(players.map((name) => ['players', name])).toString()
+type Answer = { version: number; matchups: BalancedMatchup[] }
 
 /**
- * The fairest matchups of these people, the fairest first. While they are on their way, `matchups` are still those of the
- * people before, and `loading` says so.
+ * The fairest matchups of these people, the fairest first. While they are on their way, `loading` says so, and `matchups` are
+ * those of the answer before that these people can still play: never one with somebody else. `version`: that of the history on
+ * the page. If the server has gone on since, `onNewer` is told, so that the page does not show ratings from two moments.
  */
-export function useBalanced(players: PlayerName[], enough: boolean) {
-  const key = enough ? keyOf(players) : null
+export function useBalanced(players: PlayerName[], version: number, onNewer: () => void) {
   const [attempt, setAttempt] = useState(0)
-  const [last, setLast] = useState<{ key: string; answer: Answer } | null>(null)
+  const [last, setLast] = useState<{ asked: string; answer?: Answer; error?: string } | null>(null)
+  const query = new URLSearchParams(players.map((name) => ['players', name])).toString()
+  const asked = `${query} ${version} ${attempt}`
 
   useEffect(() => {
-    if (key === null) return
     const stop = new AbortController()
-    const load = async (): Promise<Answer> => {
-      const response = await fetch(`/api/balanced?${key}`, { signal: stop.signal })
-      if (!response.ok) throw new Error(`Could not load the teams: ${response.status}`)
-      return response.json()
+    const load = async () => {
+      const response = await fetch(`/api/balanced?${query}`, { signal: stop.signal })
+      if (!response.ok) {
+        // It refuses only what a newer history would not have asked for, such as a name that has been corrected.
+        if (response.status === 400 && !stop.signal.aborted) onNewer()
+        const why = await response.json().then(({ error }) => error, () => null)
+        throw new Error(why ?? `Could not load the teams: ${response.status}`)
+      }
+      const answer: Answer = await response.json()
+      if (stop.signal.aborted) return
+      setLast({ asked, answer })
+      if (answer.version > version) onNewer()
     }
-    load()
-      .catch((err): Answer => ({ error: err instanceof Error ? err.message : 'Could not load the teams' }))
-      .then((answer) => { if (!stop.signal.aborted) setLast({ key, answer }) })
+    load().catch((err) => {
+      if (!stop.signal.aborted) setLast({ asked, error: err instanceof Error ? err.message : 'Could not load the teams' })
+    })
     return () => stop.abort()
-  }, [key, attempt])
+  }, [query, version, asked, onNewer])
 
-  const answer = key === null ? null : last?.answer
   return {
-    loading: key !== null && last?.key !== key,
-    matchups: answer && 'matchups' in answer ? answer.matchups : [],
-    error: answer && 'error' in answer && last?.key === key ? answer.error : null,
-    retry: () => { setLast(null); setAttempt(attempt + 1) },
+    loading: last?.asked !== asked,
+    matchups: (last?.answer?.matchups ?? [])
+      .filter(({ teams }) => teams.every((team) => team.players.every(({ name }) => players.includes(name)))),
+    error: last?.asked === asked ? last.error : undefined,
+    retry: () => {
+      onNewer()
+      setAttempt(attempt + 1)
+    },
   }
 }

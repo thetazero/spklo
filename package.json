@@ -11,6 +11,7 @@
     "test": "vitest",
     "eval": "cargo run -q --release --manifest-path server/Cargo.toml --bin eval",
     "eval:refresh": "EVAL_REFRESH=1 npm run -s eval",
+    "formula": "UPDATE_SAVED=1 cargo test -q --manifest-path server/Cargo.toml && npm run wrapped",
     "wrapped": "vitest run src/wrapped/stories.test.ts -u",
     "wrapped:live": "WRAPPED_LIVE=1 vitest run src/wrapped/stories.test.ts -u"
   },
