@@ -72,7 +72,7 @@ it('goes on and back by key, tap and button, and never past either end', () => {
   expect(segments()).toBe('Card 1 of 8')
   expect(button('Previous').disabled).toBe(true)
   act(() => button('Next').click())
-  expect(heading()).toBe('You teamed up most with Katie 37 games together.')
+  expect(heading()).toBe('You and Gaurav won 100% of your 8 games together. Going by the ratings, it should have been 67%.')
 
   const story = page.querySelector<HTMLElement>('[role=dialog]')!
   story.querySelector('.story-card')!.getBoundingClientRect = () => ({ left: 300, width: 300 }) as DOMRect

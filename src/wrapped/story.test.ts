@@ -46,6 +46,24 @@ describe('the real games', () => {
     expect(said(katie, 'rating')).toEqual(['Your rating over 2026 288 You’ll get them in 2027.'])
   })
 
+  it('pairs up three twos in 2026 and tells both the same, without a partner card about the same person', () => {
+    const cards = storyNames(yearOf(2026)).flatMap((name) => said(story(name), 'chemistry').map((text) => [name, text]))
+    const rest = (won: string, games: number, expected: string) => ` won ${won} of your ${games} games together. Going by the ratings, it should have been ${expected}.`
+    expect(cards).toEqual([
+      ['Losha', `You and Gaurav${rest('100%', 8, '67%')}`],
+      ['Katie', `You and Neel${rest('67%', 6, '44%')}`],
+      ['Yonah', `You and Nate${rest('82%', 11, '66%')}`],
+      ['Nate', `You and Yonah${rest('82%', 11, '66%')}`],
+      ['Neel', `You and Katie${rest('67%', 6, '44%')}`],
+      ['Gaurav', `You and Losha${rest('100%', 8, '67%')}`],
+    ])
+    for (const name of ['Yonah', 'Nate', 'Neel', 'Gaurav']) expect(said(story(name), 'partner')).toEqual([])
+    expect(said(story('Gaurav'), 'opponent')).toEqual(['You faced most Losha You won 13 of 19.'])
+    // Losha's story would have nine cards, and Katie's has room for both.
+    expect(said(story('Losha'), 'partner')).toEqual([])
+    expect(said(story('Katie'), 'partner')).toHaveLength(1)
+  })
+
   it('gives Neel both places', () => {
     expect(story('Neel').poster.say).toEqual({ big: '2nd and 3rd', after: 'in the ratings' })
     expect(facts(story('Neel'))).not.toContain('underdog')
@@ -245,16 +263,20 @@ describe('made-up cases', () => {
   })
 
   it('names two equal partners and drops three', () => {
-    const with2 = repeat(10, (i) => game(i, '2026-05-01', `A ${'BE'[i % 2]}`, 'C D'))
+    // They lose, so that nobody is paired up.
+    const with2 = repeat(10, (i) => game(i, '2026-05-01', 'C D', `A ${'BE'[i % 2]}`))
     expect(said(at(with2)!, 'partner')).toEqual(['You teamed up most with B and E 5 games with each.'])
-    const with3 = repeat(12, (i) => game(i, '2026-05-01', `A ${'BEF'[i % 3]}`, 'C D'))
+    const with3 = repeat(12, (i) => game(i, '2026-05-01', 'C D', `A ${'BEF'[i % 3]}`))
     expect(said(at(with3)!, 'partner')).toEqual([])
   })
 
-  it('does not repeat the partner beside never having lost with them', () => {
+  it('tells the one they are paired with once: no partner card, and no "never lost" either', () => {
     const s = at(repeat(15, (i) => (i % 3 ? game(i, '2026-05-01', 'A B', 'C D') : game(i, '2026-05-01', 'C D', 'A E'))))!
     expect(s.cards.map((card) => card.id)).not.toContain('partner')
-    expect(said(s, 'moment')).toContain('You and B played 10 games together and never lost.')
+    expect(said(s, 'chemistry')[0]).toMatch(/^You and B won 100% of your 10 games together\./)
+    expect(facts(s)).not.toContain('never lost')
+    // Thomas is not paired with Losha.
+    expect(story('Thomas Damiani').cards.map((card) => card.id)).toEqual(['year', 'partner and opponent', 'moment', 'moment', 'rating'])
   })
 
   it('counts games without a date for all the years but for no year, nor a first one', () => {

@@ -2,7 +2,7 @@
 
 ## Losha
 year: Losha, your 2026 / **125 games** / Over 14 days / The most of anyone in 2026
-partner: You teamed up most with / **Katie** / 37 games together.
+chemistry: You and Gaurav won / **100%** / of your 8 games together. / Going by the ratings, it should have been 67%.
 opponent: Your toughest opponent / **Gaurav** / You won 6 of 19. / Going by the ratings, it should have been 11.
 moment: You won / **14 games** / in a row. / That is the longest streak ever.
 moment: You and Katie had an / **18% chance** / of beating Neel and Grace. / You won. / That is the biggest upset of anyone in 2026.
@@ -15,6 +15,7 @@ how many could say it: streak 1, never lost 2, two places 2, upset 2, place 4
 ## Katie
 year: Katie, your 2026 / **73 games** / Over 10 days / The 2nd most of anyone in 2026
 partner: You teamed up most with / **Losha** / 37 games together.
+chemistry: You and Neel won / **67%** / of your 6 games together. / Going by the ratings, it should have been 44%.
 moment: You and Losha had an / **18% chance** / of beating Neel and Grace. / You won. / That is the biggest upset of anyone in 2026.
 moment: You were the underdog in / **15 games** / that you won. / Going by the ratings, you should have won 5 of them.
 rating: Your rating over 2026 / **288** / You’ll get them in 2027.
@@ -24,7 +25,7 @@ how many could say it: upset 2, underdog 3
 
 ## Yonah
 year: Yonah, your 2026 / **46 games** / Over 7 days / The 3rd most of anyone in 2026
-partner: You teamed up most with / **Nate** / 11 games together.
+chemistry: You and Nate won / **82%** / of your 11 games together. / Going by the ratings, it should have been 66%.
 opponent: Your toughest opponent / **Losha** / You won 14 of 32. / Going by the ratings, it should have been 18.
 moment: You won / **7 games** / in a row. / That is tied for the 2nd longest streak of anyone in 2026.
 moment: You were the underdog in / **5 games** / that you won. / Going by the ratings, you should have won 2 of them.
@@ -45,7 +46,7 @@ how many could say it: never lost 2, first year 2, streak 5, place 5, upset 7
 
 ## Nate
 year: Nate, your 2026 / **37 games** / Over 4 days / The 5th most of anyone in 2026
-partner: You teamed up most with / **Yonah** / 11 games together.
+chemistry: You and Yonah won / **82%** / of your 11 games together. / Going by the ratings, it should have been 66%.
 opponent: You faced most / **Losha** / You won 17 of 25.
 moment: You won / **7 games** / in a row. / That is tied for the 2nd longest streak of anyone in 2026.
 moment: You and Yonah had a / **29% chance** / of beating Losha and Neel. / You won.
@@ -56,7 +57,7 @@ how many could say it: first year 1, streak 3, place 3, upset 12
 
 ## Neel
 year: Neel, your 2026 / **34 games** / Over 4 days
-partner: You teamed up most with / **Katie** / 6 games together.
+chemistry: You and Katie won / **67%** / of your 6 games together. / Going by the ratings, it should have been 44%.
 opponent: You faced most / **Losha** / You won 13 of 19.
 moment: Playing injured, you and August had a / **31% chance** / of beating Losha and Simon. / You won.
 rating: Your rating over 2026 / **826** / 2nd overall / Injured, you’re 3rd overall.
@@ -67,7 +68,8 @@ how many could say it: two places 1, place 2, upset 15
 
 ## Gaurav
 year: Gaurav, your 2026 / **30 games** / Over 6 days
-partner and opponent: You and Losha played / **27 games** / 8 on the same team, 19 against each other.
+chemistry: You and Losha won / **100%** / of your 8 games together. / Going by the ratings, it should have been 67%.
+opponent: You faced most / **Losha** / You won 13 of 19.
 moment: You won / **6 games** / in a row.
 moment: You and August had a / **24% chance** / of beating Kenji and Losha. / You won.
 rating: Your rating over 2026 / **701** / 7th overall / The biggest climb of anyone in 2026
@@ -194,7 +196,7 @@ how many could say it: underdog 3, busiest day 4, upset 5
 
 ## Yonah
 year: Yonah, your 2025 / **11 games** / All in one day / Tied for the 3rd most of anyone in 2025
-partner: You teamed up most with / **Sophia** / 6 games together.
+chemistry: You and Sophia won / **67%** / of your 6 games together. / Going by the ratings, it should have been 59%.
 opponent: You faced most / **Losha** / You won 5 of 10.
 moment: You played / **11 games** / on December 14. / That is tied for the most games in one day of anyone in 2025.
 moment: You and Katie had a / **24% chance** / of beating Losha (left-handed) and Sophia. / You won.
@@ -205,7 +207,7 @@ how many could say it: first year 1, busiest day 4, place 4, upset 5
 
 ## Sophia
 year: Sophia, your 2025 / **11 games** / All in one day / Tied for the 3rd most of anyone in 2025
-partner: You teamed up most with / **Yonah** / 6 games together.
+chemistry: You and Yonah won / **67%** / of your 6 games together. / Going by the ratings, it should have been 59%.
 opponent: You faced most / **Katie** / You won 7 of 10.
 moment: You played / **11 games** / on December 14. / That is tied for the most games in one day of anyone in 2025.
 rating: Your rating over 2025 / **510** / 6th overall, in your first year
@@ -215,7 +217,8 @@ how many could say it: first year 2, busiest day 4, place 6
 
 ## Neel (short)
 year: Neel, your 2025 / **4 games** / All in one day
-partner and opponent: Since 2021, you and Losha played / **142 games** / 46 on the same team, 96 against each other.
+chemistry: Since 2021, you and Losha won / **87%** / of your 46 games together. / Going by the ratings, it should have been 77%.
+opponent: Since 2021, you faced most / **Losha** / You won 50 of 96.
 moment: Since 2021, you won / **7 games** / in a row. / That is the 3rd longest streak ever.
 moment: Since 2021, you and August had a / **7% chance** / of beating Axel and Losha. / You won.
 rating: Your rating since 2021 / **707** / 2nd overall
@@ -237,6 +240,7 @@ how many could say it: place 1, streak 2, upset 6
 ## Gaurav (short)
 year: Gaurav, your 2025 / **3 games** / All in one day
 partner: Since 2021, you teamed up most with / **Losha** / 30 games together.
+chemistry: Since 2021, you and Simon won / **27%** / of your 15 games together. / Going by the ratings, it should have been 20%.
 opponent: Since 2021, your toughest opponent / **Simon** / You won 19 of 37. / Going by the ratings, it should have been 21.
 moment: Since 2021, you and Simon had a / **3% chance** / of beating Losha and Neel. / You won. / That is the biggest upset ever.
 moment: Since 2021, you were the underdog in / **14 games** / that you won. / Going by the ratings, you should have won 4 of them.
@@ -260,6 +264,7 @@ how many could say it: underdog 3, upset 3
 ## Losha
 year: Losha, your 2021 / **206 games** / Over 23 days / The most of anyone in 2021
 partner: You teamed up most with / **August** / 50 games together.
+chemistry: You and Axel won / **95%** / of your 40 games together. / Going by the ratings, it should have been 90%.
 opponent: Your toughest opponent / **Gaurav** / You won 30 of 50. / Going by the ratings, it should have been 33.
 moment: You won / **10 games** / in a row. / That is the longest streak ever.
 moment: You and August had a / **9% chance** / of beating Axel and Neel. / You won.
@@ -271,6 +276,7 @@ how many could say it: streak 1, first year 3, place 3, upset 5
 ## Axel
 year: Axel, your 2021 / **177 games** / Over 19 days / The 2nd most of anyone in 2021
 partner: You teamed up most with / **Simon** / 48 games together.
+chemistry: You and Losha won / **95%** / of your 40 games together. / Going by the ratings, it should have been 90%.
 opponent: Your toughest opponent / **Neel** / You won 46 of 88. / Going by the ratings, it should have been 49.
 moment: You won / **8 games** / in a row. / That is the 2nd longest streak of anyone in 2021.
 moment: You and Simon had a / **16% chance** / of beating Losha and Neel. / You won.
@@ -282,6 +288,7 @@ how many could say it: first year 1, place 1, streak 2, upset 6
 ## Neel
 year: Neel, your 2021 / **172 games** / Over 19 days / The 3rd most of anyone in 2021
 partner and opponent: You and Losha played / **138 games** / 44 on the same team, 94 against each other.
+chemistry: You and August won / **38%** / of your 37 games together. / Going by the ratings, it should have been 31%.
 moment: You won / **7 games** / in a row. / That is the 3rd longest streak of anyone in 2021.
 moment: You and August had a / **7% chance** / of beating Axel and Losha. / You won.
 rating: Your rating over 2021 / **660** / 2nd overall, in your first year
@@ -292,6 +299,7 @@ how many could say it: first year 2, place 2, streak 3, upset 4
 ## Simon
 year: Simon, your 2021 / **159 games** / Over 21 days / The 4th most of anyone in 2021
 partner and opponent: You and Axel played / **110 games** / 48 on the same team, 62 against each other.
+chemistry: You and Gaurav won / **27%** / of your 15 games together. / Going by the ratings, it should have been 20%.
 moment: You and Gaurav had a / **3% chance** / of beating Losha and Neel. / You won. / That is the biggest upset ever.
 moment: You were the underdog in / **27 games** / that you won. / Going by the ratings, you should have won 9 of them.
 rating: Your rating over 2021 / **354**
@@ -302,6 +310,7 @@ how many could say it: upset 2, underdog 3, streak 4
 ## August
 year: August, your 2021 / **157 games** / Over 19 days / The 5th most of anyone in 2021
 partner and opponent: You and Losha played / **126 games** / 50 on the same team, 76 against each other.
+chemistry: You and Neel won / **38%** / of your 37 games together. / Going by the ratings, it should have been 31%.
 moment: You were the underdog in / **32 games** / that you won. / Going by the ratings, you should have won 11 of them.
 moment: You and Simon had a / **7% chance** / of beating Gaurav and Neel. / You won.
 rating: Your rating over 2021 / **289**
@@ -312,6 +321,7 @@ how many could say it: underdog 3, upset 3
 ## Gaurav
 year: Gaurav, your 2021 / **97 games** / Over 13 days
 partner: You teamed up most with / **Losha** / 29 games together.
+chemistry: You and Simon won / **27%** / of your 15 games together. / Going by the ratings, it should have been 20%.
 opponent: Your toughest opponent / **Axel** / You won 7 of 34. / Going by the ratings, it should have been 9.
 moment: You and Simon had a / **3% chance** / of beating Losha and Neel. / You won. / That is the biggest upset ever.
 moment: You were the underdog in / **12 games** / that you won. / Going by the ratings, you should have won 3 of them.

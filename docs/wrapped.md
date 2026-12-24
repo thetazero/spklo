@@ -24,6 +24,7 @@ games ─▶ year.ts ─▶ facts.ts ─▶ pick.ts ─▶ story.ts ─▶ Deck.
 | `facts.ts` | the list of facts: how to measure each, how to say it | other people's results, its own rank, the other facts |
 | `drawings.ts` | what a drawing shows, as data: from games to dots, bars, a line, a list | how it looks |
 | `pick.ts` | how many could say it, ties, overlaps | wording, what any fact is about |
+| `chemistry.ts` | who is paired with whom | how it is said |
 | `story.ts` | the order of cards, the kindness rules | how things are drawn |
 | `pages.tsx` | the addresses, and who gets a plain page | anything about a card |
 | `Deck.tsx` | taps, keys, segments, focus | spikeball |
@@ -120,7 +121,9 @@ Then `npm run wrapped` writes `stories.txt` anew, and its diff shows what the fa
 - **Overlap.** Two moments are the same story if they share at least a third of the games of the bigger one. Losha's streak and 14-0 share 7 of 14, so only the streak is told. For Thomas the two share 1 of 14, and both are told. An upset inside a long streak is 1 of 14, so both can be told. A third rather than a half, because Losha's case is exactly a half and one corrected game would undo it.
 - **Place and climb** are told by the rating card, never as moments, so they cannot be told twice. They still compete for the poster. In the top 10 the place is told rather than the climb, unless nobody climbed more.
 
-**Eight cards** needs no trimming step, because the story has eight slots: year 1, people 2, moments 2, rating 1, since 1, poster 1. An empty slot is left out. The poster repeats the coolest card on purpose, since other people see only that.
+**Chemistry** is not a fact with a rank but a pairing. Every two people with at least 5 games together and more wins than the ratings expected have a weight, their extra wins divided by the square root of their games: a plain sum would go to whoever played most, and an average to a few lucky games. Of these, `chemistry.ts` takes the pairs with the highest total in which nobody is twice, by trying them all. Both get the same card with the two plain percentages, and never the weight. Someone can do better with another person, so the card does not say "best". Whoever is left over gets no card. It never leads a poster.
+
+**Eight cards**: the story has a slot for the year, partner, chemistry, opponent, two moments, rating, since and the poster. An empty slot is left out. That is one too many for someone who fills them all, and then the partner card goes, since the poster says "Most with" anyway. The poster repeats the coolest card on purpose, since other people see only that.
 
 Under the headline are **four small facts**: the first four of games, most with, toughest opponent or faced most, rating and place (top 10 only), underdog wins, longest streak, days, teammates (the last two only if more than one). If there are not four, two. What the headline already says is left out, and so is an opponent who is also the partner.
 
@@ -129,7 +132,7 @@ Under the headline are **four small facts**: the first four of games, most with,
 | Card | Under the words |
 |---|---|
 | Year | the group's games as dots, theirs lit |
-| Partner, opponent, upset, underdog | nothing: the words fill the card |
+| Partner, chemistry, opponent, upset, underdog | nothing: the words fill the card |
 | Streak | the wins one after another, the number counting along. Up to six are all there; of more, the first five and then "and 9 more" |
 | Never lost together | all their games as bars, up for a win and down for a loss: the ones together are blue, and all go up |
 | Busiest day | a chart of the days, with the number of games and the date by each bar |
@@ -150,6 +153,8 @@ Under the headline are **four small facts**: the first four of games, most with,
 | Tied for most frequent partner or most faced | Two are both named. Three or more: no card. |
 | Most frequent partner is also the opponent | One card: "You and Losha played / 27 games / 8 on the same team, 19 against each other." |
 | 14 games with a partner, then "never lost" in the same 14 | The partner card is dropped. |
+| Paired with the most frequent partner | Only the chemistry card, which has the number of games too. If that person is also the opponent, the opponent has a card of their own. |
+| Paired with someone and never lost together | Only the chemistry card. The poster may still say "14-0". |
 | Toughest opponent | The one they fell furthest short of the ratings against: at least 5 games and one win short. Nobody like that: the most faced. If they never beat that person, no opponent card at all. |
 | Won less than a third against the most faced | No "You faced most" card, and not on the poster: it would only say how often they lost. The toughest opponent stays, since the ratings expected more there. |
 | No moments (Kenji) | No moment cards. The poster uses the climb, else the number of games. |

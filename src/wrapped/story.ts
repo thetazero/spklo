@@ -1,16 +1,18 @@
+import { chemistryOf } from './chemistry'
 import { dotsOf, fewAs, gameBars, ratingLine, type Art, type PosterArt } from './drawings'
 import { expectedWins, FACTS, groupBy, leadsWithGain, longestStreak, ratingSay, underdogWins } from './facts'
 import { different, moments, ranking, shared, type Fact, type Moment, type SmallId } from './pick'
-import { and, capital, count, nth, type Say } from './words'
+import { and, capital, count, nth, percent, type Say } from './words'
 import { storyKind, type MyGame, type Period, type Person, type Year } from './year'
 
 /*
  * The cards of one person's story, as data. There are eight places for a card, and one with nothing to say is left
- * out: the year, partner, opponent, two moments, the rating, all the years, and the poster.
+ * out: the year, partner or chemistry, opponent, two moments, the rating, all the years, and the poster. If there is
+ * room, partner and chemistry are both told.
  */
 
 export interface Card {
-  id: 'year' | 'partner' | 'opponent' | 'partner and opponent' | 'moment' | 'rating' | 'since'
+  id: 'year' | 'partner' | 'opponent' | 'partner and opponent' | 'chemistry' | 'moment' | 'rating' | 'since'
   say: Say
   /** None: words only. */
   art?: Art
@@ -61,12 +63,15 @@ export function makeStory(year: Year, anyName: string, facts: Fact[] = FACTS): S
   const person = period.people.find((other) => other.name === name)!
 
   const all = moments(facts, person, period, year)
-  const told = different(all.filter((moment) => moment.fact.home === 'moment'), 2)
+  const chemistry = chemistryOf(name, period)
+  // "Together and never lost" with the same person would be the same card again. A streak is another story.
+  const again = ({ fact, games }: Moment) => fact.says.includes('partner') && shared(games, chemistry?.games ?? []) === 1
+  const told = different(all.filter((moment) => moment.fact.home === 'moment' && !again(moment)), 2)
   const rival = opponentOf(person)
 
   const cards = [
     yearCard(year, name),
-    ...peopleCards(person, period, rival, told),
+    ...peopleCards(person, period, rival, told, chemistry),
     ...told.map((moment): Card => ({ id: 'moment', say: moment.card, art: moment.art, fact: idOf(moment) })),
     ratingCard(person, period, all),
     short ? null : sinceCard(person, year),
@@ -76,7 +81,8 @@ export function makeStory(year: Year, anyName: string, facts: Fact[] = FACTS): S
     name,
     year: year.year,
     short,
-    cards,
+    // The poster is the eighth.
+    cards: cards.length > 7 ? cards.filter((card) => card.id !== 'partner') : cards,
     poster: makePoster(person, period, rival, all),
     ranking: all,
   }
@@ -139,22 +145,25 @@ function biggest(groups: [string, MyGame[]][]): { names: string[]; games: MyGame
   return { names: top.map(([name]) => name), games: top[0][1] }
 }
 
-function peopleCards(person: Person, period: Period, rival: Rival | null, told: Moment[]): Card[] {
+function peopleCards(person: Person, period: Period, rival: Rival | null, told: Moment[], chemistry: ReturnType<typeof chemistryOf>): Card[] {
   const partner = biggest(groupBy(person.games, (game) => [game.partner]))
   const cards: Card[] = []
-  if (partner && rival && and(partner.names) === and(rival.names) && partner.names.length === 1) {
-    const [together, against] = [partner.games.length, rival.games.length]
-    return [{
+  // The one they played most with may be the one they are paired with, and "14 games with Losha" is no news beside
+  // "14 games with Losha and never lost" either.
+  const paired = chemistry !== null && !!partner?.names.includes(chemistry.partner)
+  const known = paired || told.some(({ fact, games }) => fact.says.includes('partner') && shared(games, partner?.games ?? []) === 1)
+  const both = !paired && rival !== null && partner?.names.length === 1 && partner.names[0] === and(rival.names)
+  if (partner && both) {
+    const [together, against] = [partner.games.length, rival!.games.length]
+    cards.push({
       id: 'partner and opponent',
       say: {
         before: period.open(`You and ${partner.names[0]} played`),
         big: count(together + against, 'game'),
         after: `${together} on the same team, ${against} against each other.`,
       },
-    }]
-  }
-  // "14 games with Losha" is no news beside "14 games with Losha and never lost".
-  if (partner && !told.some(({ fact, games }) => fact.says.includes('partner') && shared(games, partner.games) === 1)) {
+    })
+  } else if (partner && !known) {
     const together = partner.games.length
     cards.push({
       id: 'partner',
@@ -165,7 +174,19 @@ function peopleCards(person: Person, period: Period, rival: Rival | null, told: 
       },
     })
   }
-  if (rival) {
+  if (chemistry) {
+    const { games, won, expected } = chemistry
+    cards.push({
+      id: 'chemistry',
+      say: {
+        before: period.open(`You and ${chemistry.partner} won`),
+        big: percent(won / games.length),
+        after: `of your ${games.length} games together.`,
+        end: `Going by the ratings, it should have been ${percent(expected / games.length)}.`,
+      },
+    })
+  }
+  if (rival && !both) {
     const [won, against] = [winsOf(rival.games), rival.games.length]
     const record = `You won ${won} of ${against}.`
     cards.push({
