@@ -56,6 +56,8 @@ jobs:
           docker logs site
           docker stats --no-stream site
           docker images spklo
+      # Made-up games are all of one kind. The real log has every kind of line there has ever been.
+      - run: bash .github/real-log.sh spklo
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [app, server, image]
