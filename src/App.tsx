@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { HashRouter, Routes, Route, Link, Navigate } from 'react-router-dom'
-import { fetchGames, toMatch } from './data/load'
-import { createEngine, type EngineAndMatches } from './engine/main'
+import { fetchGames, toMatch, type PlayedMatch } from './data/load'
+import { DayPage } from './day/DayPage'
+import { createEngine, type Engine } from './engine/main'
 import { MatchesPage } from './pages/Matches'
 import { PlayersPage } from './pages/Players'
 import { StatsPage } from './pages/Stats'
@@ -9,7 +10,7 @@ import { DetailsPage } from './pages/Details'
 import { BalancedTeamPage } from './pages/BalancedTeam'
 
 function App() {
-  const [engineData, setEngineData] = useState<EngineAndMatches | null>(null)
+  const [engineData, setEngineData] = useState<{ engine: Engine; matches: PlayedMatch[] } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -17,8 +18,9 @@ function App() {
     const loadData = async () => {
       try {
         const games = await fetchGames()
-        const data = createEngine(games.map(toMatch))
-        setEngineData(data)
+        const { engine, analyzedMatches } = createEngine(games.map(toMatch))
+        const matches = analyzedMatches.map((match, i) => ({ ...match, played: games[i].played }))
+        setEngineData({ engine, matches })
         setLoading(false)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load matches')
@@ -67,11 +69,12 @@ function App() {
           </nav>
 
           <Routes>
-            <Route path="details" element={<DetailsPage engine={engineData.engine} matches={engineData.analyzedMatches} />} />
+            <Route path="details" element={<DetailsPage engine={engineData.engine} matches={engineData.matches} />} />
             <Route path="players" element={<PlayersPage engine={engineData.engine} />} />
-            <Route path="matches" element={<MatchesPage matches={engineData.analyzedMatches} />} />
+            <Route path="matches" element={<MatchesPage matches={engineData.matches} />} />
             <Route path="balanced" element={<BalancedTeamPage engine={engineData.engine} />} />
-            <Route path="stats" element={<StatsPage matches={engineData.analyzedMatches} />} />
+            <Route path="stats" element={<StatsPage matches={engineData.matches} />} />
+            <Route path="day/:day?" element={<DayPage matches={engineData.matches} />} />
             {/* Also #/teams, which was the first page until 2026-12-23. */}
             <Route path="*" element={<Navigate to="/players" replace />} />
           </Routes>
