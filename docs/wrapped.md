@@ -1,0 +1,144 @@
+# Wrapped: how it works
+
+The code is in `src/recap/`. Every story it tells, for every person and year, is in [`src/recap/stories.txt`](../src/recap/stories.txt).
+The part that draws (`Story.tsx`, `art.tsx`, `poster.tsx`) is still to come.
+
+## The idea
+
+**A remarkable fact is a measurement taken of everyone.** Measure Losha's longest streak and you have a number. Measure everyone's and you also know whether "the longest" is true, whether it is tied, and how many people could say as much. So the ranking and the superlatives are worked out in one place, and whoever adds a fact cannot get them wrong.
+
+**A story is data before it is pixels.** Everything up to the finished sentences is plain functions with no React, so we can print every story for every person and read them all before sending links.
+
+**A year sees only games up to its December 31.** The 2026 story is the same in 2030, and "place at the end of the year" stops being unknown: it is the ratings fitted to those games.
+
+## The pieces
+
+```
+games ─▶ year.ts ─▶ facts.ts ─▶ pick.ts ─▶ story.ts ─▶ Story.tsx  (screen)
+        who, when,   measure     rank, drop  at most     └▶ poster.tsx (screen and PNG)
+        ratings      everyone    repeats     8 cards
+```
+
+| File | Knows | Must not know |
+|---|---|---|
+| `year.ts` | dates, variants, the rating engine, who gets a story | what is remarkable |
+| `facts.ts` | the list of facts: how to measure each, how to say it | other people's results, its own rank, the other facts |
+| `pick.ts` | how many could say it, ties, overlaps | wording, what any fact is about |
+| `story.ts` | the order of cards, the kindness rules | how things are drawn |
+| `Story.tsx` | taps, keys, segments, focus, motion | spikeball |
+| `art.tsx` | five drawings: dots, rating line, run of wins, odds, places | whose story it is |
+| `poster.tsx` | layout of one SVG, and turning it into a PNG | how the headline was chosen |
+
+```ts
+interface Person {            // one per human, variants folded in
+  name: string
+  games: MyGame[]             // everything they played in the period
+  usual: MyGame[]             // without variants: for ratings and streaks
+  places: Place[]             // only the top 10, so nothing can tell anyone a low place
+  climb: { from: number; to: number; gain: number } | null   // null under 10 games
+}
+interface Say { before?: string; big: string; after?: string; end?: string }
+
+interface Fact {
+  id: string
+  home: 'moment' | 'rating'   // which part of the story tells it
+  atBest?: number             // see "Coolness"
+  asPair?: boolean            // partners did it together, so that both can say it is no tie
+  says: SmallId[]             // small facts the poster then leaves out
+  measure: (person: Person, period: Period) => {       // null: nothing to tell
+    value: number             // more is cooler
+    games: MyGame[]           // which games prove it
+    tell: (standing: Standing) => { card: Say; poster: Say; art: Art } | null
+  } | null
+}
+```
+
+`standing.rank('longest streak')` gives "tied for the 2nd longest streak of anyone in 2026", "the longest streak ever", or null below 3rd.
+`MyGame` is what prevents the usual mistakes: no code asks "which team was I on" or "is this name a variant".
+
+**Speed.** The chance before each game never changes with later games, so the site's own numbers are reused. Only the ratings are fitted again, and only once there are games after the year: 0.07 s for 414 games.
+
+## Adding a fact
+
+One entry in the list in `facts.ts`. A made-up one, complete:
+
+```ts
+const manyPartners: Fact = {
+  id: 'many partners',
+  home: 'moment',
+  atBest: 3,
+  says: ['teammates'],
+  measure: (person, period) => {
+    const games = groupBy(person.games, (game) => [game.partner]).map(([, together]) => together[0])
+    if (games.length < 8) return null
+    return {
+      value: games.length,
+      games,
+      tell: ({ place, rank }) => place > 1 ? null : {
+        card: { before: period.open('You teamed up with'), big: `${games.length} people`, after: `That is ${rank('most')}.` },
+        poster: { big: String(games.length), after: 'teammates', end: capital(rank('most')!) },
+        art: { kind: 'dots', lit: games.map((game) => game.id) },
+      },
+    }
+  },
+}
+```
+
+The author writes no rank and no overlap rule. They answer three questions:
+
+1. **What is the number?** Bigger is cooler. For an upset it is minus the chance.
+2. **Which games prove it?** Here the first game with each partner, not every game. This is the one easy mistake, because overlaps are judged on it.
+3. **How should it be said?**
+
+Then `npm run wrapped` writes `stories.txt` anew, and its diff shows what the fact did to everyone.
+
+## Coolness
+
+**Coolness is the number of people who could say it, counting you.** Fewer is cooler. Losha's 14 in a row: 1. An 18% win: 2, because partners share it. 10th place in a first year: 3.
+
+- **Ties** go to a fact that is also an all-time record, then to the order of the list: *two places, streak, never lost, climb, upset, first year, busiest day, underdog, place*. That order is the only matter of taste. Argue with it there.
+- **`atBest: 3`** means a fact never counts as rarer than 3. It is for what comes with playing many games more than with playing well: the busiest day and wins as the underdog. Without it, Katie's headline would be 15 underdog wins, not the 18% win.
+- **What is worth telling at all:** 5 wins in a row; 10 games together without a loss; a win with a chance under 40%; 3 wins as the underdog; the most games in a day, from 8 up; a gain of 5 points; a place in the top 10.
+- **Underdog wins** are not told to people in the top 10, unless every game they won was one. The expected number adds up the chances in the games won, so it always flatters. That is wanted.
+- **Overlap.** Two moments are the same story if they share at least a third of the games of the bigger one. Losha's streak and 14-0 share 7 of 14, so only the streak is told. For Thomas the two share 1 of 14, and both are told. An upset inside a long streak is 1 of 14, so both can be told. A third rather than a half, because Losha's case is exactly a half and one corrected game would undo it.
+- **Place and climb** are told by the rating card, never as moments, so they cannot be told twice. They still compete for the poster. In the top 10 the place is told rather than the climb, unless nobody climbed more.
+
+**Eight cards** needs no trimming step, because the story has eight slots: year 1, people 2, moments 2, rating 1, since 1, poster 1. An empty slot is left out. The poster repeats the coolest card on purpose, since other people see only that.
+
+Under the headline are **four small facts**: the first four of games, most games with, toughest opponent or most games against, rating and place (top 10 only), underdog wins, longest streak, days, teammates. What the headline already says is left out, and so is an opponent who is also the partner.
+
+## Edge cases
+
+| Case | What happens |
+|---|---|
+| Tied for a record | `standing.rank` says so: "tied for the 2nd longest". Partners in the same upset are no tie. |
+| Tied for most frequent partner or most faced | Two are both named. Three or more: no card. |
+| Most frequent partner is also the opponent | One card: "You and Losha played / 27 games / 8 on the same team, 19 against each other." |
+| 14 games with a partner, then "never lost" in the same 14 | The partner card is dropped. |
+| Toughest opponent | The one they fell furthest short of the ratings against: at least 5 games and one win short. Nobody like that: the most faced. If they never beat that person, no opponent card at all. |
+| No moments (Kenji) | No moment cards. The poster uses the climb, else the number of games. |
+| Fewer than 10 games as the usual self | No rating line or climb. A place in the top 10 is still told. |
+| Few players (6 in 2021) | A place is told only in the top 10 *and* the top half, so nobody is "6th" of 6. |
+| Fell 10 or more | "You’ll get them in 2027.", and no "since" card. In the top 10 the place is told instead. |
+| Climb of someone outside the top 10 | The poster gives the gain and not the two ratings. |
+| Year not over | "of anyone in 2026 so far", "You are 5th", and the rating instead of the kind line. It is over after Dec 31 in California. |
+| Missing date | In no year, but counted in all-time facts. That person gets no "first year". |
+| Days of 2021 | Some are guesses, so nobody is told a busiest day in 2021. Those days still stop anyone else from claiming "ever". |
+| Old game corrected after links went out | The story is worked out again and can change. Pictures already shared do not. |
+| Few games this year, 30 or more in all | The first card is about the year. The rest is about all their years and starts with "Since 2021,". |
+| Link to a variant | Opens the person's own. `makeStory` gives null for someone without a story. |
+| Renamed player | **Not handled:** the link with the old name finds nobody. |
+| New facts in later years | **Not handled:** they would also change the stories of earlier years. |
+
+**Screen (to come).** Each card is a heading with its finished sentence, focused when it appears, and the moving number is hidden from screen readers. Reduced motion shows the end state. Nothing advances by itself. **PNG:** the poster is one SVG using system fonts, drawn to a canvas, so there is no dependency. It is made when the poster appears, since phones allow sharing only straight after a tap. Where files cannot be shared, the button downloads it.
+
+## Testing, and keeping insults out
+
+1. **By construction.** Places beyond the 10th never reach the facts, ranks come only from `Standing`, and no card is about a loss.
+2. **Every sentence, checked.** For all years of a saved copy of the real games (`games.json`) and a hundred made-up leagues: at most 8 cards, no "lost" but "never lost", no place beyond the 10th, no rating on the poster of anyone outside the top 10, no "1 games", the year named in every rank, no two moments that share a third.
+3. **Every sentence, read.** `stories.txt` is checked in, and CI fails when it is not what the code says. `npm run wrapped:live` writes `stories.live.txt` from the games now on the site. **Read that one before the links go out on January 1.**
+
+## Rejected
+
+- **Hand-given coolness scores.** Every new fact restarts the argument, and a score cannot tell a record streak from a common one.
+- **Saving finished stories on January 1.** Wrong games would be kept forever. If that is ever wanted, the log only grows, so storing the event number at which a year was frozen would do.
