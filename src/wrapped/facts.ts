@@ -1,4 +1,4 @@
-import { daysChart, gameBars, listOf, placeArt, ratingLine } from './drawings'
+import { gameBars, listOf, placeArt, ratingLine, topThree } from './drawings'
 import type { Fact } from './pick'
 import { and, article, capital, count, dayName, nth, percent, type Say } from './words'
 import type { MyGame, Period, Person } from './year'
@@ -251,14 +251,16 @@ const place: Fact = {
   },
 }
 
+/** Their days, the one with the most games first. */
+const daysOf = (person: Person) => groupBy(person.games, (game) => (game.day ? [game.day] : []))
+
 const busiestDay: Fact = {
   id: 'busiest day',
   home: 'moment',
   atBest: 3,
   says: [],
   measure: (person, period) => {
-    const days = groupBy(person.games, (game) => (game.day ? [game.day] : []))
-    const [day, games] = days[0] ?? []
+    const [day, games] = daysOf(person)[0] ?? []
     if (!day || !games || games.length < 8) return null
     return {
       value: games.length,
@@ -266,7 +268,7 @@ const busiestDay: Fact = {
       tell: ({ place, rank }) => {
         // Some days of 2021 are guesses. They still count against anyone else's record.
         if (place > 1 || day.startsWith('2021')) return null
-        const art = daysChart(days, day)
+        const art = topThree(person, period, (other) => daysOf(other)[0]?.[1].length ?? 0)
         return {
           card: {
             before: 'You played',

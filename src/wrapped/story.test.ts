@@ -156,14 +156,26 @@ describe('the drawings', () => {
     expect(together.kind === 'bars' && together.bars.filter((bar) => bar.lit).map((bar) => bar.up)).toEqual(Array(14).fill(true))
   })
 
-  it('shows the busiest day among the days', () => {
-    const { art: days } = story('Sophia').poster
-    expect(art('Sophia', 'busiest day')).toEqual(days)
-    expect(days).toEqual({ kind: 'chart', bars: [
-      { size: 1, lit: true, over: '18', under: 'Jan 25' },
-      { size: 6 / 18, lit: false, over: '6', under: 'May 17' },
-      { size: 5 / 18, lit: false, over: '5', under: 'Aug 1' },
+  it('shows the busiest day beside those of the other two in the top three', () => {
+    const { art: top } = story('Sophia').poster
+    expect(art('Sophia', 'busiest day')).toEqual(top)
+    // Neel's 16 include the games played injured.
+    expect(top).toEqual({ kind: 'chart', bars: [
+      { size: 1, lit: true, over: '18', under: 'Sophia' },
+      { size: 17 / 18, lit: false, over: '17', under: 'Losha' },
+      { size: 16 / 18, lit: false, over: '16', under: 'Neel' },
     ] })
+  })
+
+  it('puts the person first among those tied for the busiest day', () => {
+    const names = ['Losha', 'Yonah', 'Sophia', 'Katie']
+    for (const name of names) {
+      const top = art(name, 'busiest day', 2025)
+      if (top?.kind !== 'chart') throw new Error('no chart')
+      expect(top.bars.map(({ over, lit }) => [over, lit])).toEqual([['11', true], ['11', false], ['11', false]])
+      expect(top.bars[0].under).toBe(name)
+      expect(names).toEqual(expect.arrayContaining(top.bars.map((bar) => bar.under)))
+    }
   })
 
   it('has a podium for the first three places, and everyone’s ratings, with a number on their own, for a lower one', () => {

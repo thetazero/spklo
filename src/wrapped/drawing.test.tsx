@@ -44,17 +44,17 @@ it('keeps a number with what it counts, and breaks a name between its words', ()
   expect(headline('Sophia and Alejandro')).toEqual(['Sophia', 'and', 'Alejandro'])
 })
 
-it('writes the number and the day by each bar, or only by the record where there is no room', () => {
-  const said = (n: number) => {
-    const days = Array.from({ length: n }, (_, i) => ({ under: `May ${i + 1}`, over: i === 1 ? '18' : '6', size: i === 1 ? 1 : 1 / 3, lit: i === 1 }))
-    const html = renderToStaticMarkup(<svg><Chart bars={days} from={0} width={300} base={100} up={90} font={13} /></svg>)
-    expect(html.match(/<rect/g)).toHaveLength(n)
-    expect(html).toContain('height="90"')
-    expect(html).toContain('height="30"')
-    return [...html.matchAll(/<text[^>]*>([^<]*)</g)].map((found) => found[1])
+it('writes the number and the name by each bar, and makes room for a name on two lines', () => {
+  const said = (names: string[]) => {
+    const bars = names.map((under, i) => ({ under, over: String(18 - 9 * i), size: 1 - i / 2, lit: i === 0 }))
+    const html = renderToStaticMarkup(<svg><Chart bars={bars} from={0} width={312} base={100} up={90} font={14} /></svg>)
+    return { texts: [...html.matchAll(/<text[^>]*>([^<]*)</g)].map((found) => found[1]), heights: [...html.matchAll(/ height="([\d.]+)"/g)].map((found) => Number(found[1])) }
   }
-  expect(said(3)).toEqual(['6', 'May 1', '18', 'May 2', '6', 'May 3'])
-  expect(said(14)).toEqual(['18', 'May 2'])
+  expect(said(['Sophia', 'Losha'])).toEqual({ texts: ['18', 'Sophia', '9', 'Losha'], heights: [90, 45] })
+  const { texts, heights } = said(['Thomas Damiani', 'Losha', 'Neel'])
+  expect(texts).toEqual(['18', 'Thomas', 'Damiani', '9', 'Losha', '0', 'Neel'])
+  expect(heights[0]).toBeLessThan(90)
+  expect(heights[1]).toBeCloseTo(heights[0] / 2)
 })
 
 it('breaks the headline of a poster only where it is long', () => {

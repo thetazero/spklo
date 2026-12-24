@@ -1,4 +1,4 @@
-import { count, dayName } from './words'
+import { count } from './words'
 import type { MyGame, Period, Person, Place } from './year'
 
 /*
@@ -106,14 +106,13 @@ export function placeArt(period: Period, places: Place[]): Podium | Chart {
   }
 }
 
-/** How many games on each day, in the order played, with one of them lit. */
-export function daysChart(days: [day: string, games: MyGame[]][], lit: string): Chart {
-  const most = Math.max(...days.map(([, games]) => games.length))
-  return {
-    kind: 'chart',
-    bars: [...days].sort(([a], [b]) => a.localeCompare(b))
-      .map(([day, { length }]) => ({ size: length / most, lit: day === lit, over: `${length}`, under: dayName(day, 'short') })),
-  }
+/** The three people with the most of something, theirs lit. Among equals they come first, and then whoever played more. */
+export function topThree(person: Person, period: Period, most: (other: Person) => number): Chart {
+  const top = period.people.map((other) => ({ other, value: most(other), lit: other === person }))
+    .sort((a, b) => b.value - a.value || Number(b.lit) - Number(a.lit)
+      || b.other.games.length - a.other.games.length || a.other.name.localeCompare(b.other.name))
+    .slice(0, 3)
+  return { kind: 'chart', bars: top.map(({ other, value, lit }) => ({ size: value / top[0].value, lit, over: `${value}`, under: other.name })) }
 }
 
 export function listOf(games: MyGame[]): List {

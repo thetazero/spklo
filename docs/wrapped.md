@@ -132,7 +132,7 @@ Under the headline are **four small facts**: the first four of games, most with,
 | Partner, opponent, upset, underdog | nothing: the words fill the card |
 | Streak | the wins one after another, the number counting along. Up to six are all there; of more, the first five and then "and 9 more" |
 | Never lost together | all their games as bars, up for a win and down for a loss: the ones together are blue, and all go up |
-| Busiest day | a chart of the days, with the number of games and the date by each bar |
+| Busiest day | the biggest day of each of the top three people, the most first, with the number of games over the bar and the name under it. Theirs is blue, and first among equals |
 | Rating | the line. The big number goes along with it, and is the rating, or the gain for someone outside the top 10. Under it "5th overall", and after the line "Left-handed, you’re 8th overall." |
 | Since | the line since the first game, this year's part in blue. Playing left-handed or injured is a thin grey line of its own |
 
@@ -140,7 +140,7 @@ Under the headline are **four small facts**: the first four of games, most with,
 
 An upset that holds a record has the record as its headline, on two lines, and one sentence about the game under it.
 
-**Bars without labels are always games; a bar that is something else says so with labels.** The busiest day has the number and the date by its bars, or where not all of them have room, by the record. These bars stand clear of the block, and a poster has no captions that explain them. Someone who has seen one poster takes the bars on the next for games: with ratings as bars, all going up, it looked as if Neel never lost.
+**Bars without labels are always games; a bar that is something else says so with labels.** The busiest day has the number and the name by its bars. These bars stand clear of the block, and a poster has no captions that explain them. Someone who has seen one poster takes the bars on the next for games: with ratings as bars, all going up, it looked as if Neel never lost.
 
 **The punchline comes last.** How rare something is ("That is the longest streak ever.") is a field of its own in `Say`, and every card shows it under everything else and 0.8 seconds after everything else has finished. Its room is there from the start. No card takes more than about 3.5 seconds. Two lines on one card are drawn at the same time, each over its whole length, and the second one's name is there from the start, so that nobody goes on before it.
 
