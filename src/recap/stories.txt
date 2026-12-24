@@ -79,7 +79,7 @@ how many could say it: climb 1, streak 5, place 6, upset 8
 ## Sophia
 year: You played / **29 games** / on 3 days in 2026.
 partner and opponent: You and Losha played / **19 games** / 7 on the same team, 12 against each other.
-moment: You played / **18 games** / on January 24. / That is the most games in one day of anyone in 2026.
+moment: You played / **18 games** / on January 25. / That is the most games in one day of anyone in 2026.
 moment: You were the underdog in / **5 games** / that you won. / Going by the ratings, you should have won 2 of them.
 rating: **You’ll get them in 2027.**
 poster: **18** / games in one day / The most of anyone in 2026
