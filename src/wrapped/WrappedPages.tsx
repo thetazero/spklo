@@ -5,7 +5,7 @@ import { ShareButton } from '../components/ShareButton'
 import type { PlayedMatch } from '../data/load'
 import type { Engine } from '../engine/main'
 import type { PlayerName } from '../engine/types'
-import { barsOf, company } from './bars'
+import { barsOf, company, partnersOf } from './bars'
 import { count, ordinal } from './count'
 import { EndCard } from './EndCard'
 import { ending, type Rank } from './headline'
@@ -107,11 +107,11 @@ const end = (wrapped: PlayerWrapped, all: PlayedMatch[], year: string, rank: Ran
   const { name } = wrapped
   const title = `${name}'s ${year} in spikeball`
   const best = ending(wrapped, rank)
-  const bars = barsOf(ever ? all : inYear(all, year), all, name, best.lit)
+  const matches = ever ? all : inYear(all, year)
   const line = ever ? `${games(ever.matches)} all-time, ${wrapped.matches} in ${year}`
-    : [best.kind === 'games' ? null : games(wrapped.matches), company(bars)].filter((part) => part).join(', ')
+    : [best.kind === 'games' ? null : games(wrapped.matches), company(partnersOf(matches, all, name))].filter((part) => part).join(', ')
   return card('end', (
-    <EndCard title={title} ending={best} bars={bars} line={line}>
+    <EndCard title={title} ending={best} bars={barsOf(matches, name, best.lit)} line={line}>
       <ShareButton primary path={playerLink(year, name)} title={title} />
     </EndCard>
   ))

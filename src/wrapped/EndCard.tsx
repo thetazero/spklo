@@ -5,7 +5,7 @@ import type { Ending } from './headline'
 /** About how wide the number is, in ems. */
 const ems = (text: string) => [...text].reduce((sum, c) => sum + (c === ' ' ? 0.27 : c === '%' || c === '→' ? 0.98 : 0.6), 0)
 
-/** The last card, made to be screenshotted: one number, and every match of the year under it. */
+/** The last card, made to be screenshotted: one number, and the year's matches under it. */
 export function EndCard({ title, ending: { big, words, detail }, bars, line, children }: {
   title: string
   ending: Ending
@@ -49,7 +49,7 @@ function Year({ bars }: { bars: Bar[] }) {
   const wins = bars.filter((bar) => bar.won).length
   return (
     <svg viewBox={`0 0 ${WIDTH} ${height}`} preserveAspectRatio="none" className="end-year mt-5 [@media(max-height:43rem)]:mt-3" style={{ '--height': height } as CSSProperties} role="img"
-      aria-label={`${bars.length} games in the order played, ${wins} of them won`}>
+      aria-label={`${bars.length} games shown in the order played, ${wins} of them won`}>
       {lines.flatMap((line, r) => line.map((bar, i) => {
         const at = bars.indexOf(bar)
         // Each row fills the width.

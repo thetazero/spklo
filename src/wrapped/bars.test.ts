@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { PlayedMatch } from '../data/load'
-import { barsOf, company, inRows } from './bars'
+import { barsOf, company, inRows, partnersOf } from './bars'
 
 const match = (win: string[], lose: string[], chance = 0.5): PlayedMatch => ({
   played: '2026-01-01', winTeam: new Set(win), loseTeam: new Set(lose),
@@ -13,22 +13,33 @@ const all = [
   match(['BobLeft', 'AnnLeft'], ['Cat', 'Dan']),
 ]
 
-it('has a bar for each of their matches in order, left-handed ones too', () => {
-  const bars = barsOf(all, all, 'Ann')
-  expect(bars.map((bar) => bar.match)).toEqual([all[0], all[1], all[3]])
-  expect(bars.map((bar) => bar.won)).toEqual([true, false, true])
-  expect(bars.map((bar) => bar.partner)).toEqual(['Bob', 'Eve', 'Bob'])
-  expect(bars.map((bar) => bar.surprise.toFixed(1))).toEqual(['0.8', '0.1', '0.5'])
+it('has a bar for each of their usual matches in order', () => {
+  const bars = barsOf(all, 'Ann')
+  expect(bars.map((bar) => bar.match)).toEqual([all[0], all[1]])
+  expect(bars.map((bar) => bar.won)).toEqual([true, false])
+  expect(bars.map((bar) => bar.surprise.toFixed(1))).toEqual(['0.8', '0.1'])
 })
 
 it('lights the matches it is given, or else every win', () => {
-  const lit = (matches?: PlayedMatch[]) => barsOf(all, all, 'Ann', matches).map((bar) => bar.lit)
-  expect(lit([all[3]])).toEqual([false, false, true])
-  expect(lit()).toEqual([true, false, true])
+  const lit = (matches?: PlayedMatch[]) => barsOf(all, 'Cat', matches).map((bar) => bar.lit)
+  expect(lit([all[2]])).toEqual([false, false, true, false])
+  expect(lit()).toEqual([false, true, true, false])
+})
+
+it('shows a streak unbroken by a left-handed match in it', () => {
+  const [usual, left] = [() => match(['Ann', 'Bob'], ['Cat', 'Dan']), match(['AnnLeft', 'Bob'], ['Cat', 'Dan'])]
+  const lost = match(['Cat', 'Dan'], ['Ann', 'Bob'])
+  const streak = [usual(), usual(), usual()]
+  const bars = barsOf([lost, streak[0], left, streak[1], streak[2], { ...lost }], 'Ann', streak)
+  expect(bars.map((bar) => bar.lit)).toEqual([false, true, true, true, false])
+})
+
+it('counts who they played with left-handed too', () => {
+  expect(partnersOf(all, all, 'Ann')).toEqual(['Bob', 'Eve', 'Bob'])
 })
 
 it('says who they mostly played with only when that is true', () => {
-  const said = (partners: string) => company([...partners].map((partner) => ({ ...barsOf(all, all, 'Ann')[0], partner })))
+  const said = (partners: string) => company([...partners])
   expect(said('BBCD')).toBe('mostly with B')
   expect(said('BBCDE')).toBe('most often with B')
   expect(said('BBCCD')).toBe('most often with B and C')
