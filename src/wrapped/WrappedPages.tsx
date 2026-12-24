@@ -4,14 +4,16 @@ import { Page } from '../components/Page'
 import { ShareButton } from '../components/ShareButton'
 import type { PlayedMatch } from '../data/load'
 import type { Engine } from '../engine/main'
+import { barsOf, company } from './bars'
 import { count, ordinal } from './count'
+import { EndCard } from './EndCard'
 import { ending, type Rank } from './headline'
 import { playerLink } from './links'
-import { Card, EndCard, GroupCard, RatingCard, ToughestCard, UpsetCard } from './parts'
+import { Card, GroupCard, RatingCard, ToughestCard, UpsetCard } from './parts'
 import { StreakCard } from './StreakCard'
 import { Story, type StoryCard } from './Story'
 import {
-  ALL_TIME_MIN, YEAR_MIN, groupGames, latestWrappedYear, personOf, wrapPlayer, wrappedPeople, type PlayerWrapped,
+  ALL_TIME_MIN, YEAR_MIN, groupGames, inYear, latestWrappedYear, personOf, wrapPlayer, wrappedPeople, type PlayerWrapped,
 } from './wrapped'
 
 /** Until the year is over its numbers still move. */
@@ -77,8 +79,8 @@ export function WrappedPlayerPage({ engine, matches }: { engine: Engine; matches
       key={name}
       label={`${name}, ${year}`}
       cards={entry.short
-        ? shortCards(wrapped, wrapPlayer(everything, name)!, group, year, rank)
-        : playerCards(wrapped, group, year, rank)}
+        ? shortCards(wrapped, wrapPlayer(everything, name)!, everything, group, year, rank)
+        : playerCards(wrapped, everything, group, year, rank)}
     />
   )
 }
@@ -92,16 +94,22 @@ const start = ({ name, matches, days, left }: PlayerWrapped, year: string) => ca
   </Card>
 ))
 
-const end = (wrapped: PlayerWrapped, year: string, rank: Rank | null, ever?: PlayerWrapped) => {
-  const title = `${wrapped.name}'s ${year} in spikeball`
+/** With `ever`, few games this year: then the bars are all of their games. */
+const end = (wrapped: PlayerWrapped, all: PlayedMatch[], year: string, rank: Rank | null, ever?: PlayerWrapped) => {
+  const { name } = wrapped
+  const title = `${name}'s ${year} in spikeball`
+  const best = ending(wrapped, rank)
+  const bars = barsOf(ever ? all : inYear(all, year), all, name, best.lit)
+  const line = ever ? `${games(ever.matches)} all-time, ${wrapped.matches} of them in ${year}`
+    : [best.kind === 'games' ? null : games(wrapped.matches), company(bars)].filter((part) => part).join(', ')
   return card('end', (
-    <EndCard title={title} ending={ending(wrapped, rank, ever)} ratings={wrapped.ratings}>
-      <ShareButton primary path={playerLink(year, wrapped.name)} title={title} />
+    <EndCard title={title} ending={best} bars={bars} line={line}>
+      <ShareButton primary path={playerLink(year, name)} title={title} />
     </EndCard>
   ))
 }
 
-function playerCards(wrapped: PlayerWrapped, group: boolean[], year: string, rank: Rank | null): StoryCard[] {
+function playerCards(wrapped: PlayerWrapped, all: PlayedMatch[], group: boolean[], year: string, rank: Rank | null): StoryCard[] {
   const { name, ratings, partner, toughest, opponent, upset, streak } = wrapped
   return cards([
     start(wrapped, year),
@@ -114,12 +122,12 @@ function playerCards(wrapped: PlayerWrapped, group: boolean[], year: string, ran
     streak.length >= 3 ? card('streak', <StreakCard label="Your longest winning streak" name={name} streak={streak} />) : null,
     ratings.length > 1 ? card('rating', <RatingCard ratings={ratings} year={year} place={rank && ordinal(rank.place)} />) : null,
     card('group', <GroupCard games={group} />),
-    end(wrapped, year, rank),
+    end(wrapped, all, year, rank),
   ])
 }
 
 /** Too few games to say much about the year, so it is those, and then everything before them. */
-function shortCards(wrapped: PlayerWrapped, ever: PlayerWrapped, group: boolean[], year: string, rank: Rank | null): StoryCard[] {
+function shortCards(wrapped: PlayerWrapped, ever: PlayerWrapped, all: PlayedMatch[], group: boolean[], year: string, rank: Rank | null): StoryCard[] {
   const { name, played } = wrapped
   return cards([
     start(wrapped, year),
@@ -147,6 +155,6 @@ function shortCards(wrapped: PlayerWrapped, ever: PlayerWrapped, group: boolean[
     ever.streak.length >= 3 ? card('streak', <StreakCard label="Your all-time longest winning streak" name={name} streak={ever.streak} />) : null,
     rank && card('rank', <Card label="Your rank now" big={ordinal(rank.place)}><p>Rated {Math.round(rank.elo)}.</p></Card>),
     card('group', <GroupCard games={group} />),
-    end(wrapped, year, rank, ever),
+    end(wrapped, all, year, rank, ever),
   ])
 }
