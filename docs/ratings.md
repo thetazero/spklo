@@ -23,8 +23,10 @@ worked out from the games up to it, so later games never change it. The table is
 - **The log comes first.** A game is written and confirmed whatever the ratings do. If the formula crashes, or gives something that
   is not a number, its state is dropped, the reason goes to the server's output, and the last good table stays up
   with `failed`, the version it could not rate. With no good table yet, the answer is 503. The next write tries again from the first
-  game. A crash anywhere else ends the process, as it always did. Running out of memory would too: the CI runs the
-  image with ten times the games.
+  game. A crash anywhere else ends the process, as it always did.
+- **Memory is the limit.** The table grows with games times players. About 2000 games and 250 players fit in the 32 MB
+  the container has, five times the games there are now; the CI checks that. Past that the container is stopped for
+  memory, the log's part of the server with it, and needs a higher limit in the box repo.
 
 ## What browsers get
 
@@ -34,8 +36,8 @@ worked out from the games up to it, so later games never change it. The table is
   them, so that one answer comes from one table.
 - Graphs, day recaps and Wrapped stay in the browser and only read the table.
 
-Ratings go out with six decimals, chances with eight, ± with three: pages show one at most, and it halves the size. The server
-does not compress; Caddy in front of it does.
+Ratings and ± go out with six decimals, chances with eight: pages show one at most, and it nearly halves the size. The
+server does not compress; Caddy in front of it does.
 
 ## Not here
 

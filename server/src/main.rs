@@ -239,14 +239,15 @@ mod tests {
     /// The history once it has caught up with the log.
     async fn caught_up(app: &Arc<App>) -> (HeaderMap, Value) {
         let events = app.log.lock().unwrap().state().events;
-        loop {
+        for _ in 0..5000 {
             let (code, headers, body) = read(history(State(app.clone()), HeaderMap::new()).await).await;
             assert_eq!(code, 200);
             if body["table"]["version"] == events {
                 return (headers, body);
             }
-            tokio::task::yield_now().await;
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
+        panic!("the ratings did not catch up");
     }
 
     #[tokio::test]
@@ -258,9 +259,11 @@ mod tests {
         for (i, row) in golden().iter().enumerate() {
             let near = |given: &Value, real: f64, by: f64| (given.as_f64().unwrap() - real).abs() <= by;
             assert!(near(&table["chances"][i], row.1, 5.1e-9));
-            for (given, real, by) in [(&table["elos"][i], &row.2, 5.1e-7), (&table["stdevs"][i], &row.3, 5.1e-4)] {
+            for (given, real) in [(&table["elos"][i], &row.2), (&table["stdevs"][i], &row.3)] {
                 assert_eq!(given.as_array().unwrap().len(), real.len());
-                assert!(real.iter().enumerate().all(|(k, real)| near(&given[k], *real, by)));
+                assert!(real.iter().enumerate().all(|(k, real)| near(&given[k], *real, 5.1e-7)));
+                // And as pages show them.
+                assert!(real.iter().enumerate().all(|(k, real)| given[k].as_f64().unwrap().round() == real.round()));
             }
         }
         let etag = headers[header::ETAG].to_str().unwrap();
