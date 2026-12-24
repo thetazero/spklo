@@ -6,11 +6,11 @@ import type { PlayedMatch } from '../data/load'
 import type { Engine } from '../engine/main'
 import type { PlayerName } from '../engine/types'
 import { count } from './count'
-import { playerLink, wrappedLink } from './links'
-import { Card, RatingCard, SummaryCard, ToughestCard, UpsetCard } from './parts'
+import { playerLink } from './links'
+import { Card, GroupCard, RatingCard, SummaryCard, ToughestCard, UpsetCard } from './parts'
 import { Story, type StoryCard } from './Story'
 import {
-  ALL_TIME_MIN, YEAR_MIN, groupYear, latestWrappedYear, personOf, wrapPlayer, wrappedPeople, type PlayerWrapped,
+  ALL_TIME_MIN, YEAR_MIN, groupGames, latestWrappedYear, personOf, wrapPlayer, wrappedPeople, type PlayerWrapped,
 } from './wrapped'
 
 const ordinal = (n: number) => {
@@ -73,13 +73,12 @@ export function WrappedPlayerPage({ engine, matches }: { engine: Engine; matches
   const rank = latestWrappedYear(matches) === year && engine.getPlayers().includes(name)
     ? { place: 1 + engine.getPlayers().filter((other) => engine.getElo(other) > engine.getElo(name)).length, elo: engine.getElo(name) }
     : null
-  const group = groupYear(matches, year)
+  const group = groupGames(matches, year, name)
   const everything = matches.filter((match) => !match.played || match.played < `${year}-99`)
   return (
     <Story
       key={name}
       label={`${name}, ${year}`}
-      closeTo={wrappedLink(year)}
       cards={entry.short
         ? shortCards(wrapped, wrapPlayer(everything, name)!, group, year, rank)
         : playerCards(wrapped, group, year, rank)}
@@ -88,7 +87,6 @@ export function WrappedPlayerPage({ engine, matches }: { engine: Engine; matches
 }
 
 type Rank = { place: number; elo: number } | null
-type Group = ReturnType<typeof groupYear>
 type Row = [string, ReactNode]
 
 const games = (n: number) => count(n, 'game', 'games')
@@ -100,20 +98,13 @@ const start = ({ name, matches, days, left }: PlayerWrapped, year: string) => ca
   </Card>
 ))
 
-const allOfUs = (group: Group, matches: number) => card('group', (
-  <Card label="All of us" big={games(group.matches)}>
-    <p>{group.people} people over {count(group.days, 'day', 'days')}.</p>
-    <p>You played in {matches} of the games.</p>
-  </Card>
-))
-
 const share = (name: PlayerName, year: string) => (
   <ShareButton path={playerLink(year, name)} title={`${name}'s ${year} in spikeball`} />
 )
 
 const rankRow = (rank: Rank): Row[] => rank ? [['Rating now', `${Math.round(rank.elo)}, ${ordinal(rank.place)}`]] : []
 
-function playerCards(wrapped: PlayerWrapped, group: Group, year: string, rank: Rank): StoryCard[] {
+function playerCards(wrapped: PlayerWrapped, group: boolean[], year: string, rank: Rank): StoryCard[] {
   const { name, matches, ratings, partner, toughest, opponent, upset, streak } = wrapped
   const against: Row[] = toughest ? [['Toughest opponent', toughest.name]] : opponent ? [['Faced most', opponent.name]] : []
   return cards([
@@ -126,7 +117,7 @@ function playerCards(wrapped: PlayerWrapped, group: Group, year: string, rank: R
     upset && card('upset', <UpsetCard name={name} upset={upset} />),
     streak >= 3 ? card('streak', <Card label="Your best run" big={`${streak} wins`}><p>In a row.</p></Card>) : null,
     ratings.length > 1 ? card('rating', <RatingCard ratings={ratings} year={year} place={rank && ordinal(rank.place)} />) : null,
-    allOfUs(group, matches),
+    card('group', <GroupCard games={group} />),
     card('end', (
       <SummaryCard title={name} year={soFar(year)} rows={[
         ['Games', matches],
@@ -141,7 +132,7 @@ function playerCards(wrapped: PlayerWrapped, group: Group, year: string, rank: R
 }
 
 /** Too few games to say much about the year, so it is those, and then everything before them. */
-function shortCards(wrapped: PlayerWrapped, ever: PlayerWrapped, group: Group, year: string, rank: Rank): StoryCard[] {
+function shortCards(wrapped: PlayerWrapped, ever: PlayerWrapped, group: boolean[], year: string, rank: Rank): StoryCard[] {
   const { name, matches, played } = wrapped
   return cards([
     start(wrapped, year),
@@ -168,7 +159,7 @@ function shortCards(wrapped: PlayerWrapped, ever: PlayerWrapped, group: Group, y
     )),
     ever.streak >= 3 ? card('streak', <Card label="Your best run, all-time" big={`${ever.streak} wins`}><p>In a row.</p></Card>) : null,
     rank && card('rank', <Card label="Your rank now" big={ordinal(rank.place)}><p>Rated {Math.round(rank.elo)}.</p></Card>),
-    allOfUs(group, matches),
+    card('group', <GroupCard games={group} />),
     card('end', (
       <SummaryCard title={name} year={soFar(year)} rows={[
         ['Games', matches],

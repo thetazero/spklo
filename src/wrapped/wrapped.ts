@@ -165,12 +165,9 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
   }
 }
 
-/** The whole group's year. */
-export function groupYear(all: PlayedMatch[], year: string): { matches: number; people: number; days: number } {
-  const matches = inYear(all, year)
-  return {
-    matches: matches.length,
-    people: countPeople(matches, everyone(all)).size,
-    days: new Set(matches.map((match) => match.played)).size,
-  }
+/** Every game of the group's year, in the order played: whether this person was in it. */
+export function groupGames(all: PlayedMatch[], year: string, name: PlayerName): boolean[] {
+  const known = everyone(all)
+  return inYear(all, year).map((match) =>
+    [...match.winTeam, ...match.loseTeam].some((player) => person(player, known) === name))
 }

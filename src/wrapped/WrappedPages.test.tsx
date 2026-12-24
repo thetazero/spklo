@@ -32,6 +32,7 @@ const open = (path: string) => act(() => root.render(
   <MemoryRouter initialEntries={[path]}>
     <main>
       <Routes>
+        <Route path="/" element={<p>Home</p>} />
         <Route path="wrapped/:year" element={<WrappedPage matches={matches} />} />
         <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={engine} matches={matches} />} />
       </Routes>
@@ -63,7 +64,7 @@ it('goes through a year, and left-handed leads to the same one', () => {
   expect(seen[0]).toContain('11 gamesOver 2 days of spikeball.You played 5 of the games left-handed.')
   expect(seen[1]).toContain('You teamed up most withBob6 games together.')
   expect(seen.some((t) => t.includes('You faced mostCat6 games, and you won 6.'))).toBe(true)
-  expect(seen.at(-2)).toContain('All of us12 games6 people over 3 days.You played in 11 of the games.')
+  expect(seen.at(-2)).toContain('The group played12 gamesYou were in 11')
   expect(seen.at(-1)).toContain('Share')
   // Beside the card: to its left goes back, to its right goes on.
   const story = page.querySelector<HTMLElement>('[role=dialog]')!
@@ -76,7 +77,7 @@ it('goes through a year, and left-handed leads to the same one', () => {
   press('ArrowLeft')
   expect(text()).toBe(seen.at(-2))
   press('Escape')
-  expect(text()).toContain('2026 wrapped')
+  expect(text()).toBe('Home')
 })
 
 it('is shorter for someone there on their all-time matches', () => {

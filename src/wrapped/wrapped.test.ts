@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { PlayedMatch } from '../data/load'
-import { groupYear, latestWrappedYear, personOf, wrapPlayer, wrappedPeople } from './wrapped'
+import { groupGames, latestWrappedYear, personOf, wrapPlayer, wrappedPeople } from './wrapped'
 
 const match = (played: string | null, win: string[], lose: string[], chance = 0.5): PlayedMatch => ({
   played,
@@ -41,8 +41,7 @@ it('counts left-handed matches as the same person, and keeps them out of the res
   const ann = wrapPlayer(matches, 'Ann', '2026')!
   expect(ann).toMatchObject({ matches: 10, days: 2, streak: 6, left: 4 })
   expect(ann.played).toHaveLength(6)
-  // Ann, Bob, Cat, Dan, TooLeft and Eve.
-  expect(groupYear(matches, '2026')).toEqual({ matches: 11, people: 6, days: 3 })
+  expect(groupGames(matches, '2026', 'Ann')).toEqual([...times(10, () => true), false])
 })
 
 it('names who they played with most, and the opponent who beat the odds', () => {

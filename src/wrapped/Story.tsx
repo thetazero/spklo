@@ -9,7 +9,7 @@ export interface StoryCard {
 }
 
 /** Cards that fill the screen, one at a time: tap to go on, or the left edge to go back. */
-export function Story({ label, cards, closeTo }: { label: string; cards: StoryCard[]; closeTo: string }) {
+export function Story({ label, cards }: { label: string; cards: StoryCard[] }) {
   const [at, setAt] = useState(0)
   const navigate = useNavigate()
   const ref = useRef<HTMLDivElement>(null)
@@ -27,11 +27,11 @@ export function Story({ label, cards, closeTo }: { label: string; cards: StoryCa
       if (e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key === 'ArrowRight') setAt((i) => Math.min(last, i + 1))
       else if (e.key === 'ArrowLeft') setAt((i) => Math.max(0, i - 1))
-      else if (e.key === 'Escape') navigate(closeTo)
+      else if (e.key === 'Escape') navigate('/')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [last, closeTo, navigate])
+  }, [last, navigate])
 
   const tap = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest('a, button')) return
@@ -60,7 +60,7 @@ export function Story({ label, cards, closeTo }: { label: string; cards: StoryCa
         </div>
         <div className="mt-2 flex items-center justify-between">
           <p className="text-sm text-muted">{label}</p>
-          <button className="-mr-2 min-h-11 px-2 font-medium text-accent" onClick={() => navigate(closeTo)}>Close</button>
+          <button className="-mr-2 min-h-11 px-2 font-medium text-accent" onClick={() => navigate('/')}>Close</button>
         </div>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {/* The key plays each card in afresh. */}
