@@ -17,7 +17,7 @@ import { StreakCard } from './StreakCard'
 import { VariantCard } from './VariantCard'
 import { Story, type StoryCard } from './Story'
 import {
-  ALL_TIME_MIN, YEAR_MIN, allTime, groupGames, inYear, latestWrappedYear, mainVariant, personOf, wrapPlayer, wrappedPeople, type AllTime,
+  ALL_TIME_MIN, YEAR_MIN, allTime, fell, groupGames, inYear, latestWrappedYear, mainVariant, personOf, wrapPlayer, wrappedPeople, type AllTime,
   type PlayerWrapped, type Variant,
 } from './wrapped'
 
@@ -82,7 +82,8 @@ export function WrappedPlayerPage({ engine, matches }: { engine: Engine; matches
   const variantRank = variant && rankOf(variant.name)
   const group = groupGames(matches, year, name)
   const everything = matches.filter((match) => !match.played || match.played < `${year}-99`)
-  const since = allTime(matches, name, year)
+  // After a rough year, its line would only show the same fall again.
+  const since = fell(wrapped.ratings) ? null : allTime(matches, name, year)
   return (
     <Story
       key={name}
