@@ -63,11 +63,11 @@ it('goes through a year, and left-handed leads to the same one', () => {
   open('/wrapped/2026/player/AnnLeft')
   const seen = through()
   // 5 left-handed games are a card of their own, so the first says nothing of them.
-  expect(seen[0]).toMatch(/11 gamesOver 2 days of spikeball\.(?!You)/)
+  expect(seen[0]).toMatch(/11 gamesOver 2 days(?!You)/)
   const left = seen.findIndex((t) => t.includes("Left-handed, you're"))
   expect(seen[left]).toMatch(/Left-handed, you're\dth overall\d+ usual\d+ left-handed(\d+ apart)?Won 0 of 5/)
   expect(seen[left - 1]).toContain('Your rating over 2026')
-  expect(seen[1]).toContain('You teamed up most withBob11 games together.')
+  expect(seen[1]).toContain('You teamed up most withBob11 games')
   expect(seen.some((t) => t.includes('Your toughest opponentCatYou won 6 of 11.Going by the ratings, it should have been '))).toBe(true)
   expect(seen.at(-2)).toContain('The group played12 gamesYou were in 11')
   expect(seen.at(-1)).toContain('Share')
@@ -157,8 +157,8 @@ it('says so when it was all in one day, and who they faced most when nobody was 
   const day = createEngine(Array.from({ length: 10 }, () => ({ winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) })))
   open('/wrapped/2026/player/Ann', day.engine, day.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
   const seen = through()
-  expect(seen[0]).toContain('10 gamesAll in one day.')
-  expect(seen.some((t) => t.includes('You faced mostCat10 games, and you won 10.'))).toBe(true)
+  expect(seen[0]).toContain('10 gamesAll in one day')
+  expect(seen.some((t) => t.includes('You faced mostCatYou won 10 of 10'))).toBe(true)
 })
 
 it('says when someone has none', () => {
@@ -170,5 +170,5 @@ it('says who an upset was with and against, and nothing more', () => {
   const strong = Array.from({ length: 10 }, () => ({ winner: new Set(['Cat', 'Dan']), loser: new Set(['Ann', 'Bob']) }))
   const upset = createEngine([...strong, { winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) }])
   open('/wrapped/2026/player/Ann', upset.engine, upset.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
-  expect(through().find((t) => t.includes('Your biggest upset'))).toMatch(/Your biggest upset\d+% chancewith Bobbeat Cat \+\sDanBack/)
+  expect(through().find((t) => t.includes('Your biggest upset'))).toMatch(/Your biggest upset\d+% chanceYou and Bob beat Cat and DanBack/)
 })

@@ -25,11 +25,15 @@ export function ToughestCard({ who: { name, matches, wins, expected } }: { who: 
   )
 }
 
+/** A name that is not broken over two lines. */
+const whole = (name: string) => name.replaceAll(' ', '\u00a0')
+
 export function UpsetCard({ name, upset: { match, chance } }: { name: string; upset: Upset }) {
   return (
     <Card label="Your biggest upset" big={`${Math.round(chance * 100)}% chance`}>
-      <p className="text-muted">with {[...match.winTeam].filter((one) => one !== name).join()}</p>
-      <p>beat {[...match.loseTeam].map((one) => one.replaceAll(' ', '\u00a0')).join(' +\u00a0')}</p>
+      <p>
+        You and {[...match.winTeam].filter((one) => one !== name).map(whole)} beat {[...match.loseTeam].map(whole).join(' and ')}
+      </p>
     </Card>
   )
 }
