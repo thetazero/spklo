@@ -119,12 +119,12 @@ fn is_text(text: &str) -> bool {
     !text.is_empty() && text.trim() == text && text.len() <= 40 && !text.chars().any(char::is_control)
 }
 
-fn same(a: &str, b: &str) -> bool {
+pub fn same(a: &str, b: &str) -> bool {
     a.to_lowercase() == b.to_lowercase()
 }
 
 /// Who a name is: themselves, unless it is a variant of someone.
-fn person<'a>(variants: &'a [Variant], name: &'a str) -> &'a str {
+pub fn person<'a>(variants: &'a [Variant], name: &'a str) -> &'a str {
     variants.iter().find(|v| same(&v.name, name)).map_or(name, |v| &v.of)
 }
 

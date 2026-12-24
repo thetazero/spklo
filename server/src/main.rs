@@ -1,6 +1,9 @@
 //! spike.losha.dev: the web app and the log of games behind it. See server/README.md.
 
+mod balanced;
 mod log;
+mod ratings;
+mod whr;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -18,15 +21,25 @@ use sha2::{Digest, Sha256};
 use tokio::signal::unix::{SignalKind, signal};
 
 use log::{AppendError, Change, Log};
+use ratings::Ratings;
 
 static FILES: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/files.rs"));
 
 struct App {
-    log: Mutex<Log>,
+    log: Arc<Mutex<Log>>,
+    ratings: Ratings,
     /// SHA-256 of the token that may write. Without one, nobody can.
     token: Option<[u8; 32]>,
 }
 type Shared = State<Arc<App>>;
+
+impl App {
+    fn new(log: Log, token: Option<[u8; 32]>) -> App {
+        let log = Arc::new(Mutex::new(log));
+        let read = log.clone();
+        App { ratings: Ratings::start(move || read.lock().unwrap().state().clone()), log, token }
+    }
+}
 
 fn error(code: StatusCode, message: impl Into<String>) -> Response {
     (code, Json(json!({ "error": message.into() }))).into_response()
@@ -43,6 +56,42 @@ async fn games(State(app): Shared) -> impl IntoResponse {
 async fn raw_log(State(app): Shared) -> impl IntoResponse {
     let headers = [(header::CONTENT_TYPE, "application/x-ndjson"), (header::CACHE_CONTROL, "no-cache")];
     (headers, app.log.lock().unwrap().bytes().to_vec())
+}
+
+/// The whole ratings table with its games, or 304 for a browser that has it.
+async fn history(State(app): Shared, headers: HeaderMap) -> Response {
+    let Some(published) = app.ratings.latest().await else { return no_ratings() };
+    let answer = &published.answer;
+    let kept = [(header::CACHE_CONTROL, "no-cache"), (header::ETAG, answer.etag.as_str())];
+    let known = headers.get_all(header::IF_NONE_MATCH).iter().filter_map(|value| value.to_str().ok());
+    if known.flat_map(|value| value.split(',')).any(|tag| tag.trim() == answer.etag) {
+        return (StatusCode::NOT_MODIFIED, kept).into_response();
+    }
+    (kept, [(header::CONTENT_TYPE, "application/json")], answer.body.clone()).into_response()
+}
+
+/// The fairest teams from the people named.
+async fn balanced(State(app): Shared, uri: Uri) -> Response {
+    let mut names = Vec::new();
+    for (key, value) in form_urlencoded::parse(uri.query().unwrap_or("").as_bytes()) {
+        if key != "players" {
+            return error(StatusCode::BAD_REQUEST, format!("there is no {key:?}: name them as players=A&players=B"));
+        }
+        names.push(value.into_owned());
+    }
+    let Some(published) = app.ratings.latest().await else { return no_ratings() };
+    let table = &published.table;
+    match balanced::fairest(table, &names) {
+        Ok(matchups) => {
+            let body = Json(json!({ "version": table.version, "matchups": matchups }));
+            ([(header::CACHE_CONTROL, "no-cache")], body).into_response()
+        }
+        Err(e) => error(StatusCode::BAD_REQUEST, e),
+    }
+}
+
+fn no_ratings() -> Response {
+    error(StatusCode::SERVICE_UNAVAILABLE, "the ratings could not be worked out; the games are safe")
 }
 
 #[derive(Deserialize)]
@@ -68,7 +117,10 @@ async fn append(State(app): Shared, headers: HeaderMap, body: axum::body::Bytes)
     };
     let mut log = app.log.lock().unwrap();
     match log.append(after, events, SystemTime::now()) {
-        Ok(()) => games_json(&log).into_response(),
+        Ok(()) => {
+            app.ratings.wake();
+            games_json(&log).into_response()
+        }
         Err(AppendError::Bad(e)) => error(StatusCode::BAD_REQUEST, e),
         Err(AppendError::Moved(events)) => {
             error(StatusCode::CONFLICT, format!("the log has {events} events, not {after}: read it again"))
@@ -104,6 +156,8 @@ fn router(app: App) -> Router {
     Router::new()
         .route("/api/games", get(games))
         .route("/api/log", get(raw_log))
+        .route("/api/history", get(history))
+        .route("/api/balanced", get(balanced))
         .route("/api/events", post(append))
         .fallback(get(file))
         .layer(DefaultBodyLimit::max(256 * 1024))
@@ -147,13 +201,110 @@ async fn serve() -> Result<(), String> {
         int.recv().await;
         process::exit(0)
     });
-    axum::serve(listener, router(App { log: Mutex::new(log), token })).await.map_err(|e: io::Error| e.to_string())
+    axum::serve(listener, router(App::new(log, token))).await.map_err(|e: io::Error| e.to_string())
 }
 
 fn main() {
+    ratings::die_on_panic();
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
     if let Err(e) = runtime.block_on(serve()) {
         eprintln!("error: {e}");
         process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::whr::tests::{games, golden, log_with};
+    use axum::body::to_bytes;
+    use serde_json::Value;
+
+    fn app(name: &str, games: &[crate::whr::tests::Teams]) -> Arc<App> {
+        Arc::new(App::new(log_with(name, games), Some(Sha256::digest("test").into())))
+    }
+    async fn read(response: Response) -> (StatusCode, HeaderMap, Value) {
+        let (parts, body) = response.into_parts();
+        let bytes = to_bytes(body, usize::MAX).await.unwrap();
+        (parts.status, parts.headers, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    }
+    fn header(name: header::HeaderName, value: &str) -> HeaderMap {
+        HeaderMap::from_iter([(name, value.parse().unwrap())])
+    }
+    async fn send(app: &Arc<App>, events: Value) -> StatusCode {
+        let after = app.log.lock().unwrap().state().events;
+        let body = json!({ "after": after, "events": events }).to_string();
+        append(State(app.clone()), header(header::AUTHORIZATION, "Bearer test"), body.into()).await.status()
+    }
+    /// The history once it has caught up with the log.
+    async fn caught_up(app: &Arc<App>) -> (HeaderMap, Value) {
+        let events = app.log.lock().unwrap().state().events;
+        for _ in 0..5000 {
+            let (code, headers, body) = read(history(State(app.clone()), HeaderMap::new()).await).await;
+            assert_eq!(code, 200);
+            if body["table"]["version"] == events {
+                return (headers, body);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        panic!("the ratings did not catch up");
+    }
+
+    #[tokio::test]
+    async fn history_is_the_whole_table_and_304_for_who_has_it() {
+        let app = app("history", &games(&golden()));
+        let (headers, body) = caught_up(&app).await;
+        let table = &body["table"];
+        assert_eq!((&body["failed"], table["newcomer"].as_f64()), (&Value::Null, Some(500.0)));
+        for (i, row) in golden().iter().enumerate() {
+            let near = |given: &Value, real: f64, by: f64| (given.as_f64().unwrap() - real).abs() <= by;
+            assert!(near(&table["chances"][i], row.1, 5.1e-9));
+            for (given, real) in [(&table["elos"][i], &row.2), (&table["stdevs"][i], &row.3)] {
+                assert_eq!(given.as_array().unwrap().len(), real.len());
+                assert!(real.iter().enumerate().all(|(k, real)| near(&given[k], *real, 5.1e-7)));
+                // And as pages show them.
+                assert!(real.iter().enumerate().all(|(k, real)| given[k].as_f64().unwrap().round() == real.round()));
+            }
+        }
+        let etag = headers[header::ETAG].to_str().unwrap();
+        let ask = |tag: &str| history(State(app.clone()), header(header::IF_NONE_MATCH, tag));
+        for (tag, code) in [(etag, 304), (&format!("\"x\", {etag}"), 304), ("W/\"x\"", 200)] {
+            let (status, headers, _) = read(ask(tag).await).await;
+            assert_eq!((status.as_u16(), headers[header::ETAG].to_str().unwrap()), (code, etag));
+        }
+        // Not a game, but it is in the answer.
+        send(&app, json!([{"type":"variant","name":"left","of":"0","as":"left-handed"}])).await;
+        let (headers, after) = caught_up(&app).await;
+        assert_ne!(headers[header::ETAG], etag);
+        assert_eq!(after["table"]["elos"], table["elos"]);
+        assert_eq!(after["table"]["variants"][0]["name"], "left");
+    }
+
+    #[tokio::test]
+    async fn an_empty_log_has_an_empty_table() {
+        let app = app("empty", &[]);
+        let (_, body) = caught_up(&app).await;
+        assert_eq!((&body["table"]["games"], &body["table"]["elos"], &body["table"]["version"]), (&json!([]), &json!([]), &json!(0)));
+        assert_eq!(send(&app, json!([{"type":"game","played":null,"win":["A","B"],"lose":["C","D"]}])).await, 200);
+        assert_eq!(caught_up(&app).await.1["table"]["players"], json!(["A", "B", "C", "D"]));
+    }
+
+    #[tokio::test]
+    async fn balanced_answers_or_says_what_is_wrong() {
+        let app = app("balanced", &games(&golden()));
+        let ask = async |query: &str| read(balanced(State(app.clone()), query.parse().unwrap()).await).await;
+        let (code, _, body) = ask("/api/balanced?players=0&players=1&players=2&players=3").await;
+        assert_eq!((code.as_u16(), body["matchups"].as_array().unwrap().len(), &body["version"]), (200, 3, &json!(414)));
+        for (query, why) in [
+            ("/api/balanced", "not 0"),
+            ("/api/balanced?players=0&players=1&players=2", "not 3"),
+            (&format!("/api/balanced?{}", "players=0&".repeat(21)), "not 21"),
+            ("/api/balanced?players=0&players=1&players=2&players=2", "named twice"),
+            ("/api/balanced?players=0&players=1&players=2&players=A%26B", "\\\"A&B\\\" has not played"),
+            ("/api/balanced?player=0", "players=A"),
+        ] {
+            let (code, _, body) = ask(query).await;
+            assert!(code == 400 && body["error"].to_string().contains(why), "{query}: {body}");
+        }
     }
 }

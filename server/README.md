@@ -1,6 +1,7 @@
 # The server
 
 `spike.losha.dev`: one Rust program with the web app built into it, and the log of games behind it.
+It works out the ratings too: see [docs/ratings.md](../docs/ratings.md).
 
 ## The log
 
@@ -29,9 +30,18 @@
 |---|---|
 | `GET /api/games` | `{"events": 406, "games": [{id, era, played, win, lose}], "variants": [{name, of, as}]}` |
 | `GET /api/log` | the log as it is on disk |
+| `GET /api/history` | `{"failed": null, "table": {version, newcomer, variants, games, players, chances, elos, stdevs}}` |
+| `GET /api/balanced?players=A&players=B…` | `{"version": 406, "matchups": [{difference, teams: [{players: [{name, elo, games}], elo, chance, together}]}]}` |
 | `POST /api/events` | `{"after": 406, "events": [...]}` without `id` and `at`: records all or none. Needs `Authorization: Bearer <token>` |
 
 `after` is the `events` you last read. If the log has moved on, the answer is 409, so sending twice can't record twice.
+
+In a history, `chances[i]`, `elos[i]` and `stdevs[i]` go with `games[i]`: the winners' chance before it, and everyone's rating
+and ± after it, in the order of `players`, up to the last one who had played by then. `version` is the `events` it was
+made from. `failed` is a later version that could not be rated, or null; the reason is in the server's output. With no
+table at all the answer is 503. The ETag is for `If-None-Match`, which browsers send by themselves.
+
+`balanced` takes 4 to 20 names and gives the ten matchups with the smallest difference in rating.
 
 Reading is public. The token's SHA-256 is `SPKLO_TOKEN_SHA256`, so the box repo holds no secret; without it nobody can write.
 Also: `SPKLO_DATA` (`/data`), `PORT` (`8080`), `SPKLO_BIND` (`0.0.0.0`).
