@@ -230,3 +230,39 @@ it('leaves out the card since the first year when the rating fell by 10 or more,
   expect(fine.some((t) => t.includes("You'll get them in 2027."))).toBe(false)
   expect(fine.some((t) => t.includes('Since 2021'))).toBe(true)
 })
+
+it('shows a place in the first ten only, on every card', () => {
+  // Players who only ever beat Ann's side, so that she is as far down as there are of them.
+  const ranked = (above: number) => {
+    const by = Object.fromEntries([...Array.from({ length: above }, (_, i) => [`P${i}`, 2000 - i]), ['Ann', 500], ['AnnLeft', 400], ['Old', 500]])
+    return { getPlayers: () => Object.keys(by), getElo: (name: string) => by[name] } as unknown as typeof engine
+  }
+  const all = (name: string, above: number) => {
+    open('/')
+    open(`/wrapped/2026/player/${name}`, ranked(above))
+    return through().join('|')
+  }
+  expect(all('Ann', 9)).toContain('10th overall')
+  const eleventh = all('Ann', 10)
+  expect(eleventh).toContain('Your rating over 2026')
+  expect(eleventh).not.toMatch(/overall|1\dth/)
+  // Her left-handed place is two behind, with Old between them.
+  expect(all('Ann', 7)).toContain("Left-handed, you're10th overall")
+  expect(all('Ann', 8)).toMatch(/Left-handed, you played5 games.*Won 0 of 5/)
+  expect(all('Old', 9)).toContain('Your rank now10th')
+  expect(all('Old', 10)).not.toContain('Your rank now')
+})
+
+it('has no card about an opponent they never beat', () => {
+  const said = (wins: number) => {
+    const lost = createEngine([
+      ...Array.from({ length: 10 }, () => ({ winner: new Set(['Cat', 'Dan']), loser: new Set(['Ann', 'Bob']) })),
+      ...Array.from({ length: wins }, () => ({ winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) })),
+    ])
+    open('/')
+    open('/wrapped/2026/player/Ann', lost.engine, lost.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
+    return through().join('|')
+  }
+  expect(said(0)).not.toMatch(/oughest|aced most|Cat/)
+  expect(said(1)).toMatch(/(Your toughest opponent|You faced most)Cat ?You won 1 of 11/)
+})

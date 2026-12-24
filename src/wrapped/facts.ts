@@ -1,8 +1,8 @@
 import type { PlayedMatch } from '../data/load'
 import { mostWith, partnersOf } from './bars'
-import { count, ordinal } from './count'
-import { PLACE_MAX, type Ending, type Rank } from './headline'
-import type { PlayerWrapped } from './wrapped'
+import { count } from './count'
+import { topPlace, type Ending, type Rank } from './headline'
+import { rival, type PlayerWrapped } from './wrapped'
 
 export interface Fact {
   label: string
@@ -14,25 +14,27 @@ const STREAK_MIN = 3
 
 /**
  * Four facts, or two, for under the headline, and none that the headline has already said. Like the headline they never say
- * that a rating fell, or a place far down. With `ever`, few games this year, they are of all the matches instead.
+ * that a rating fell, or a rating or a place far down. With `ever`, few games this year, they are of all the matches instead.
  */
 export function factsOf(
   { kind }: Ending, wrapped: PlayerWrapped, matches: PlayedMatch[], all: PlayedMatch[], rank: Rank | null, ever?: PlayerWrapped,
 ): Fact[] {
-  const { name, matches: games, ratings, toughest, opponent, streak, upset, days } = ever ?? wrapped
+  const { name, matches: games, streak, upset, days } = ever ?? wrapped
   const label = (text: string) => (ever ? `${text}, all-time` : text)
-  const partners = mostWith(partnersOf(matches, all, name))
-  const elo = rank?.elo ?? ratings.at(-1)?.elo
-  const place = rank && rank.place <= PLACE_MAX && kind !== 'place' ? `, ${ordinal(rank.place)}` : ''
+  const teammates = partnersOf(matches, all, name)
+  const partners = mostWith(teammates)
+  const faced = rival(ever ?? wrapped)
+  const place = topPlace(rank)
 
-  const facts: (Fact | false | null | undefined)[] = [
+  const facts: (Fact | '' | false | null | undefined)[] = [
     kind !== 'games' && { label: label('Games'), value: `${games}` },
     partners.length > 0 && { label: label('Most with'), value: partners.join(' + ') },
-    toughest ? { label: label('Toughest opponent'), value: toughest.name } : opponent && { label: label('Faced most'), value: opponent.name },
-    kind !== 'climb' && kind !== 'rise' && elo !== undefined && { label: 'Rating', value: `${Math.round(elo)}${place}` },
+    faced && { label: label(faced.tough ? 'Toughest opponent' : 'Faced most'), value: faced.who.name },
+    kind !== 'climb' && kind !== 'rise' && rank && place && { label: 'Rating', value: `${Math.round(rank.elo)}${kind === 'place' ? '' : `, ${place}`}` },
     kind !== 'streak' && streak.length >= STREAK_MIN && { label: label('Longest streak'), value: count(streak.length, 'win', 'wins') },
     kind !== 'upset' && upset && { label: label('Biggest upset'), value: `${Math.max(1, Math.round(upset.chance * 100))}% chance` },
     days > 1 && { label: label('Days'), value: `${days}` },
+    new Set(teammates).size > 1 && { label: label('Teammates'), value: `${new Set(teammates).size}` },
   ]
   const known = facts.filter((fact) => !!fact)
   return known.slice(0, known.length < 4 ? known.length - (known.length % 2) : 4)

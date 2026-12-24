@@ -17,6 +17,18 @@ it('has a kind word for a rating that fell by 10 or more, as shown', () => {
   expect(html(500, 520)).not.toContain('get them')
 })
 
+it('leads with the gain without a place, from 5 up', () => {
+  const said = (place: string | null, ...elos: number[]) => {
+    const html = renderToStaticMarkup(<RatingCard year="2026" place={place} ratings={elos.map((elo) => ({ day: '2026-01-01', elo }))} />)
+    return [...html.matchAll(/(?:tabular-nums|sr-only)">([^<]*)</g)].map((found) => found[1])
+  }
+  expect(said(null, 274.4, 278.6)).toEqual(['+0', '+5'])
+  expect(said(null, 274, 278)).toEqual(['274', '278'])
+  expect(said(null, 274, 288, 279)).toEqual(['+0', '+5'])
+  expect(said('10th', 274, 288)).toEqual(['274', '288'])
+  expect(said(null, 288, 274)).toEqual(['288', '274'])
+})
+
 it('goes by the length of the line, not by how far across it is', () => {
   // Up a steep 5, then a flat 5: halfway along the line is not halfway across.
   const at = reached([[0, 0], [3, 4], [8, 4]])
@@ -60,6 +72,22 @@ it('has the number follow the line, and each label come in once the line has pas
   expect(hidden()).toEqual([])
   expect(line.getAttribute('stroke-dashoffset')).toBe('0')
   expect(vi.getTimerCount()).toBe(0)
+  act(() => root.unmount())
+})
+
+it('counts the gain from 0 along with the line, and not below it', () => {
+  act(() => root.render(<RatingCard year="2026" place={null} ratings={[274, 270, 288].map((elo) => ({ day: '2026-01-01', elo }))} />))
+  const seen: string[] = []
+  const said = () => page.querySelector('[aria-hidden]')!.textContent!
+  seen.push(said())
+  for (let i = 0; i < 200 && vi.getTimerCount(); i++) {
+    act(() => { vi.advanceTimersToNextFrame() })
+    seen.push(said())
+  }
+  expect(seen[0]).toBe('+0')
+  expect(seen.at(-1)).toBe('+14')
+  expect(seen.every((one) => /^\+\d+$/.test(one))).toBe(true)
+  expect(new Set(seen).size).toBeGreaterThan(8)
   act(() => root.unmount())
 })
 

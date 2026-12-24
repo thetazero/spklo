@@ -5,8 +5,8 @@ import type { PlayerWrapped } from './wrapped'
 
 /** Among the first this many, the place is the headline. */
 const TOP = 3
-/** The last place worth mentioning. */
-export const PLACE_MAX = 10
+/** The last place that anything in a wrapped mentions. */
+const PLACE_MAX = 10
 /** A rating up this much comes before a streak or an upset. */
 const CLIMB = 30
 const STREAK = 5
@@ -16,6 +16,9 @@ export interface Rank {
   place: number
   elo: number
 }
+
+/** The place as "5th", if it is one of the first ten. Not known for an earlier year. */
+export const topPlace = (rank: Rank | null) => (rank && rank.place <= PLACE_MAX ? ordinal(rank.place) : null)
 
 export interface Ending {
   kind: 'place' | 'climb' | 'streak' | 'upset' | 'rise' | 'games'
@@ -34,8 +37,8 @@ const others = (team: Set<PlayerName>, name: PlayerName) => [...team].filter((on
 /** The best thing about the year, for the last card. Never that a rating fell, or a place far down. */
 export function ending({ name, matches, ratings, streak, upset }: PlayerWrapped, rank: Rank | null): Ending {
   const from = Math.round(ratings[0]?.elo ?? 0), to = Math.round(ratings.at(-1)?.elo ?? 0)
-  const place = rank && rank.place <= PLACE_MAX ? `${ordinal(rank.place)} overall` : null
-  const climb = { big: `${from} → ${to}`, words: place, detail: [] }
+  const place = topPlace(rank)
+  const climb = { big: `${from} → ${to}`, words: place && `${place} overall`, detail: [] }
 
   if (rank && rank.place <= TOP) return { kind: 'place', big: ordinal(rank.place), words: 'overall', detail: [] }
   if (to - from >= CLIMB) return { kind: 'climb', ...climb }

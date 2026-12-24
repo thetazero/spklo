@@ -191,6 +191,12 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
   }
 }
 
+/** The opponent worth a mention: the toughest, or else who they faced most. Nobody when they never beat them. */
+export function rival({ toughest, opponent }: PlayerWrapped): { who: Named; tough: boolean } | null {
+  const who = toughest ?? opponent
+  return who && who.wins > 0 ? { who, tough: who === toughest } : null
+}
+
 /** A rating down this much over the year makes it a rough one. */
 const FELL_MIN = 10
 

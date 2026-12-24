@@ -26,7 +26,7 @@ export function Card({ label, big, text = `${big}`, words = false, children }: {
 export function ToughestCard({ who: { name, matches, wins, expected } }: { who: Named }) {
   return (
     <Card words label="Your toughest opponent" big={name}>
-      <p>You won {wins || 'none'} of {matches}.</p>
+      <p>You won {wins} of {matches}.</p>
       {/* Always above the wins: the toughest is at least half a win short, and a half rounds up. */}
       <p className="text-balance">Going by the ratings, it should have been {Math.round(expected)}.</p>
     </Card>

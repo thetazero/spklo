@@ -27,7 +27,7 @@ it('has four, and leaves out what the headline says', () => {
   expect(said(year(600, 650), { place: 5, elo: 650 })).toEqual(['Games: 12', ...rest, 'Longest streak: 6 wins'])
   expect(said(year(600, 650, { streak: games.slice(0, 2) }), null)).toEqual(['Games: 12', ...rest, 'Biggest upset: 18% chance'])
   // The games.
-  expect(said(year(600, 600, { upset: null, streak: games.slice(0, 4) }), null)).toEqual([...rest, 'Rating: 600', 'Longest streak: 4 wins'])
+  expect(said(year(600, 600, { upset: null, streak: games.slice(0, 4) }), null)).toEqual([...rest, 'Longest streak: 4 wins', 'Days: 3'])
 })
 
 it('says who they faced most when nobody was tough', () => {
@@ -42,12 +42,28 @@ it('names two they played with as often, and stays even without', () => {
   expect(said({ ...few, days: 2 }, null, undefined, games.slice(0, 1))).toEqual(['Games: 12', 'Days: 2'])
 })
 
-it('never says that a rating fell, or a place past 10th', () => {
-  for (const place of [4, 11, 19]) {
-    const all = said(year(564, 499), { place, elo: 499 }).join()
-    expect(all).not.toMatch(/564|→|1\dth/)
-    expect(all.includes('499, 4th')).toBe(place === 4)
+it('never says that a rating fell, or a rating or a place past 10th, and still has four', () => {
+  for (const place of [4, 10, 11, 19]) {
+    const all = said(year(564, 499), { place, elo: 499 })
+    expect(all.join()).not.toMatch(/564|→|1[1-9]th/)
+    expect(all.includes(`Rating: 499, ${place}th`)).toBe(place <= 10)
+    expect(all.some((fact) => fact.includes('499'))).toBe(place <= 10)
+    expect(all).toHaveLength(4)
   }
+})
+
+it('leaves out an opponent they never beat, and says something else', () => {
+  const against = (wins: number) => ({ ...named('Cat'), wins })
+  const tied = [...games, match(['Ann', 'Eve'], ['Cat', 'Dan'])]
+  const quiet = { streak: games.slice(0, 2), upset: null }
+  const never = said(year(600, 600, { ...quiet, toughest: against(0) }), { place: 19, elo: 499 }, undefined, tied)
+  // The headline is the games.
+  expect(never).toEqual(['Most with: Bob', 'Days: 3'])
+  expect(said(year(600, 600, { toughest: against(0), upset, streak: games.slice(0, 2) }), { place: 19, elo: 499 }, undefined, tied))
+    .toEqual(['Games: 12', 'Most with: Bob', 'Days: 3', 'Teammates: 2'])
+  expect(said(year(600, 600, { toughest: null, opponent: against(0) }), null).join()).not.toContain('Cat')
+  expect(said(year(600, 600, { toughest: against(1) }), null)).toContain('Toughest opponent: Cat')
+  expect(said(year(600, 600, { toughest: null, opponent: against(1) }), null)).toContain('Faced most: Cat')
 })
 
 it('is of all their games for someone with few this year', () => {

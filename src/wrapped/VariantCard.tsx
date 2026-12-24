@@ -1,12 +1,12 @@
 import { Card } from './parts'
 import type { PlayerWrapped, Variant } from './wrapped'
-import { ordinal } from './count'
+import { count } from './count'
 
 type Ratings = PlayerWrapped['ratings']
 
 const HOW = {
-  left: { label: "Left-handed, you're", short: 'left-handed' },
-  injured: { label: "Injured, you're", short: 'injured' },
+  left: { start: 'Left-handed', short: 'left-handed' },
+  injured: { start: 'Injured', short: 'injured' },
 }
 
 /** Where the last rating of each day goes: the day in milliseconds, and the rating. */
@@ -14,10 +14,10 @@ const byDay = (ratings: Ratings) =>
   [...new Map(ratings.map(({ day, elo }) => [Date.parse(day), elo]))]
 
 /** How good someone is left-handed or injured, next to how they usually play. */
-export function VariantCard({ usual, variant, place }: { usual: Ratings; variant: Variant; place: number }) {
-  const { label, short } = HOW[variant.how]
+export function VariantCard({ usual, variant, place }: { usual: Ratings; variant: Variant; place: string | null }) {
+  const { start, short } = HOW[variant.how]
   return (
-    <Card label={label} big={`${ordinal(place)} overall`}>
+    <Card label={place ? `${start}, you're` : `${start}, you played`} big={place ? `${place} overall` : count(variant.matches, 'game', 'games')}>
       <TwoLines usual={usual} other={variant.ratings} short={short} />
       <p className="mt-4">Won {variant.wins} of {variant.matches}</p>
     </Card>

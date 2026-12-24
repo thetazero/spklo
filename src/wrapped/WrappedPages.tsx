@@ -6,10 +6,10 @@ import type { Engine } from '../engine/main'
 import type { PlayerName } from '../engine/types'
 import { AllTimeCard } from './AllTimeCard'
 import { barsOf } from './bars'
-import { count, ordinal } from './count'
+import { count } from './count'
 import { EndCard } from './EndCard'
 import { factsOf } from './facts'
-import { ending, type Rank } from './headline'
+import { ending, topPlace, type Rank } from './headline'
 import { playerLink } from './links'
 import { Card, GroupCard, ToughestCard, UpsetCard } from './parts'
 import { RatingCard } from './RatingCard'
@@ -17,7 +17,7 @@ import { StreakCard } from './StreakCard'
 import { VariantCard } from './VariantCard'
 import { Story, type StoryCard } from './Story'
 import {
-  ALL_TIME_MIN, YEAR_MIN, allTime, fell, groupGames, inYear, latestWrappedYear, mainVariant, personOf, wrapPlayer, wrappedPeople, type AllTime,
+  ALL_TIME_MIN, YEAR_MIN, allTime, fell, groupGames, inYear, latestWrappedYear, mainVariant, personOf, rival, wrapPlayer, wrappedPeople, type AllTime,
   type PlayerWrapped, type Variant,
 } from './wrapped'
 
@@ -90,7 +90,7 @@ export function WrappedPlayerPage({ engine, matches }: { engine: Engine; matches
       label={`${name}, ${year}`}
       cards={entry.short
         ? shortCards(wrapped, wrapPlayer(everything, name)!, everything, group, year, rank, since)
-        : playerCards(wrapped, everything, group, year, rank, variantRank && { ...variant, place: variantRank.place }, since)}
+        : playerCards(wrapped, everything, group, year, rank, variantRank && { ...variant, place: topPlace(variantRank) }, since)}
     />
   )
 }
@@ -123,20 +123,20 @@ const allTimeCard = (since: AllTime, year: string) => card('since', <AllTimeCard
 
 function playerCards(
   wrapped: PlayerWrapped, all: PlayedMatch[], group: boolean[], year: string, rank: Rank | null,
-  variant: (Variant & { place: number }) | null, since: AllTime | null,
+  variant: (Variant & { place: string | null }) | null, since: AllTime | null,
 ): StoryCard[] {
-  const { name, ratings, partner, toughest, opponent, upset, streak } = wrapped
+  const { name, ratings, partner, upset, streak } = wrapped
+  const faced = rival(wrapped)
   const compared = ratings.length > 0 ? variant : null
   return cards([
     start(wrapped, year, compared?.how === 'left'),
     partner && card('partner', <Card words label="You teamed up most with" big={partner.name}><p>{games(partner.matches)}</p></Card>),
-    toughest ? card('against', <ToughestCard who={toughest} />)
-      : opponent && card('against', (
-        <Card words label="You faced most" big={opponent.name}><p>You won {opponent.wins || 'none'} of {opponent.matches}</p></Card>
-      )),
+    faced && card('against', faced.tough ? <ToughestCard who={faced.who} /> : (
+      <Card words label="You faced most" big={faced.who.name}><p>You won {faced.who.wins} of {faced.who.matches}</p></Card>
+    )),
     upset && card('upset', <UpsetCard name={name} upset={upset} />),
     streak.length >= 3 ? card('streak', <StreakCard label="Your longest winning streak" name={name} streak={streak} />) : null,
-    ratings.length > 1 ? card('rating', <RatingCard ratings={ratings} year={year} place={rank && ordinal(rank.place)} />) : null,
+    ratings.length > 1 ? card('rating', <RatingCard ratings={ratings} year={year} place={topPlace(rank)} />) : null,
     since && allTimeCard(since, year),
     compared && card('variant', <VariantCard usual={ratings} variant={compared} place={compared.place} />),
     card('group', <GroupCard games={group} year={year} />),
@@ -149,6 +149,7 @@ function shortCards(
   wrapped: PlayerWrapped, ever: PlayerWrapped, all: PlayedMatch[], group: boolean[], year: string, rank: Rank | null, since: AllTime | null,
 ): StoryCard[] {
   const { name, played } = wrapped
+  const place = topPlace(rank)
   return cards([
     start(wrapped, year),
     played.length > 0 ? card('games', (
@@ -173,7 +174,7 @@ function shortCards(
       <Card words label="All-time, you teamed up most with" big={ever.partner.name}><p>{games(ever.partner.matches)}</p></Card>
     )),
     ever.streak.length >= 3 ? card('streak', <StreakCard label="Your all-time longest winning streak" name={name} streak={ever.streak} />) : null,
-    rank && card('rank', <Card words label="Your rank now" big={ordinal(rank.place)}>{!since && <p>Rated {Math.round(rank.elo)}.</p>}</Card>),
+    place && rank ? card('rank', <Card words label="Your rank now" big={place}>{!since && <p>Rated {Math.round(rank.elo)}.</p>}</Card>) : null,
     card('group', <GroupCard games={group} year={year} />),
     end(wrapped, all, year, rank, ever),
   ])
