@@ -138,6 +138,8 @@ Under the headline are **four small facts**: the first four of games, most with,
 
 **On a poster** the drawing stands on the block with the facts: every game, the longest bars for the least expected results, with the ones the headline is about in blue. Losses are cut out of the block, and neighbours are one cut. A climb is told by the line, filled. One of the first three places is told by a podium, with the person's own steps in blue. A lower place is told by everyone's ratings, best to worst, where only the person's own bar has its number.
 
+An upset that holds a record has the record as its headline, on two lines, and one sentence about the game under it.
+
 **Bars without labels are always games; a bar that is something else says so with labels.** The busiest day has the number and the date by its bars, or where not all of them have room, by the record. These bars stand clear of the block, and a poster has no captions that explain them. Someone who has seen one poster takes the bars on the next for games: with ratings as bars, all going up, it looked as if Neel never lost.
 
 **The punchline comes last.** How rare something is ("That is the longest streak ever.") is a field of its own in `Say`, and every card shows it under everything else and 0.8 seconds after everything else has finished. Its room is there from the start. No card takes more than about 3.5 seconds. Two lines on one card are drawn at the same time, each over its whole length, and the second one's name is there from the start, so that nobody goes on before it.

@@ -18,7 +18,7 @@ partner: You teamed up most with / **Losha** / 37 games together.
 moment: You and Losha had an / **18% chance** / of beating Neel and Grace. / You won. / That is the biggest upset of anyone in 2026.
 moment: You were the underdog in / **15 games** / that you won. / Going by the ratings, you should have won 5 of them.
 rating: Your rating over 2026 / **288** / You’ll get them in 2027.
-poster: **18% chance** / The biggest upset of 2026 / Katie and Losha beat Neel and Grace
+poster: **Biggest upset of 2026** / Katie and Losha had an 18% chance against Neel and Grace
   Games: 73 | Most with: Losha | Underdog wins: 15 | Longest streak: 3 wins
 how many could say it: upset 2, underdog 3
 
@@ -241,7 +241,7 @@ opponent: Since 2021, your toughest opponent / **Simon** / You won 19 of 37. / G
 moment: Since 2021, you and Simon had a / **3% chance** / of beating Losha and Neel. / You won. / That is the biggest upset ever.
 moment: Since 2021, you were the underdog in / **14 games** / that you won. / Going by the ratings, you should have won 4 of them.
 rating: Your rating since 2021 / **460**
-poster: **3% chance** / The biggest upset ever / Gaurav and Simon beat Losha and Neel
+poster: **Biggest upset ever** / Gaurav and Simon had a 3% chance against Losha and Neel
   Games since 2021: 100 | Most with: Losha | Toughest opponent: Simon | Underdog wins: 14
 how many could say it: upset 2, underdog 3
 
@@ -295,7 +295,7 @@ partner and opponent: You and Axel played / **110 games** / 48 on the same team,
 moment: You and Gaurav had a / **3% chance** / of beating Losha and Neel. / You won. / That is the biggest upset ever.
 moment: You were the underdog in / **27 games** / that you won. / Going by the ratings, you should have won 9 of them.
 rating: Your rating over 2021 / **354**
-poster: **3% chance** / The biggest upset ever / Simon and Gaurav beat Losha and Neel
+poster: **Biggest upset ever** / Simon and Gaurav had a 3% chance against Losha and Neel
   Games: 159 | Most with: Axel | Underdog wins: 27 | Longest streak: 5 wins
 how many could say it: upset 2, underdog 3, streak 4
 
@@ -316,6 +316,6 @@ opponent: Your toughest opponent / **Axel** / You won 7 of 34. / Going by the ra
 moment: You and Simon had a / **3% chance** / of beating Losha and Neel. / You won. / That is the biggest upset ever.
 moment: You were the underdog in / **12 games** / that you won. / Going by the ratings, you should have won 3 of them.
 rating: Your rating over 2021 / **388**
-poster: **3% chance** / The biggest upset ever / Gaurav and Simon beat Losha and Neel
+poster: **Biggest upset ever** / Gaurav and Simon had a 3% chance against Losha and Neel
   Games: 97 | Most with: Losha | Toughest opponent: Axel | Underdog wins: 12
 how many could say it: upset 2, underdog 3

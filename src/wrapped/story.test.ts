@@ -7,6 +7,7 @@ import { different, moments, shared, type Fact, type Moment } from './pick'
 import { savedGames, yearOfGames } from './saved'
 import { makeStory, storyNames, type Story } from './story'
 import { article, nth, percent, spoken } from './words'
+import { posterLines } from './text'
 import { makeYear, type MyGame, type Period, type Person, type Year } from './year'
 
 const saved = savedGames()
@@ -42,7 +43,7 @@ describe('the real games', () => {
       'You and Losha had an 18% chance of beating Neel and Grace. You won. That is the biggest upset of anyone in 2026.',
       'You were the underdog in 15 games that you won. Going by the ratings, you should have won 5 of them.',
     ])
-    expect(spoken(katie.poster.say)).toBe('18% chance The biggest upset of 2026 Katie and Losha beat Neel and Grace')
+    expect(spoken(katie.poster.say)).toBe('Biggest upset of 2026 Katie and Losha had an 18% chance against Neel and Grace')
     expect(said(katie, 'rating')).toEqual(['Your rating over 2026 288 You’ll get them in 2027.'])
   })
 
@@ -293,7 +294,7 @@ function check(s: Story, year: Year) {
     if (say.punchline) expect(say.punchline).toMatch(/of anyone|\bever\b/)
   }
   // A record that the card of the headline tells is on the poster as well.
-  if (s.ranking[0]?.card.punchline) expect(spoken(s.poster.say)).toMatch(/\b(most|longest|biggest)\b.*(\bin \d|\bof \d|ever)/)
+  if (s.ranking[0]?.card.punchline) expect(spoken(s.poster.say)).toMatch(/\b(most|longest|[Bb]iggest)\b.*(\bin \d|\bof \d|ever)/)
   const all = [...cards, spoken(s.poster.say), ...s.poster.small.map((fact) => `${fact.label} ${fact.value}`)]
   const where = `${s.name} ${s.year}: ${all.join(' | ')}`
   expect(s.cards.length, where).toBeLessThanOrEqual(7)
@@ -311,7 +312,8 @@ function check(s: Story, year: Year) {
   if (!top) expect([spoken(s.poster.say), ...s.poster.small.map((fact) => fact.label)].join(), where).not.toMatch(/Rating|→/)
   expect(s.poster.small.length, where).toBeGreaterThanOrEqual(2)
   expect(s.poster.small.length, where).toBeLessThanOrEqual(4)
-  expect(s.poster.say.big.length, where).toBeLessThanOrEqual(12)
+  // On one line, or for a record in words on up to three.
+  if (posterLines(s.poster.say.big).length > 1) expect(s.poster.say.big, where).toMatch(/^(Biggest upset|Tied for the biggest upset) (of \d{4}|ever)$/)
   const [a, b] = s.ranking.filter((m) => s.cards.some((card) => card.id === 'moment' && card.say === m.card))
   if (a && b) expect(shared(a.games, b.games), where).toBeLessThan(1 / 3)
 }

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Bars } from './bars'
 import { Chart } from './Chart'
-import { headline, wrap } from './text'
+import { headline, posterLines, wrap } from './text'
 import { boxesOf, place, reached, traces, valueAt } from './trace'
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null) })
@@ -57,10 +57,18 @@ it('writes the number and the day by each bar, or only by the record where there
   expect(said(14)).toEqual(['18', 'May 2'])
 })
 
+it('breaks the headline of a poster only where it is long', () => {
+  expect(posterLines('Biggest upset of 2026')).toEqual(['Biggest upset', 'of 2026'])
+  expect(posterLines('Biggest upset ever')).toEqual(['Biggest upset', 'ever'])
+  expect(posterLines('Tied for the biggest upset ever')).toEqual(['Tied for the', 'biggest upset', 'ever'])
+  for (const one of ['2nd and 3rd', '532 → 701', '14-0', '22%']) expect(posterLines(one)).toEqual([one])
+})
+
 it('puts a text that has no room on two lines of about the same width', () => {
   // Without a canvas, a letter is 0.65 em.
   expect(wrap('one two', 10, 100, 400)).toEqual({ lines: ['one two'], size: 10 })
   expect(wrap('one two three four', 10, 100, 400)).toEqual({ lines: ['one two', 'three four'], size: 10 })
   expect(wrap('one two three four', 10, 32.5, 400)).toEqual({ lines: ['one two', 'three four'], size: 5 })
+  expect(wrap('they had an 18% chance', 10, 100, 400).lines).toEqual(['they had an', '18% chance'])
   expect(wrap('Supercalifragilistic', 10, 65, 400)).toEqual({ lines: ['Supercalifragilistic'], size: 5 })
 })

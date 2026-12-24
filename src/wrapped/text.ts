@@ -17,13 +17,23 @@ export const fit = (text: string, max: number, width: number, weight: number) =>
 /** The lines of a headline that has a card to itself: each word on its own, but a number stays with what it counts. */
 export const headline = (text: string) => (/\d/.test(text) ? [text] : text.split(' '))
 
+/** The most letters on a line of a poster's headline. */
+const LINE = 13
+
+/** The lines of a poster's headline. One of words fills a line before it goes on to the next: "Biggest upset / of 2026". */
+export const posterLines = (text: string): string[] => text.split(' ').reduce<string[]>((lines, word) => {
+  const longer = `${lines.at(-1) ?? ''} ${word}`.trim()
+  return lines.length && longer.length <= LINE ? [...lines.slice(0, -1), longer] : [...lines, word]
+}, [])
+
 /** The text on one line, or on two of about the same width if it has no room at the size `max`; and the size at which they fit. */
 export function wrap(text: string, max: number, width: number, weight: number): { lines: string[]; size: number } {
   if (ems(text, weight) * max <= width) return { lines: [text], size: max }
   const words = text.split(' ')
   const widest = (lines: string[]) => Math.max(...lines.map((line) => ems(line, weight)))
   const lines = words.slice(1)
-    .map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')])
+    // A number stays with what it counts.
+    .flatMap((_, i) => (/\d%?$/.test(words[i]) ? [] : [[words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]]))
     .reduce((a, b) => (widest(b) < widest(a) ? b : a), [text])
   return { lines, size: Math.min(max, width / widest(lines)) }
 }

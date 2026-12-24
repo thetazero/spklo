@@ -4,7 +4,7 @@ import { Chart } from './Chart'
 import type { Line, Podium as Steps } from './drawings'
 import { POSTER_HEIGHT as HEIGHT, POSTER_WIDTH as WIDTH } from './picture'
 import type { Poster as Told } from './story'
-import { FONT, fit, wrap } from './text'
+import { FONT, fit, posterLines, wrap } from './text'
 
 const MARGIN = 64
 const ROOM = WIDTH - 2 * MARGIN
@@ -27,13 +27,15 @@ export interface PosterProps {
  * `picture.ts` fills in. The classes are only for how it comes in.
  */
 export function Poster({ ref, name, year, poster: { say, art, small } }: PosterProps & { ref?: Ref<SVGSVGElement> }) {
-  const size = fit(say.big, say.end ? 400 : 450, ROOM, 800)
-  const base = 190 + size * 0.72
+  const big = posterLines(say.big)
+  const size = Math.min(...big.map((line) => fit(line, say.end ? 400 : 450, ROOM, 800)))
+  const bigAt = (i: number) => 190 + size * (0.72 + i * 1.04)
+  const base = bigAt(big.length - 1)
   const after = say.after ? wrap(say.after, 72, ROOM, 700) : { lines: [], size: 0 }
   const end = say.end ? wrap(say.end, 46, ROOM, 400) : { lines: [], size: 0 }
   const afterAt = (i: number) => base + 88 + i * 80
   const under = after.lines.length ? afterAt(after.lines.length - 1) : base
-  const endAt = (i: number) => under + 68 + i * 56
+  const endAt = (i: number) => under + (after.lines.length ? 68 : 84) + i * 56
   const bottom = end.lines.length ? endAt(end.lines.length - 1) : under
   const height = GROUND - bottom - 56
   const said = [[say.big, say.after].filter(Boolean).join(' '), say.end, ...small.map((fact) => `${fact.label}: ${fact.value}`)]
@@ -57,7 +59,9 @@ export function Poster({ ref, name, year, poster: { say, art, small } }: PosterP
       </text>
       <g className="poster-land">
         {/* Set tight, but for a dash, which would touch the numbers. */}
-        <text x={MARGIN - size * 0.03} y={base} fontSize={size} fontWeight="800" letterSpacing={say.big.includes('-') ? 0 : -0.04 * size}>{say.big}</text>
+        {big.map((line, i) => (
+          <text key={i} x={MARGIN - size * 0.03} y={bigAt(i)} fontSize={size} fontWeight="800" letterSpacing={line.includes('-') ? 0 : -0.04 * size}>{line}</text>
+        ))}
         {after.lines.map((line, i) => <text key={i} x={MARGIN} y={afterAt(i)} fontSize={after.size} fontWeight="700">{line}</text>)}
         {end.lines.map((line, i) => <text key={i} x={MARGIN} y={endAt(i)} fontSize={end.size}>{line}</text>)}
       </g>

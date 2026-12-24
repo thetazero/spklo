@@ -159,7 +159,7 @@ const upset: Fact = {
       games: [game],
       tell: ({ place, rank }) => {
         const best = place === 1 ? rank('biggest upset') : null
-        const end = `${me} and ${partner} beat ${and(against)}`
+        const pair = `${me} and ${partner}`
         return {
           card: {
             before: period.open(`${game.how ? `Playing ${game.how}, you` : 'You'} and ${partner} had ${article(chance)}`),
@@ -168,7 +168,12 @@ const upset: Fact = {
             late: 'You won.',
             punchline: best ? `That is ${best}.` : undefined,
           },
-          poster: best ? { big: `${chance} chance`, after: capital(best.replace('of anyone in', 'of')), end } : { big: chance, after: 'chance of winning', end },
+          poster: best
+            ? {
+                big: capital(best.replace(/^the /, '').replace('of anyone in', 'of')),
+                end: `${pair} had ${article(chance)} ${chance} chance against ${and(against)}`,
+              }
+            : { big: chance, after: 'chance of winning', end: `${pair} beat ${and(against)}` },
         }
       },
     }
