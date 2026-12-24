@@ -2,19 +2,12 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 import { useNavigate } from 'react-router-dom'
 import './wrapped.css'
 
-export interface StoryCard {
-  id: string
-  /** The last one can start the story over. */
-  content: ReactNode | ((replay: () => void) => ReactNode)
-}
-
-/** Cards that fill the screen, one at a time: tap to go on, or the left edge to go back. */
-export function Story({ label, cards }: { label: string; cards: StoryCard[] }) {
+/** Cards that fill the screen, one at a time: tap to go on, or the left edge to go back. `last` can start it over. */
+export function Deck({ label, cards, last: ending }: { label: string; cards: ReactNode[]; last: (replay: () => void) => ReactNode }) {
   const [at, setAt] = useState(0)
   const navigate = useNavigate()
   const ref = useRef<HTMLDivElement>(null)
-  const last = cards.length - 1
-  const { id, content } = cards[at]
+  const last = cards.length
 
   useEffect(() => {
     const { overflow } = document.body.style
@@ -61,23 +54,23 @@ export function Story({ label, cards }: { label: string; cards: StoryCard[] }) {
       {/* The whole screen of a phone; on anything wider, a card about that shape. */}
       <div className="story-card flex w-full max-w-md flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] md:h-[min(46rem,calc(100dvh-3rem))] md:rounded-2xl md:border md:border-line md:bg-page md:px-3 md:pt-2 md:pb-3 md:shadow-xl">
         <div className="flex items-center pl-5">
-          <div className="flex flex-1 gap-1" role="img" aria-label={`Card ${at + 1} of ${cards.length}`}>
-            {cards.map((card, i) => (
-              <span key={card.id} className={`h-1 flex-1 rounded-full ${i <= at ? 'bg-fg' : 'bg-line'}`} />
+          <div className="flex flex-1 gap-1" role="img" aria-label={`Card ${at + 1} of ${last + 1}`}>
+            {Array.from({ length: last + 1 }, (_, i) => (
+              <span key={i} className={`h-1 flex-1 rounded-full ${i <= at ? 'bg-fg' : 'bg-line'}`} />
             ))}
           </div>
           <button aria-label="Close" className="flex size-11 items-center justify-center text-muted" onClick={() => navigate('/')}>
             <svg viewBox="0 0 16 16" className="size-4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
           </button>
         </div>
-        {/* The key plays each card in afresh. */}
-        {typeof content === 'function'
-          ? <div key={id} className="min-h-0 flex-1" aria-live="polite">{content(() => setAt(0))}</div>
-          : (
-            <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-5">
-              <div key={id} className="my-auto pt-2 pb-8" aria-live="polite">{content}</div>
+        <div className="flex min-h-0 flex-1 flex-col" aria-live="polite">
+          {/* The key plays each card in afresh. */}
+          {at === last ? ending(() => setAt(0)) : (
+            <div key={at} className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-5">
+              <div className="my-auto pt-2 pb-6">{cards[at]}</div>
             </div>
           )}
+        </div>
       </div>
       <Step to="Next" disabled={at === last} onClick={() => setAt(at + 1)} />
     </div>

@@ -27,3 +27,6 @@ src/data/.games-cache.json
 *.sw?
 
 server/target
+
+# npm run wrapped:live
+src/wrapped/stories.live.txt

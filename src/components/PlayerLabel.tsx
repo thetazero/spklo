@@ -11,6 +11,6 @@ export function PlayerLabel({ name }: { name: PlayerName }) {
 }
 
 /** "Losha + Neel" */
-export function TeamLabel({ names }: { names: Iterable<PlayerName> }) {
-  return [...names].map((name, i) => <Fragment key={name}>{i > 0 && ' + '}<PlayerLabel name={name} /></Fragment>)
+export function TeamLabel({ names, between = ' + ' }: { names: Iterable<PlayerName>; between?: string }) {
+  return [...names].map((name, i) => <Fragment key={name}>{i > 0 && between}<PlayerLabel name={name} /></Fragment>)
 }

@@ -4,12 +4,12 @@ import { pictureOf, sendPicture } from './picture'
 import { Poster, type PosterProps } from './Poster'
 
 /** The last card: the poster, and under it what can be done with it. */
-export function EndCard({ onReplay, ...poster }: PosterProps & { onReplay: () => void }) {
+export function EndCard({ onReplay, ...told }: PosterProps & { onReplay: () => void }) {
   const svg = useRef<SVGSVGElement>(null)
   // Made before it is asked for: a phone opens its share sheet only right after a tap.
   const made = useRef<{ file?: File; coming: Promise<File> }>(null)
   const [said, setSaid] = useState('')
-  const fileName = `${poster.name}-spikeball-${poster.year}.png`.toLowerCase().replaceAll(' ', '-')
+  const fileName = `${told.name}-spikeball-${told.year}.png`.toLowerCase().replaceAll(' ', '-')
 
   useEffect(() => {
     const make = () => {
@@ -36,7 +36,7 @@ export function EndCard({ onReplay, ...poster }: PosterProps & { onReplay: () =>
 
   return (
     <div className="end">
-      <div className="end-poster"><Poster ref={svg} {...poster} /></div>
+      <div className="end-poster"><Poster ref={svg} {...told} /></div>
       <div className="end-controls">
         <Button primary className="px-8" onClick={share}>Share</Button>
         <span role="status" className="text-sm text-muted">{said}</span>
