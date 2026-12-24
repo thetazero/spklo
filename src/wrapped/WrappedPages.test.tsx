@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { PlayedMatch } from '../data/load'
 import { createEngine } from '../engine/main'
+import { UpsetCard } from './parts'
+import { Poster } from './Poster'
 import { WrappedPage, WrappedPlayerPage } from './WrappedPages'
 
 const games: [string, string[], string[]][] = [
@@ -168,11 +171,40 @@ it('says when someone has none', () => {
   expect(text()).toContain('no wrapped here')
 })
 
-it('says who an upset was with and against, and nothing more', () => {
+const upsetCard = (chance: number) => {
+  const match = { ...matches[30], winTeam: new Set(['Ann', 'Bob']), loseTeam: new Set(['Cat Short', 'Dan']), expectedWinProbability: chance }
+  act(() => root.render(<UpsetCard name="Ann" upset={{ match, chance }} />))
+  return [...page.querySelectorAll('p')].map((p) => p.textContent)
+}
+
+it('says an upset as a sentence, in order, with the win last', () => {
+  expect(upsetCard(0.184)).toEqual(['You and Bob had an', '18% chance', 'of beating Cat\u00a0Short and Dan.', 'You won.'])
   const strong = Array.from({ length: 10 }, () => ({ winner: new Set(['Cat', 'Dan']), loser: new Set(['Ann', 'Bob']) }))
   const upset = createEngine([...strong, { winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) }])
   open('/wrapped/2026/player/Ann', upset.engine, upset.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
-  expect(through().find((t) => t.includes('Your biggest upset'))).toMatch(/Your biggest upset\d+% chanceYou and Bob beat Cat and Dan$/)
+  expect(through().find((t) => t.includes('You won.'))).toMatch(/You and Bob had an?\d+% chanceof beating Cat and Dan\.You won\.$/)
+})
+
+it('reads the poster of an upset out as sentences', () => {
+  const ending = { kind: 'upset' as const, big: '18%', words: 'chance of winning', detail: ['Ann and Bob', 'beat Cat and Dan'] }
+  act(() => root.render(<Poster name="Ann" year="2026" ending={ending} bars={[]} elos={[]} facts={[{ label: 'Games', value: '12' }]} />))
+  expect(page.querySelector('.poster')!.getAttribute('aria-label'))
+    .toBe('Ann, spikeball 2026: 18% chance of winning. Ann and Bob beat Cat and Dan. Games: 12.')
+})
+
+it('says "an" before a number that is read with a vowel', () => {
+  const an = Array.from({ length: 44 }, (_, i) => i + 1).filter((n) => upsetCard(n / 100)[0]!.endsWith(' an'))
+  expect(an).toEqual([8, 11, 18])
+  expect(upsetCard(0.001).slice(0, 2)).toEqual(['You and Bob had a', '1% chance'])
+})
+
+it('has the win come in after the rest, and at once with reduced motion', () => {
+  upsetCard(0.18)
+  expect(page.querySelector('.upset-won')!.textContent).toBe('You won.')
+  const [moving, reduced] = readFileSync('src/wrapped/wrapped.css', 'utf8').split('@media (prefers-reduced-motion: reduce)')
+  // Out of sight until its turn, but with its room.
+  expect(moving).toMatch(/\.upset-won \{ animation: wrapped-in 380ms 1360ms .* backwards; \}/)
+  expect(reduced.slice(0, reduced.indexOf('animation: none'))).toContain('.upset-won,')
 })
 
 it('has a card since the first year after the rating, and in place of the all-time count of the shorter one', () => {
