@@ -43,6 +43,16 @@ jobs:
             -d '{"after":0,"events":[{"type":"game","played":"2026-12-23","win":["A","B"],"lose":["C","D"]}]}'
           docker restart site
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors localhost:8080/api/games | grep '"events":1'
+          curl -fsS localhost:8080/api/history | grep '"failed":null,"table":{"version":1,'
+          # Ten times the games there are, rated from the first in the memory it has, and again after a fix.
+          docker rm -f site
+          node -e 'for (let i = 0; i < 4000; i++) { const p = k => "P" + (i * 7 + k * (1 + i % 3)) % (12 + i / 40 | 0); console.log(JSON.stringify({ id: i + 1, at: "", type: "game", era: "new", played: null, win: [p(0), p(1)], lose: [p(2), p(3)] })) }' > games.jsonl
+          docker run -d --name site -p 8080:8080 --memory 32m --memory-swap 32m --user 0 -e SPKLO_TOKEN_SHA256=$hash -v "$PWD/games.jsonl:/data/games.jsonl" spklo
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -m 120 localhost:8080/api/history | grep -o '"failed":null,"table":{"version":4000,'
+          curl -fsS localhost:8080/api/events -H 'Authorization: Bearer test' -o /dev/null \
+            -d '{"after":4000,"events":[{"type":"fix","game":5,"win":["Q1","Q2"]}]}'
+          timeout 120 sh -c "until curl -fsS localhost:8080/api/history | grep -q '\"failed\":null,\"table\":{\"version\":4001,'; do sleep 2; done"
+          docker logs site
           docker stats --no-stream site
           docker images spklo
   publish:
