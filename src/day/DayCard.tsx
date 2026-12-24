@@ -1,8 +1,9 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '../components/Button'
+import { ShareButton } from '../components/ShareButton'
+import { formatDay } from '../data/day'
 import type { PlayerName } from '../engine/types'
 import { Change } from './Change'
-import { ShareButton } from './ShareButton'
 import type { DaySummary } from './summary'
 import './day.css'
 
@@ -92,7 +93,7 @@ export function DayCard({ day, summary, still }: DayCardProps) {
         {over
           ? still ? <span /> : <Button onClick={() => setStep(0)}>Replay</Button>
           : <Button onClick={() => setStep(end)}>Skip to the end</Button>}
-        <ShareButton day={day} />
+        <ShareButton path={`/day/${day}`} title={`Spikeball, ${formatDay(day)}`} />
       </footer>
     </article>
   )

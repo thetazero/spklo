@@ -1,0 +1,25 @@
+.wrapped-in {
+  animation: wrapped-in 380ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+.wrapped-in:nth-child(2) { animation-delay: 90ms; }
+.wrapped-in:nth-child(3) { animation-delay: 180ms; }
+.wrapped-in:nth-child(n + 4) { animation-delay: 270ms; }
+@keyframes wrapped-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.wrapped-line {
+  stroke-dasharray: 1;
+  animation: wrapped-line 1100ms 200ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+@keyframes wrapped-line {
+  from { stroke-dashoffset: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-in,
+  .wrapped-line {
+    animation: none;
+  }
+}

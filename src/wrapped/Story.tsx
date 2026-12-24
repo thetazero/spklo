@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Button } from '../components/Button'
+import './wrapped.css'
+
+export interface StoryCard {
+  id: string
+  content: ReactNode
+}
+
+/** Cards that fill the screen, one at a time: tap to go on, or the left edge to go back. */
+export function Story({ label, cards, closeTo }: { label: string; cards: StoryCard[]; closeTo: string }) {
+  const [at, setAt] = useState(0)
+  const navigate = useNavigate()
+  const ref = useRef<HTMLDivElement>(null)
+  const last = cards.length - 1
+
+  useEffect(() => {
+    ref.current?.focus()
+    const { overflow } = document.body.style
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = overflow }
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      if (e.key === 'ArrowRight') setAt((i) => Math.min(last, i + 1))
+      else if (e.key === 'ArrowLeft') setAt((i) => Math.max(0, i - 1))
+      else if (e.key === 'Escape') navigate(closeTo)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [last, closeTo, navigate])
+
+  const tap = (e: MouseEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest('a, button')) return
+    const { left, width } = e.currentTarget.getBoundingClientRect()
+    const back = e.clientX - left < width / 3
+    setAt((i) => Math.max(0, Math.min(last, i + (back ? -1 : 1))))
+  }
+
+  return (
+    <div
+      ref={ref}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      tabIndex={-1}
+      className="fixed inset-0 z-30 flex justify-center bg-page outline-none"
+    >
+      <div className="flex w-full max-w-md flex-col px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="flex gap-1" aria-hidden="true">
+          {cards.map((card, i) => (
+            <span key={card.id} className={`h-1 flex-1 rounded-full ${i <= at ? 'bg-fg' : 'bg-line'}`} />
+          ))}
+        </div>
+        <div className="mt-2 flex items-center justify-between">
+          <p className="text-sm text-muted">{label}</p>
+          <button className="-mr-2 min-h-11 px-2 font-medium text-accent" onClick={() => navigate(closeTo)}>Close</button>
+        </div>
+        <div className="flex min-h-0 flex-1 cursor-pointer flex-col overflow-y-auto select-none" onClick={tap}>
+          {/* The key plays each card in afresh. */}
+          <div key={cards[at].id} className="my-auto py-4" aria-live="polite">{cards[at].content}</div>
+        </div>
+        <div className="flex items-center justify-between pt-3">
+          <Button disabled={at === 0} onClick={() => setAt(at - 1)}>Back</Button>
+          <span className="text-sm text-muted">{at + 1} of {cards.length}</span>
+          {at < last
+            ? <Button primary onClick={() => setAt(at + 1)}>Next</Button>
+            : <Button onClick={() => setAt(0)}>Replay</Button>}
+        </div>
+      </div>
+    </div>
+  )
+}
