@@ -1,4 +1,4 @@
-import type { Match, PlayerName, Row } from "./types.ts";
+import type { PlayerName, Row } from "./types.ts";
 
 export function getPairKey(player1: PlayerName, player2: PlayerName): string {
     return player1 < player2 ? `${player1}:${player2}` : `${player2}:${player1}`;
@@ -29,14 +29,5 @@ export class MatchBook {
 
     getPairMatchCount(player1: PlayerName, player2: PlayerName): number {
         return this.pairMatchCounts.get(getPairKey(player1, player2)) || 0;
-    }
-}
-
-/** Both models require exactly 2v2. */
-export function assertTwoVsTwo(match: Match): void {
-    if (match.winner.size !== 2 || match.loser.size !== 2) {
-        throw new Error(
-            `Expected exactly 2 players per team, got ${match.winner.size} winners and ${match.loser.size} losers`,
-        );
     }
 }

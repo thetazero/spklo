@@ -1,24 +1,19 @@
-# Offline model eval
+# How good the predictions are
 
-Score the rating model over the entire match history, entirely in Node, no
-dev/preview server. Everything the Stats page shows is computed here from the
-same code (`metrics.ts`), plus extra metrics.
-
-## Run it
+Scores the rating formula (`server/src/whr.rs`) on every game, to compare changes to it. It needs Rust and `curl`, and is not
+in the image that is deployed.
 
 ```bash
-npm run eval            # every game (cached), full report + leaderboard
-npm run eval:refresh    # fetch the live games again, then eval
-npm run eval:watch      # re-run on save while iterating
-
-EVAL_DATASET=old npm run eval      # only the games tagged `old` (2021)
-EVAL_MIN_GAMES=10 npm run eval     # move the "experienced players" threshold (default 5)
+npm run eval                      # every game (cached), full report and comparison
+npm run eval:refresh              # get the live games again first
+EVAL_DATASET=old npm run eval     # only the games tagged `old` (2021)
+EVAL_MIN_GAMES=10 npm run eval    # who counts as experienced (default 5)
 ```
 
 ## Why there is no train/test split
 
 The eval is **prequential**: the model predicts each match before that match's
-result reaches it (`Row.expectedWinProbability` is recorded pre-update,
+result reaches it (`Row::chance` is taken before the update,
 and WHR's refit at match *i* has only seen matches `< i`). So *every* match is
 already an out-of-sample prediction — no future information flows backwards into
 an earlier one. Holding out the last 20% never bought independence the sequential
@@ -42,17 +37,16 @@ Same predictions, different subsets:
 They disagree, sharply, on knobs like WHR's `priorEloStdev` — so a candidate has
 to win both before it ships. Both come from one engine pass, so this costs nothing.
 
-## How to iterate the model
+## How to change the formula
 
-1. Open `configs.ts` and add a candidate: `whr('my-idea', { driftEloPerStep: 8 })`.
-2. `npm run eval` — read the **CONFIG COMPARISON** leaderboard.
-3. Each row shows, against the reference config (`baseline` = shipped), the
-   **paired per-match log-loss delta with a 95% CI**. Negative = better; a `*`
-   means the CI excludes zero, i.e. the edge is bigger than the noise. Pairing
-   match-by-match cancels the shared difficulty of each match, so it resolves far
-   smaller true differences than comparing two averages would.
-4. Promote a candidate that wins *both* columns with a `*` into
-   `DEFAULT_WHR_CONFIG` in `src/engine/main.ts`.
+1. Add a candidate to `MODELS` in `main.rs`: `("my idea", Model::Whr(whr::Config { drift_elo_per_step: 8.0, ..PRODUCTION }))`.
+2. `npm run eval`, and read the **CONFIG COMPARISON**.
+3. Each row shows, against the first (`baseline`, what the site uses), the **paired per-match log-loss difference with a 95%
+   CI**. Negative is better; a `*` means that the CI excludes zero. Going match by match cancels how hard each match is, so
+   it sees much smaller differences than two averages would.
+4. Make one that wins *both* columns with a `*` the `PRODUCTION` of `whr.rs`.
+5. The numbers on the site change, so the tests that hold them fail. `UPDATE_SAVED=1 cargo test` in `server/` writes the saved
+   tables anew, and `npm run wrapped` the Wrapped stories. Read what changed before committing it.
 
 ## What's measured
 
@@ -69,6 +63,5 @@ For each view:
 
 ## Data
 
-`data.ts` fetches the live games and caches them in `src/data/.games-cache.json`
-(gitignored) so repeated tuning runs see identical data. `npm run eval:refresh`
-fetches them again.
+The live games, kept in `server/.games-cache.json` (gitignored) so that every run sees the same ones. The Stats page works out its
+own log loss and calibration from the table (`src/data/metrics.ts`); a test holds the two together.

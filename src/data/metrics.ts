@@ -1,4 +1,4 @@
-import type { Row } from '../engine/main'
+import type { Row } from '../engine/history'
 import type { PlayerName } from '../engine/types'
 
 /**

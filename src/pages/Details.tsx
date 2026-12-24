@@ -10,7 +10,7 @@ import { PlayerSelector } from '../components/PlayerSelector'
 import { TeamCard } from '../components/TeamCard'
 import { detailsLink } from '../data/detailsLink'
 import { capital, useVariants } from '../data/variants'
-import type { History } from '../engine/main'
+import type { History } from '../engine/history'
 import type { PlayerName } from '../engine/types'
 
 interface DetailsPageProps {

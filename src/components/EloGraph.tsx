@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { capital, useVariants } from '../data/variants'
 import type { PlayerName } from '../engine/types'
-import { eloIn, type History, type Row } from '../engine/main'
+import { eloIn, type History, type Row } from '../engine/history'
 
 interface EloGraphProps {
   history: History

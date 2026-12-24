@@ -71,7 +71,7 @@ interface Fact {
 
 `MyGame` is what prevents the usual mistakes: no code asks "which team was I on" or "is this name a variant".
 
-**Ratings** come from one place, the table in `src/engine/history.ts`, which has a row for each game with everyone's rating right after it. A year is `history.until('2026-12-31')`.
+**Ratings** come from one place, the table the server makes ([ratings.md](ratings.md)), which has a row for each game with everyone's rating right after it. A year is `history.until('2026-12-31')`.
 
 ## Adding a fact
 
@@ -179,7 +179,7 @@ A climb is only a headline or a record if it is bigger than the ± of the rating
 ## Testing, and keeping insults out
 
 1. **By construction.** Places beyond the 10th never reach the facts, ranks come only from `Standing`, and no card is about a loss.
-2. **Every sentence, checked.** For all years of a saved copy of the real games (`games.json`) and a hundred made-up leagues: at most 8 cards, no "lost" but "never lost", no place beyond the 10th, no rating on the poster of anyone outside the top 10, no "1 games", the year named in every rank, no two moments that share a third.
+2. **Every sentence, checked.** For all years of a saved copy of the real games and their ratings (`history.json`) and a hundred made-up leagues: at most 8 cards, no "lost" but "never lost", no place beyond the 10th, no rating on the poster of anyone outside the top 10, no "1 games", the year named in every rank, no two moments that share a third.
    And on the screen, every card of everyone is opened once (`pages.test.tsx`).
 3. **Every sentence, read.** `stories.txt` is checked in, and CI fails when it is not what the code says. `npm run wrapped:live` writes `stories.live.txt` from the games now on the site. **Read that one before the links go out on January 1.**
 

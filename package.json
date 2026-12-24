@@ -9,9 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest",
-    "eval": "vitest run src/eval/eval.test.ts",
-    "eval:refresh": "EVAL_REFRESH=1 vitest run src/eval/eval.test.ts",
-    "eval:watch": "vitest src/eval/eval.test.ts",
+    "eval": "cargo run -q --release --manifest-path server/Cargo.toml --bin eval",
+    "eval:refresh": "EVAL_REFRESH=1 npm run -s eval",
     "wrapped": "vitest run src/wrapped/stories.test.ts -u",
     "wrapped:live": "WRAPPED_LIVE=1 vitest run src/wrapped/stories.test.ts -u"
   },

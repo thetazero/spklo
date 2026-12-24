@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { fetchData } from '../data/load'
+import { fetchHistory } from '../data/load'
 import { printStory } from './print'
-import { savedGames, yearOfGames } from './saved'
+import { savedHistory, yearOf } from './saved'
 import { makeStory, storyNames } from './story'
 
 /*
@@ -12,10 +12,10 @@ import { makeStory, storyNames } from './story'
 const LIVE = process.env.WRAPPED_LIVE === '1'
 
 it('tells what the file says', async () => {
-  const { games, variants } = LIVE ? await fetchData('https://spike.losha.dev') : savedGames()
-  const years = [...new Set(games.flatMap(({ played }) => (played ? Number(played.slice(0, 4)) : [])))].sort((a, b) => b - a)
+  const { history, variants } = LIVE ? await fetchHistory('https://spike.losha.dev') : savedHistory()
+  const years = [...new Set(history.rows.flatMap(({ played }) => (played ? Number(played.slice(0, 4)) : [])))].sort((a, b) => b - a)
   const parts = years.map((number) => {
-    const year = yearOfGames(games, variants, number)
+    const year = yearOf(history, variants, number)
     return [`# ${number}`, ...storyNames(year).map((name) => printStory(makeStory(year, name)!))].join('\n\n')
   })
   await expect(`${parts.join('\n\n')}\n`).toMatchFileSnapshot(LIVE ? './stories.live.txt' : './stories.txt')

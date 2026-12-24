@@ -1,4 +1,4 @@
-import { changeIn, eloIn, type Row } from '../engine/main'
+import { changeIn, eloIn, type Row } from '../engine/history'
 import { useVariants } from '../data/variants'
 
 /** A whole percent, but never a sure thing: a match was still played. */

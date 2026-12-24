@@ -3,6 +3,7 @@ name = "spklo"
 version = "0.1.0"
 edition = "2024"
 publish = false
+default-run = "spklo"
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }

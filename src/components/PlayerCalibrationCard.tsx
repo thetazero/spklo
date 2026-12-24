@@ -1,10 +1,10 @@
 import { useVariants } from '../data/variants'
-import type { Row } from '../engine/main'
+import type { Row } from '../engine/history'
 import {
   computePlayerStats,
   computeRelativeDifference,
   formatRelativeDiff,
-} from '../eval/metrics'
+} from '../data/metrics'
 import { PlayerLabel } from './PlayerLabel'
 import { Table } from './Table'
 

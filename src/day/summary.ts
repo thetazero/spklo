@@ -1,4 +1,4 @@
-import { eloIn, type PlayerName, type Row } from '../engine/main'
+import { eloIn, type PlayerName, type Row } from '../engine/history'
 
 export interface Standing {
   name: PlayerName

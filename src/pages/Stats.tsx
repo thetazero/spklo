@@ -2,8 +2,8 @@ import { Page } from '../components/Page'
 import { StatisticsCard } from '../components/StatisticsCard'
 import { CalibrationCard } from '../components/CalibrationCard'
 import { PlayerCalibrationCard } from '../components/PlayerCalibrationCard'
-import type { Row } from '../engine/main'
-import { computeSummaryStats } from '../eval/metrics'
+import type { Row } from '../engine/history'
+import { computeSummaryStats } from '../data/metrics'
 
 interface StatsPageProps {
   matches: readonly Row[]

@@ -1,4 +1,4 @@
-import type { History } from '../engine/main'
+import type { History } from '../engine/history'
 import { useVariants } from '../data/variants'
 import type { PlayerName } from '../engine/types'
 import { PlayerLabel } from './PlayerLabel'

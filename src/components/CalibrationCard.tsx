@@ -1,5 +1,5 @@
-import type { Row } from '../engine/main'
-import { computeCalibrationBuckets, computeRelativeDifference, formatRelativeDiff } from '../eval/metrics'
+import type { Row } from '../engine/history'
+import { computeCalibrationBuckets, computeRelativeDifference, formatRelativeDiff } from '../data/metrics'
 import { Table } from './Table'
 
 interface CalibrationCardProps {

@@ -1,10 +1,5 @@
 //! spike.losha.dev: the web app and the log of games behind it. See server/README.md.
 
-mod balanced;
-mod log;
-mod ratings;
-mod whr;
-
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
@@ -20,8 +15,9 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::signal::unix::{SignalKind, signal};
 
-use log::{AppendError, Change, Log};
-use ratings::Ratings;
+use spklo::log::{AppendError, Change, Log};
+use spklo::ratings::{self, Ratings};
+use spklo::balanced;
 
 static FILES: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/files.rs"));
 
