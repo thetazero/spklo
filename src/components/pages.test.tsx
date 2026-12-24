@@ -7,6 +7,7 @@ import { createEngine, type Match, type MatchAnalysis } from '../engine/main'
 import { CalibrationCard } from './CalibrationCard'
 import { PlayerCalibrationCard } from './PlayerCalibrationCard'
 import { DetailsPage } from '../pages/Details'
+import { MatchesPage } from '../pages/Matches'
 
 let root: Root
 let page: HTMLElement
@@ -78,6 +79,27 @@ it('Details: the graph of a rating that hardly moved has an axis that can be rea
   const ticks = [...page.querySelectorAll('svg text[text-anchor=end]')].map(tick => tick.textContent)
   expect(ticks.length).toBeGreaterThan(1)
   expect(new Set(ticks).size).toBe(ticks.length)
+})
+
+const teams = (row: Element) => [...row.querySelectorAll('ul')].map(ul => ul.parentElement!.textContent)
+
+it('Details: the selected player is on the left, won or lost', () => {
+  details([...times(1, ['Ann', 'Bob'], ['Cat', 'Dan']), ...times(1, ['Cat', 'Ann'], ['Bob', 'Dan'])])
+  click('button', 'Bob')
+  const [newest, oldest] = [...page.querySelectorAll('main ol > li')].map(teams)
+  expect(newest[0]).toMatch(/^LostBob\d+-\d+\.\dDan\d+-\d+\.\d$/)
+  expect(newest[1]).toMatch(/^Won, \d+% chanceCat\d+\+\d+\.\dAnn\d+\+\d+\.\d$/)
+  expect(oldest[0]).toMatch(/^Won, 50% chanceAnn\d+\+\d+\.\dBob\d+\+\d+\.\d$/)
+  expect(oldest[1]).toMatch(/^Lost/)
+})
+
+it('Matches: the winners are on the left with a chance that is never 0% or 100%, and a day has its recap', () => {
+  const { analyzedMatches } = createEngine(times(2, ['Ann', 'Bob'], ['Cat', 'Dan']))
+  const matches = analyzedMatches.map((match, i) => ({ ...match, played: '2026-12-23', expectedWinProbability: i ? 0.999 : 0.001 }))
+  show(<MemoryRouter><MatchesPage matches={matches} /></MemoryRouter>)
+  const rows = [...page.querySelectorAll('ol > li')].map(teams)
+  expect(rows.map(([left]) => left!.split('Ann')[0])).toEqual(['Won, 99% chance', 'Won, 1% chance'])
+  expect(page.querySelector('a')!.getAttribute('href')).toBe('/day/2026-12-23')
 })
 
 /** Matches with the chance the winners were given. */

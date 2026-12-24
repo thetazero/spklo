@@ -4,7 +4,7 @@ import type { PlayedMatch } from '../data/load'
 import { RecapLink } from '../day/RecapLink'
 import type { PlayerName } from '../engine/types'
 import { Button } from './Button'
-import { Matchup, type MatchupSide } from './Matchup'
+import { MatchResult } from './MatchResult'
 
 interface MatchTableProps {
   matches: PlayedMatch[]
@@ -12,24 +12,6 @@ interface MatchTableProps {
 }
 
 const MATCHES_PER_PAGE = 20
-
-function toSide(match: PlayedMatch, won: boolean): MatchupSide {
-  const players = Array.from(won ? match.winTeam : match.loseTeam).map((name) => {
-    const eloDelta = match.eloChanges.get(name)
-    if (eloDelta === undefined) {
-      console.log(match)
-      throw new Error('Elo delta missing for a player')
-    }
-    return { name, elo: match.beforeElos[name] || 500, eloDelta }
-  })
-  return {
-    label: won ? 'Won' : 'Lost',
-    won,
-    players,
-    totalElo: players.reduce((sum, p) => sum + p.elo, 0),
-    winProbability: won ? match.expectedWinProbability : 1 - match.expectedWinProbability,
-  }
-}
 
 export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
   const [currentPage, setCurrentPage] = useState(0)
@@ -62,22 +44,18 @@ export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
     <div ref={topRef} className="md:scroll-mt-14">
       {days.map((day) => (
         <section key={day.matches[0].key}>
-          <div className="flex min-h-11 items-center justify-between gap-3 px-4 pt-5 pb-1 text-sm font-semibold md:px-0">
-            <h3>
+          <div className="flex min-h-11 items-center gap-1 px-4 pt-4 text-sm md:px-0">
+            <h3 className="font-semibold">
               {day.played ? <time dateTime={day.played}>{formatDay(day.played)}</time> : 'Date not recorded'}
             </h3>
-            {day.played && <RecapLink day={day.played} />}
+            {day.played && <RecapLink day={day.played} quiet />}
           </div>
           <ol className="md:grid md:grid-cols-2 md:gap-x-10">
-            {day.matches.map(({ key, match }) => {
-              const winners = toSide(match, true)
-              const losers = toSide(match, false)
-              return (
-                <li key={key} className="mx-4 border-b border-line py-3 md:mx-0">
-                  {selectedLost(match) ? <Matchup left={losers} right={winners} /> : <Matchup left={winners} right={losers} />}
-                </li>
-              )
-            })}
+            {day.matches.map(({ key, match }) => (
+              <li key={key} className="mx-4 border-b border-line py-3 md:mx-0">
+                <MatchResult match={match} losersFirst={selectedLost(match)} />
+              </li>
+            ))}
           </ol>
         </section>
       ))}
