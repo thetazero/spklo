@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { PlayedMatch } from '../data/load'
-import { groupGames, latestWrappedYear, personOf, wrapPlayer, wrappedPeople } from './wrapped'
+import { groupGames, latestWrappedYear, mainVariant, personOf, wrapPlayer, wrappedPeople } from './wrapped'
 
 const match = (played: string | null, win: string[], lose: string[], chance = 0.5): PlayedMatch => ({
   played,
@@ -64,6 +64,21 @@ it('counts someone as one person to those they played, and leaves the names in a
   expect(wrapPlayer(matches, 'Cat', '2026')).toMatchObject({ matches: 7, days: 3, left: 0, streak: [], upset: null })
   expect(wrapPlayer(matches, 'Cat', '2026')!.ratings).toHaveLength(2)
   expect(groupGames(matches, '2026', 'Cat')).toEqual([...times(7, () => true), false])
+})
+
+it('says how someone did left-handed or injured, from 5 matches in the year', () => {
+  const matches = [
+    match('2025-01-01', ['AnnLeft', 'Bob'], ['CrippleCat', 'Dan']),
+    ...times(4, () => match('2026-01-01', ['AnnLeft', 'Bob'], ['CrippleCat', 'Dan'])),
+    match('2026-01-02', ['CrippleCat', 'Ann'], ['Bob', 'Dan']),
+    match('2026-01-02', ['Cat', 'Ann'], ['Bob', 'Dan']),
+  ]
+  expect(mainVariant(matches, 'Ann', '2026')).toBeNull()
+  expect(mainVariant(matches, 'Cat', '2026')).toMatchObject({ name: 'CrippleCat', how: 'injured', matches: 5, wins: 1 })
+  const more = [...matches, match('2026-01-03', ['Bob', 'Dan'], ['AnnLeft', 'Cat'])]
+  const left = mainVariant(more, 'Ann', '2026')!
+  expect(left).toMatchObject({ name: 'AnnLeft', how: 'left', matches: 5, wins: 4 })
+  expect(left.ratings.map(({ day }) => day)).toEqual([...times(4, () => '2026-01-01'), '2026-01-03'])
 })
 
 it('names who they played with most, and the opponent who beat the odds', () => {
