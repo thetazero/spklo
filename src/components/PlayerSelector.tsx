@@ -1,5 +1,7 @@
 import type { Engine } from '../engine/main'
+import { useVariants } from '../data/variants'
 import type { PlayerName } from '../engine/types'
+import { PlayerLabel } from './PlayerLabel'
 
 interface PlayerSelectorProps {
   engine: Engine
@@ -14,11 +16,17 @@ const REGULARS = 12
 export function PlayerSelector({ engine, selectedPlayers, onPlayerSelect, maxPlayers = Infinity }: PlayerSelectorProps) {
   const isFull = selectedPlayers.length >= maxPlayers
 
-  // The people most likely to be there come first; both groups are by name.
+  const { person, label } = useVariants()
+
+  // The people most likely to be there come first, and someone's variants stay with them. Both groups are by name.
   const byMatches = engine.getPlayers().sort((a, b) => engine.getMatchCount(b) - engine.getMatchCount(a))
+  const regulars = new Set(byMatches.filter(player => person(player) === player).slice(0, REGULARS))
+  const inGroup = (regular: boolean) => byMatches
+    .filter(player => regulars.has(person(player)) === regular)
+    .sort((a, b) => (label(a) < label(b) ? -1 : 1))
   const groups = [
-    { name: 'Regulars', players: byMatches.slice(0, REGULARS).sort() },
-    { name: 'Everyone else', players: byMatches.slice(REGULARS).sort() },
+    { name: 'Regulars', players: inGroup(true) },
+    { name: 'Everyone else', players: inGroup(false) },
   ].filter(group => group.players.length > 0)
 
   return (
@@ -38,7 +46,7 @@ export function PlayerSelector({ engine, selectedPlayers, onPlayerSelect, maxPla
                     disabled={!isSelected && isFull}
                     className="min-h-11 rounded-lg bg-fill px-3.5 py-1 text-left leading-tight disabled:cursor-not-allowed disabled:text-muted disabled:opacity-60 aria-pressed:bg-accent aria-pressed:text-on-accent"
                   >
-                    {player}
+                    <PlayerLabel name={player} />
                   </button>
                 </li>
               )

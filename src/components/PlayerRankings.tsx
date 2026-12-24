@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import type { Engine } from '../engine/main'
 import { detailsLink } from '../data/detailsLink'
+import { useVariants } from '../data/variants'
+import { PlayerLabel } from './PlayerLabel'
 import { Table } from './Table'
 
 interface PlayerRankingsProps {
@@ -14,6 +16,7 @@ const columns = [
 ]
 
 export function PlayerRankings({ engine }: PlayerRankingsProps) {
+  const { label } = useVariants()
   const rows = engine.getPlayers()
     .map(player => ({ player, elo: engine.getElo(player), stdev: engine.getEloStdev(player) }))
     .sort((a, b) => b.elo - a.elo)
@@ -21,10 +24,10 @@ export function PlayerRankings({ engine }: PlayerRankingsProps) {
       const matchCount = engine.getMatchCount(player)
       return [
         {
-          simple: player,
+          simple: label(player),
           rendered: (
             <Link to={detailsLink(player)} className="flex min-h-12 items-center leading-tight font-medium hover:underline">
-              {player}
+              <span><PlayerLabel name={player} /></span>
             </Link>
           ),
         },

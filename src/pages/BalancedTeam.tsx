@@ -4,7 +4,9 @@ import type { PlayerName } from '../engine/types'
 import { Button } from '../components/Button'
 import { Matchup, type MatchupSide } from '../components/Matchup'
 import { Page } from '../components/Page'
+import { PlayerLabel } from '../components/PlayerLabel'
 import { PlayerSelector } from '../components/PlayerSelector'
+import { useVariants, type Variants } from '../data/variants'
 
 interface BalancedTeamPageProps {
   engine: Engine
@@ -22,7 +24,7 @@ interface MatchupResult {
   team1WinProbability: number
 }
 
-function findAllMatchups(players: PlayerName[], engine: Engine): MatchupResult[] {
+function findAllMatchups(players: PlayerName[], engine: Engine, person: Variants['person']): MatchupResult[] {
   const matchups: MatchupResult[] = []
 
   // Generate all possible pairs
@@ -38,8 +40,8 @@ function findAllMatchups(players: PlayerName[], engine: Engine): MatchupResult[]
     for (let j = i + 1; j < pairs.length; j++) {
       const team1 = pairs[i]
       const team2 = pairs[j]
-      // Skip if teams share a player
-      if (team1.some(p => team2.includes(p))) continue
+      // Skip if anyone is in it twice, themselves or playing left-handed
+      if (new Set([...team1, ...team2].map(person)).size < 4) continue
 
       const team1Elo = engine.getCombinedElo(new Set(team1))
       const team2Elo = engine.getCombinedElo(new Set(team2))
@@ -72,10 +74,13 @@ export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
   const [selectedPlayers, setSelectedPlayers] = useState<PlayerName[]>([])
   const resultRef = useRef<HTMLElement>(null)
 
+  const { any, person } = useVariants()
+  const people = new Set(selectedPlayers.map(person)).size
+
   const matchups = useMemo(() => {
     if (selectedPlayers.length < MIN_PLAYERS) return []
-    return findAllMatchups(selectedPlayers, engine)
-  }, [selectedPlayers, engine])
+    return findAllMatchups(selectedPlayers, engine, person)
+  }, [selectedPlayers, engine, person])
 
   const handlePlayerSelect = (player: PlayerName, shiftKey: boolean) => {
     if (shiftKey) {
@@ -91,10 +96,10 @@ export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
 
   const mostBalanced = matchups[0]
   const topMatchups = matchups.slice(0, 10)
-  const missing = MIN_PLAYERS - selectedPlayers.length
+  const missing = MIN_PLAYERS - people
 
   return (
-    <Page title="Balanced" intro="Pick four or more players to get the fairest teams.">
+    <Page title="Balanced" intro={`Pick four or more players to get the fairest teams.${any ? ' Pick someone both ways and the teams use whichever is fairer.' : ''}`}>
       <div className="px-4 pb-4 md:px-0">
         <PlayerSelector
           engine={engine}
@@ -108,7 +113,7 @@ export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
       {selectedPlayers.length > 0 && (
         <div className="sticky bottom-bar z-10 flex items-center gap-2 border-y border-line bg-page px-4 py-2 md:bottom-0 md:px-0">
           <p className="mr-auto leading-tight font-medium" role="status">
-            {selectedPlayers.length} picked
+            {people < selectedPlayers.length ? `${people} people` : people} picked
             {missing > 0 && <span className="block text-sm font-normal text-muted">{missing} more needed</span>}
           </p>
           <Button onClick={() => setSelectedPlayers([])}>Clear</Button>
@@ -165,7 +170,7 @@ export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
 function MatchupTeam({ team, elo }: { team: [PlayerName, PlayerName]; elo: number }) {
   return (
     <div className="min-w-0">
-      {team.map(name => <div key={name}>{name}</div>)}
+      {team.map(name => <div key={name}><PlayerLabel name={name} /></div>)}
       <div className="mt-1 text-sm text-muted">{Math.round(elo)}</div>
     </div>
   )
