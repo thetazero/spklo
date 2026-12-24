@@ -3,15 +3,11 @@ import type { PlayerName } from '../engine/types'
 interface SidePlayer {
   name: PlayerName
   elo: number
-  /** What the match did to the rating. */
-  eloDelta?: number
-  /** For teams that have not played yet, where there is no change to show. */
-  matchCount?: number
+  matchCount: number
 }
 
 export interface MatchupSide {
   label: string
-  won?: boolean
   players: SidePlayer[]
   totalElo: number
   winProbability: number
@@ -22,19 +18,13 @@ export interface MatchupSide {
 function Side({ side }: { side: MatchupSide }) {
   return (
     <div className="min-w-0">
-      <div className={`text-xs ${side.won ? 'font-semibold' : 'text-muted'}`}>{side.label}</div>
+      <div className="text-xs text-muted">{side.label}</div>
       <ul className="mt-1 space-y-1.5">
-        {side.players.map(({ name, elo, eloDelta, matchCount }) => (
+        {side.players.map(({ name, elo, matchCount }) => (
           <li key={name} className="leading-tight">
-            <div className={side.won ? 'font-semibold' : ''}>{name}</div>
+            <div>{name}</div>
             <div className="text-sm text-muted">
-              {Math.round(elo)}
-              {eloDelta !== undefined && (
-                <span className={eloDelta >= 0 ? 'text-up' : 'text-down'}>
-                  {' '}{eloDelta >= 0 ? '+' : ''}{eloDelta.toFixed(1)}
-                </span>
-              )}
-              {matchCount !== undefined && ` · ${matchCount} matches`}
+              {Math.round(elo)} · {matchCount} matches
             </div>
           </li>
         ))}
@@ -48,7 +38,7 @@ function Side({ side }: { side: MatchupSide }) {
   )
 }
 
-/** Two teams, side by side. */
+/** Two teams that could play, side by side. */
 export function Matchup({ left, right }: { left: MatchupSide; right: MatchupSide }) {
   return (
     <div className="grid grid-cols-2 gap-4">

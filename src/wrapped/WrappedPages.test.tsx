@@ -80,6 +80,37 @@ it('goes through a year, and left-handed leads to the same one', () => {
   expect(text()).toBe('Home')
 })
 
+it('counts a winning streak up, and ends on its last five wins', () => {
+  vi.useFakeTimers()
+  try {
+    open('/wrapped/2026/player/Ann')
+    while (!page.querySelector('.streak')) press('ArrowRight')
+    const number = () => page.querySelector('[role=dialog] .text-5xl [aria-hidden]')!.textContent
+    const rows = () => [...page.querySelectorAll('.streak li')].map((row) => row.className)
+    expect(number()).toBe('1 win')
+    expect(page.querySelector('.sr-only')!.textContent).toBe('6 wins')
+    expect(rows()).toEqual(['', ...Array(5).fill('streak-next')])
+    for (let i = 0; i < 6; i++) act(() => { vi.runOnlyPendingTimers() })
+    expect(number()).toBe('6 wins')
+    expect(rows()).toEqual(['streak-gone', ...Array(5).fill('')])
+    expect(page.querySelector('.streak li')!.textContent).toBe('with Bob beat Cat + Dan')
+    // Leaving halfway stops it, and coming back starts it over.
+    press('ArrowRight')
+    expect(vi.getTimerCount()).toBe(0)
+    press('ArrowLeft')
+    expect(number()).toBe('1 win')
+    press('ArrowRight')
+    expect(vi.getTimerCount()).toBe(0)
+
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    press('ArrowLeft')
+    expect(number()).toBe('6 wins')
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('is shorter for someone there on their all-time matches', () => {
   open('/wrapped/2026/player/Old')
   const seen = through()

@@ -35,7 +35,8 @@ const others = (team: Set<PlayerName>, name: PlayerName) => [...team].filter((on
  * fell, or a place far down. `ever` is given for someone with too few matches this year to say much about.
  */
 export function ending(wrapped: PlayerWrapped, rank: Rank | null, ever?: PlayerWrapped): Ending {
-  const { name, matches, ratings, partner, streak, upset } = wrapped
+  const { name, matches, ratings, partner, upset } = wrapped
+  const streak = wrapped.streak.length
   const games = count(matches, 'game', 'games')
   const from = Math.round(ratings[0]?.elo ?? 0), to = Math.round(ratings.at(-1)?.elo ?? 0)
   const place = rank && rank.place <= PLACE_MAX ? `${ordinal(rank.place)} overall` : null
@@ -57,7 +58,7 @@ export function ending(wrapped: PlayerWrapped, rank: Rank | null, ever?: PlayerW
     ? [
       top.kind === 'games' ? `${ever.matches} all-time` : `${games}, ${ever.matches} all-time`,
       ever.partner && `Teamed up most with ${ever.partner.name}, all-time`,
-      ever.streak >= STREAK_STAT && `Won ${ever.streak} in a row, all-time`,
+      ever.streak.length >= STREAK_STAT && `Won ${ever.streak.length} in a row, all-time`,
     ]
     : [
       top.kind !== 'games' && games,

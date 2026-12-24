@@ -13,14 +13,15 @@ const upset = (chance: number): Upset => ({
     eloChanges: new Map(),
   },
 })
+const wins = (n: number) => Array.from({ length: n }, () => upset(0.5).match)
 const year = (from: number, to: number, more: Partial<PlayerWrapped> = {}) => ({
-  name: 'Ann', matches: 12, days: 2, played: [], left: 0, toughest: null, opponent: null, upset: null, streak: 2,
+  name: 'Ann', matches: 12, days: 2, played: [], left: 0, toughest: null, opponent: null, upset: null, streak: wins(2),
   partner: { name: 'Bob', matches: 6, wins: 3, expected: 3 },
   ratings: [{ day: '2026-01-01', elo: from }, { day: '2026-01-02', elo: to }],
   ...more,
 }) as PlayerWrapped
 const at = (place: number, elo = 600) => ({ place, elo })
-const everything = { upset: upset(0.18), streak: 6 }
+const everything = { upset: upset(0.18), streak: wins(6) }
 
 it('leads with a place in the top 3, then a climb, a streak, an upset, any rise, and the games', () => {
   expect(ending(year(500, 560, everything), at(3, 560))).toEqual({
@@ -35,7 +36,7 @@ it('leads with a place in the top 3, then a climb, a streak, an upset, any rise,
     kind: 'streak', headline: '6 wins in a row', under: null,
     stats: ['12 games', 'Teamed up most with Bob', 'Beat an 18% chance'],
   })
-  expect(ending(year(500, 529, { upset: upset(0.24), streak: 4 }), at(4))).toEqual({
+  expect(ending(year(500, 529, { upset: upset(0.24), streak: wins(4) }), at(4))).toEqual({
     kind: 'upset', headline: 'Beat Cat + Dan', under: 'with Bob, on a 24% chance',
     stats: ['12 games', 'Teamed up most with Bob', 'Won 4 in a row'],
   })
@@ -47,7 +48,7 @@ it('leads with a place in the top 3, then a climb, a streak, an upset, any rise,
 
 it('never says that a rating fell, or a place past 10th', () => {
   const said = (wrapped: PlayerWrapped, place: number) => JSON.stringify(ending(wrapped, at(place, 499)))
-  for (const more of [{}, everything, { upset: upset(0.3) }, { streak: 4 }, { partner: null }]) {
+  for (const more of [{}, everything, { upset: upset(0.3) }, { streak: wins(4) }, { partner: null }]) {
     expect(said(year(564, 499, more), 19)).not.toMatch(/564|499|→|overall/)
     expect(said(year(564, 499, more), 4)).not.toMatch(/564|499|→/)
     expect(said(year(400, 499, more), 11)).not.toContain('overall')
@@ -58,8 +59,8 @@ it('never says that a rating fell, or a place past 10th', () => {
 })
 
 it('says which numbers are all-time for someone with few games this year', () => {
-  const ever = year(0, 0, { matches: 184, streak: 9 })
-  expect(ending(year(830, 830, { matches: 1, streak: 1 }), at(1, 830), ever)).toMatchObject({
+  const ever = year(0, 0, { matches: 184, streak: wins(9) })
+  expect(ending(year(830, 830, { matches: 1, streak: wins(1) }), at(1, 830), ever)).toMatchObject({
     headline: '1st overall', under: 'Rated 830',
     stats: ['1 game, 184 all-time', 'Teamed up most with Bob, all-time', 'Won 9 in a row, all-time'],
   })

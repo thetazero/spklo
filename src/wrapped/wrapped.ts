@@ -40,7 +40,8 @@ export interface PlayerWrapped {
   /** Who they faced most. */
   opponent: Named | null
   upset: Upset | null
-  streak: number
+  /** Their longest run of wins, the latest if there are several. */
+  streak: PlayedMatch[]
   /** Matches played left-handed. */
   left: number
 }
@@ -126,7 +127,7 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
   const played: PlayedMatch[] = [], wins: PlayedMatch[] = []
   const ratings: PlayerWrapped['ratings'] = []
   const days = new Set<string>()
-  let run = 0, streak = 0, left = 0
+  let run: PlayedMatch[] = [], streak: PlayedMatch[] = [], left = 0
 
   for (const match of matches) {
     for (const { team, others, won, chance } of teams(match)) {
@@ -141,8 +142,8 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
         for (const opponent of others) opponents.add(opponent, won, chance)
         played.push(match)
         if (won) wins.push(match)
-        run = won ? run + 1 : 0
-        streak = Math.max(streak, run)
+        run = won ? [...run, match] : []
+        if (run.length >= streak.length) streak = run
         ratings.push({ day: match.played ?? '', elo: match.smoothedElos?.[name] ?? match.beforeElos[name] })
       }
     }
