@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { EloGraph } from '../components/EloGraph'
 import { MatchTable } from '../components/MatchTable'
@@ -7,7 +7,9 @@ import { Page } from '../components/Page'
 import { PlayerCard } from '../components/PlayerCard'
 import { PlayerSelector } from '../components/PlayerSelector'
 import { TeamCard } from '../components/TeamCard'
+import { detailsLink } from '../data/detailsLink'
 import type { PlayedMatch } from '../data/load'
+import { capital, useVariants } from '../data/variants'
 import type { Engine } from '../engine/main'
 import type { PlayerName } from '../engine/types'
 
@@ -22,6 +24,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
   // Who is selected lives in the address (`?p=Neel&p=Losha`), so that the
   // rankings can link to a player, and a history can be sent to someone.
   const [searchParams, setSearchParams] = useSearchParams()
+  const { person, how, label, selves } = useVariants()
   const selectedPlayers = useMemo(() => {
     const known = new Set(engine.getPlayers())
     return [...new Set(searchParams.getAll('p'))].filter(p => known.has(p)).slice(0, MAX_PLAYERS)
@@ -52,9 +55,11 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
       select(selectedPlayers.filter(p => p !== player))
       return
     }
+    // Nobody is their own teammate: another of someone's selves takes the place of the one picked.
+    const others = selectedPlayers.filter(p => person(p) !== person(player))
     // Shift+click, or a third player: exactly this one
-    const isFull = selectedPlayers.length >= MAX_PLAYERS
-    select(shiftKey || isFull ? [player] : [...selectedPlayers, player])
+    const isFull = others.length >= MAX_PLAYERS
+    select(shiftKey || isFull ? [player] : [...others, player])
     setIsPicking(false)
     window.scrollTo(0, 0)
     // The button that was pressed goes away with the list.
@@ -62,9 +67,27 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
   }
 
   const [player1, player2] = selectedPlayers
+  const known = engine.getPlayers()
+  // Everyone the one player on show also plays as.
+  const played = player1 && !player2 ? selves(player1).filter(p => known.includes(p)) : []
 
   const summary = player1 && (
     <div className="px-4 pb-4 md:px-0">
+      {played.length > 1 && (
+        <nav aria-label="How they play" className="mb-4 flex flex-wrap gap-2">
+          {played.map(name => (
+            <Link
+              key={name}
+              to={detailsLink(name)}
+              replace
+              aria-current={name === player1 ? 'page' : undefined}
+              className="flex min-h-11 items-center rounded-lg bg-fill px-3.5 aria-[current]:bg-accent aria-[current]:text-on-accent"
+            >
+              {capital(how(name) ?? 'usual')}
+            </Link>
+          ))}
+        </nav>
+      )}
       {player2 ? (
         <TeamCard
           players={selectedPlayers.map(name => ({
@@ -105,7 +128,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
 
   return (
     <Page
-      title={player1 ? selectedPlayers.join(' + ') : 'Details'}
+      title={player1 ? selectedPlayers.map(label).join(' + ') : 'Details'}
       intro={player1 ? undefined : 'Pick one player, or two to see them as a team.'}
     >
       {summary}
@@ -114,7 +137,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
         <div className="px-4 pb-4 md:px-0">
           {player1 && (
             <p className="mb-4 text-sm text-muted">
-              {player2 ? 'Tap someone else to see only them.' : `Tap who to see with ${player1}.`}
+              {player2 ? 'Tap someone else to see only them.' : `Tap who to see with ${label(player1)}.`}
             </p>
           )}
           <PlayerSelector
@@ -128,7 +151,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
       {filteredMatches.length > 0 && (
         // The key starts a new selection on its latest match and first page.
         <Fragment key={selectedPlayers.join()}>
-          <EloGraph allMatches={matches} selectedPlayers={selectedPlayers} />
+          <EloGraph allMatches={matches} selectedPlayers={selectedPlayers} otherSelves={played.filter(p => p !== player1)} />
           <h2 className="px-4 pt-6 text-lg font-semibold md:px-0">
             Match history ({filteredMatches.length} matches)
           </h2>

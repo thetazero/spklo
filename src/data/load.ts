@@ -1,4 +1,5 @@
 import type { Match, MatchAnalysis, PlayerName } from "../engine/types.js";
+import type { Variant } from "./variants.js";
 
 type Team = [PlayerName, PlayerName];
 
@@ -20,9 +21,12 @@ export function toMatch(game: Game): Match {
 /** A game as the pages show it: what the ratings made of it, and the day it was played. */
 export type PlayedMatch = MatchAnalysis & Pick<Game, "played">;
 
-/** Every game, in the order played. */
-export async function fetchGames(origin: string = ""): Promise<Game[]> {
+/** Every game, in the order played, and which names are someone playing another way. */
+export async function fetchData(origin: string = ""): Promise<{ games: Game[]; variants: Variant[] }> {
   const response = await fetch(`${origin}/api/games`);
   if (!response.ok) throw new Error(`Could not load the games: ${response.status}`);
-  return (await response.json()).games;
+  const { games, variants = [] } = await response.json();
+  return { games, variants };
 }
+
+export const fetchGames = async (origin?: string) => (await fetchData(origin)).games;

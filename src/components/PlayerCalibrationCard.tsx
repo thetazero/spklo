@@ -1,9 +1,11 @@
+import { useVariants } from '../data/variants'
 import type { MatchAnalysis } from '../engine/main'
 import {
   computePlayerStats,
   computeRelativeDifference,
   formatRelativeDiff,
 } from '../eval/metrics'
+import { PlayerLabel } from './PlayerLabel'
 import { Table } from './Table'
 
 interface PlayerCalibrationCardProps {
@@ -11,6 +13,7 @@ interface PlayerCalibrationCardProps {
 }
 
 export function PlayerCalibrationCard({ matches }: PlayerCalibrationCardProps) {
+  const { label } = useVariants()
   const playerStats = computePlayerStats(matches)
 
   const columns = [
@@ -26,8 +29,8 @@ export function PlayerCalibrationCard({ matches }: PlayerCalibrationCardProps) {
 
     return [
       {
-        simple: stats.player,
-        rendered: <span className="font-medium">{stats.player}</span>
+        simple: label(stats.player),
+        rendered: <span className="font-medium"><PlayerLabel name={stats.player} /></span>
       },
       {
         simple: stats.expectedWins,

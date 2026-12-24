@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { detailsLink } from '../data/detailsLink'
 import type { PlayerName } from '../engine/types'
+import { PlayerLabel } from './PlayerLabel'
 
 interface PlayerInfo {
   name: PlayerName
@@ -35,7 +36,7 @@ export function TeamCard({ players, pairMatchCount, wins, losses, totalElo }: Te
           <dt className="text-sm text-muted">
             {/* Wide enough for a thumb: the link covers the rating below it too. */}
             <Link to={detailsLink(name)} className="font-medium text-accent hover:underline after:absolute after:inset-0">
-              {name}
+              <PlayerLabel name={name} />
             </Link>
           </dt>
           <dd>

@@ -1,5 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '../components/Button'
+import { PlayerLabel } from '../components/PlayerLabel'
+import { useVariants } from '../data/variants'
 import type { PlayerName } from '../engine/types'
 import { Change } from './Change'
 import { ShareButton } from './ShareButton'
@@ -7,7 +9,6 @@ import type { DaySummary } from './summary'
 import './day.css'
 
 const OPENING_MS = 900
-const both = (names: Iterable<PlayerName>) => [...names].join(' + ')
 
 /** About nine seconds of matches: a short day isn't dragged out, and a long one stays readable. */
 const matchMs = (matches: number) => Math.min(1300, Math.max(500, 9000 / matches))
@@ -22,6 +23,7 @@ interface DayCardProps {
 /** A day played back match by match, ending on its table and what stood out. */
 export function DayCard({ day, summary, still }: DayCardProps) {
   const { matches, standings } = summary
+  const { person, how, label } = useVariants()
   // How many matches have been played back; one more is the end.
   const end = matches.length + 1
   const [step, setStep] = useState(still ? end : 0)
@@ -48,7 +50,7 @@ export function DayCard({ day, summary, still }: DayCardProps) {
       {/* What stood out is laid out from the start, unseen, so the table never moves. */}
       <div className="grid min-h-24 items-center">
         <div className="col-start-1 row-start-1" aria-hidden={over}>
-          {step === 0 && <p className="day-in">{table.map((row) => row.name).join(', ')}</p>}
+          {step === 0 && <p className="day-in">{table.map((row) => label(row.name)).join(', ')}</p>}
           {match && (
             <div key={step} className="day-in">
               <p className="text-xs text-muted">Match {step} of {matches.length}</p>
@@ -80,7 +82,10 @@ export function DayCard({ day, summary, still }: DayCardProps) {
               style={{ '--rank': rank, zIndex: match?.winTeam.has(name) ? 1 : 0 } as CSSProperties}
               data-out={out || undefined}
             >
-              <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+              <span className="flex min-w-0 flex-1 items-baseline gap-1">
+                <span className="truncate font-medium">{person(name)}</span>
+                {how(name) && <span className="shrink-0 text-xs text-muted">({how(name)})</span>}
+              </span>
               <span className="w-14 text-right">{row.wins}-{row.losses}</span>
               <span className="w-18 text-right"><Change value={row.change} ms={move} /></span>
             </li>
@@ -102,18 +107,20 @@ function Team({ label, names, won = false }: { label: string; names: Set<PlayerN
   return (
     <div className={won ? 'min-w-0 font-semibold' : 'min-w-0 text-muted'}>
       <p className="text-xs font-normal text-muted">{label}</p>
-      {[...names].map((name) => <p key={name} className="text-lg leading-6 break-words">{name}</p>)}
+      {[...names].map((name) => <p key={name} className="text-lg leading-6 break-words"><PlayerLabel name={name} /></p>)}
     </div>
   )
 }
 
 function Highlights({ summary, shown, still }: { summary: DaySummary; shown: boolean; still: boolean }) {
   const { upset, climber, pair, streak } = summary
+  const { label } = useVariants()
+  const both = (names: Iterable<PlayerName>) => [...names].map(label).join(' + ')
   const lines: [string, ReactNode][] = []
   if (upset) lines.push(['Upset', `${both(upset.match.winTeam)} beat ${both(upset.match.loseTeam)} with a ${Math.round(upset.chance * 100)}% chance`])
-  if (climber) lines.push(['Biggest climb', `${climber.name}, up ${Math.round(climber.change)}`])
+  if (climber) lines.push(['Biggest climb', `${label(climber.name)}, up ${Math.round(climber.change)}`])
   if (pair) lines.push(['Best pair', <>{both(pair.names)}, <span className="whitespace-nowrap">{pair.wins}-{pair.losses}</span></>])
-  if (streak) lines.push(['Streak', `${streak.name} won ${streak.wins} in a row`])
+  if (streak) lines.push(['Streak', `${label(streak.name)} won ${streak.wins} in a row`])
 
   return (
     <dl className="col-start-1 row-start-1 grid gap-1.5 text-sm" style={{ visibility: shown ? 'visible' : 'hidden' }}>
