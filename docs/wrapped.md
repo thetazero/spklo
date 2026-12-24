@@ -1,7 +1,6 @@
 # Wrapped: how it works
 
-The code is in `src/recap/`. Every story it tells, for every person and year, is in [`src/recap/stories.txt`](../src/recap/stories.txt).
-The part that draws (`Story.tsx`, `art.tsx`, `poster.tsx`) is still to come.
+The code is in `src/wrapped/`. Every story it tells, for every person and year, is in [`src/wrapped/stories.txt`](../src/wrapped/stories.txt).
 
 ## The idea
 
@@ -14,8 +13,8 @@ The part that draws (`Story.tsx`, `art.tsx`, `poster.tsx`) is still to come.
 ## The pieces
 
 ```
-games ─▶ year.ts ─▶ facts.ts ─▶ pick.ts ─▶ story.ts ─▶ Story.tsx  (screen)
-        who, when,   measure     rank, drop  at most     └▶ poster.tsx (screen and PNG)
+games ─▶ year.ts ─▶ facts.ts ─▶ pick.ts ─▶ story.ts ─▶ Deck.tsx, Card.tsx   (screen)
+        who, when,   measure     rank, drop  at most     └▶ EndCard.tsx, Poster.tsx (screen and PNG)
         ratings      everyone    repeats     8 cards
 ```
 
@@ -23,11 +22,15 @@ games ─▶ year.ts ─▶ facts.ts ─▶ pick.ts ─▶ story.ts ─▶ Story
 |---|---|---|
 | `year.ts` | dates, variants, the rating engine, who gets a story | what is remarkable |
 | `facts.ts` | the list of facts: how to measure each, how to say it | other people's results, its own rank, the other facts |
+| `drawings.ts` | what a drawing shows, as data: from games to dots, bars, a line, a list | how it looks |
 | `pick.ts` | how many could say it, ties, overlaps | wording, what any fact is about |
 | `story.ts` | the order of cards, the kindness rules | how things are drawn |
-| `Story.tsx` | taps, keys, segments, focus, motion | spikeball |
-| `art.tsx` | a drawing for each kind of `Art` in `pick.ts` | whose story it is |
-| `poster.tsx` | layout of one SVG, and turning it into a PNG | how the headline was chosen |
+| `pages.tsx` | the addresses, and who gets a plain page | anything about a card |
+| `Deck.tsx` | taps, keys, segments, focus | spikeball |
+| `Card.tsx` | a sentence with its drawing, and what moves along with it | whose story it is |
+| `art.tsx`, `bars.tsx`, `RatingLine.tsx` | the dots and the list, all bars, the rating line | whose story it is |
+| `Poster.tsx`, `picture.ts` | the layout of one SVG, and turning it into a PNG | how the headline was chosen |
+| `motion.ts`, `trace.ts`, `text.ts` | the clock, where a line goes, text that fits | everything else |
 
 ```ts
 interface Person {            // one per human, variants folded in
@@ -37,7 +40,13 @@ interface Person {            // one per human, variants folded in
   places: Place[]             // only the top 10, so nothing can tell anyone a low place
   climb: { from: number; to: number; gain: number } | null   // null under 10 games
 }
-interface Say { before?: string; big: string; after?: string; end?: string }
+interface Say {               // the sentence of a card, from top to bottom
+  before?: string
+  big: string                 // the one thing in large type
+  after?: string
+  end?: string                // a sentence of its own, on a new line
+  late?: string               // comes a moment after the rest: "You won."
+}
 
 interface Fact {
   id: string
@@ -48,7 +57,11 @@ interface Fact {
   measure: (person: Person, period: Period) => {       // null: nothing to tell
     value: number             // more is cooler
     games: MyGame[]           // which games prove it
-    tell: (standing: Standing) => { card: Say; poster: Say; art: Art } | null
+    tell: (standing: Standing) => {
+      card: Say; poster: Say
+      art?: Art               // under the words of the card; none: words only
+      posterArt?: Bars | Line // none: the person's games, with the ones that prove it lit
+    } | null
   } | null
 }
 ```
@@ -78,20 +91,22 @@ const manyPartners: Fact = {
       tell: ({ place, rank }) => place > 1 ? null : {
         card: { before: period.open('You teamed up with'), big: `${games.length} people`, after: `That is ${rank('most')}.` },
         poster: { big: String(games.length), after: 'teammates', end: capital(rank('most')!) },
-        art: { kind: 'dots', lit: games.map((game) => game.id) },
+        art: gameBars(person, games),
       },
     }
   },
 }
 ```
 
-The author writes no rank and no overlap rule. They answer three questions:
+The author writes no rank, no overlap rule and no drawing of their own: `art` is one from `drawings.ts`, and the poster shows all the person's games with the ones that prove it in blue. They answer three questions:
 
 1. **What is the number?** Bigger is cooler. For an upset it is minus the chance.
 2. **Which games prove it?** Here the first game with each partner, not every game. This is the one easy mistake, because overlaps are judged on it.
 3. **How should it be said?**
 
 Then `npm run wrapped` writes `stories.txt` anew, and its diff shows what the fact did to everyone.
+
+**A new kind of drawing** is a new member of `Art` in `drawings.ts`, and the compiler then asks for it in `Card.tsx`. Look first whether bars can say it: they are the games of a person, the days, and everyone's ratings already.
 
 ## Coolness
 
@@ -106,7 +121,21 @@ Then `npm run wrapped` writes `stories.txt` anew, and its diff shows what the fa
 
 **Eight cards** needs no trimming step, because the story has eight slots: year 1, people 2, moments 2, rating 1, since 1, poster 1. An empty slot is left out. The poster repeats the coolest card on purpose, since other people see only that.
 
-Under the headline are **four small facts**: the first four of games, most games with, toughest opponent or most games against, rating and place (top 10 only), underdog wins, longest streak, days, teammates. What the headline already says is left out, and so is an opponent who is also the partner.
+Under the headline are **four small facts**: the first four of games, most with, toughest opponent or faced most, rating and place (top 10 only), underdog wins, longest streak, days, teammates (the last two only if more than one). If there are not four, two. What the headline already says is left out, and so is an opponent who is also the partner.
+
+## What a card shows
+
+| Card | Under the words |
+|---|---|
+| Year | the group's games as dots, theirs lit |
+| Partner, opponent, upset, underdog | nothing: the words fill the card |
+| Streak | the wins one after another, the number counting along |
+| Never lost together | all their games as bars, up for a win and down for a loss: the ones together are blue, and all go up |
+| Busiest day | the days, each as high as its games |
+| Rating | the line. The big number goes along with it, and is the rating, or the gain for someone outside the top 10. Everything else goes under it: "5th overall", "The biggest climb of anyone in 2026", and after the line "Left-handed, you’re 8th overall." |
+| Since | the line since the first game, this year's part in blue |
+
+**On a poster** the drawing stands on the block with the facts: every game, the longest bars for the least expected results, with the ones the headline is about in blue. Losses are cut out of the block, and neighbours are one cut. A place is told by everyone's ratings side by side, without names; a climb by the line, filled; the busiest day by the days.
 
 ## Edge cases
 
@@ -120,23 +149,25 @@ Under the headline are **four small facts**: the first four of games, most games
 | No moments (Kenji) | No moment cards. The poster uses the climb, else the number of games. |
 | Fewer than 10 games as the usual self | No rating line or climb. A place in the top 10 is still told. |
 | Few players (6 in 2021) | A place is told only in the top 10 *and* the top half, so nobody is "6th" of 6. |
-| Fell 10 or more | "You’ll get them in 2027.", and no "since" card. In the top 10 the place is told instead. |
+| Fell 10 or more | The rating, then "You’ll get them in 2027." after the line, and no "since" card. In the top 10 the place is told instead. |
 | Climb of someone outside the top 10 | The poster gives the gain and not the two ratings. |
-| Year not over | "of anyone in 2026 so far", "You are 5th", and the rating instead of the kind line. It is over after Dec 31 in California. |
+| Year not over | "your 2026 so far", "of anyone in 2026 so far", and no kind line yet. It is over after Dec 31 in California. |
 | Missing date | In no year, but counted in all-time facts. That person gets no "first year". |
 | Days of 2021 | Some are guesses, so nobody is told a busiest day in 2021. Those days still stop anyone else from claiming "ever". |
 | Old game corrected after links went out | The story is worked out again and can change. Pictures already shared do not. |
 | Few games this year, 30 or more in all | The first card is about the year. The rest is about all their years and starts with "Since 2021,". |
-| Link to a variant | Opens the person's own. `makeStory` gives null for someone without a story. |
+| Fewer than 5 games as a variant | No second line. The first card says "You played 3 of them left-handed." |
+| Link to a variant | Leads to the person's own. Someone without a story, or an unknown year, gets a plain page. |
 | Renamed player | **Not handled:** the link with the old name finds nobody. |
 | New facts in later years | **Not handled:** they would also change the stories of earlier years. |
 
-**Screen (to come).** Each card is a heading with its finished sentence, focused when it appears, and the moving number is hidden from screen readers. Reduced motion shows the end state. Nothing advances by itself. **PNG:** the poster is one SVG using system fonts, drawn to a canvas, so there is no dependency. It is made when the poster appears, since phones allow sharing only straight after a tap. Where files cannot be shared, the button downloads it.
+**Screen.** Each card has its finished sentence as a heading for screen readers, which read it out when the card changes; the words on the screen, and the number that moves, are hidden from them. The focus stays on the button that was pressed, and goes to the story if that button is gone. Reduced motion shows the end state. Nothing advances by itself. **PNG:** the poster is one SVG using system fonts, drawn to a canvas, so there is no dependency. It is made when the poster appears, since phones allow sharing only straight after a tap. Where files cannot be shared, the button downloads it.
 
 ## Testing, and keeping insults out
 
 1. **By construction.** Places beyond the 10th never reach the facts, ranks come only from `Standing`, and no card is about a loss.
 2. **Every sentence, checked.** For all years of a saved copy of the real games (`games.json`) and a hundred made-up leagues: at most 8 cards, no "lost" but "never lost", no place beyond the 10th, no rating on the poster of anyone outside the top 10, no "1 games", the year named in every rank, no two moments that share a third.
+   And on the screen, every card of everyone is opened once (`pages.test.tsx`).
 3. **Every sentence, read.** `stories.txt` is checked in, and CI fails when it is not what the code says. `npm run wrapped:live` writes `stories.live.txt` from the games now on the site. **Read that one before the links go out on January 1.**
 
 ## Rejected

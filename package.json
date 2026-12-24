@@ -12,8 +12,8 @@
     "eval": "vitest run src/eval/eval.test.ts",
     "eval:refresh": "EVAL_REFRESH=1 vitest run src/eval/eval.test.ts",
     "eval:watch": "vitest src/eval/eval.test.ts",
-    "wrapped": "vitest run src/recap/stories.test.ts -u",
-    "wrapped:live": "WRAPPED_LIVE=1 vitest run src/recap/stories.test.ts -u"
+    "wrapped": "vitest run src/wrapped/stories.test.ts -u",
+    "wrapped:live": "WRAPPED_LIVE=1 vitest run src/wrapped/stories.test.ts -u"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.1.17",

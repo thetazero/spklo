@@ -1,3 +1,4 @@
+import type { Art, PosterArt } from './drawings'
 import { nth, type Say } from './words'
 import type { MyGame, Period, Person, Year } from './year'
 
@@ -5,23 +6,6 @@ import type { MyGame, Period, Person, Year } from './year'
  * How remarkable a fact is. Every fact is measured for everyone, so this file can count how many people could say it.
  * It knows nothing about wording or what any fact is about.
  */
-
-/** What to draw. Games are given by id; a card's drawing decides how. */
-export type Art =
-  | { kind: 'dots'; lit: number[] }
-  | { kind: 'people'; names: string[]; together: number; against: number }
-  | { kind: 'line'; from: number; to: number; points: LinePoint[]; variants: { label: string; points: LinePoint[] }[] }
-  | { kind: 'run'; wins: number }
-  | { kind: 'odds'; chance: number }
-  /** Games won, and how many of them the ratings expected. */
-  | { kind: 'tally'; won: number; expected: number }
-  | { kind: 'places'; places: { place: number; label: string }[] }
-
-export interface LinePoint {
-  /** The game. */
-  id: number
-  rating: number
-}
 
 /** The small facts under the poster's headline. */
 export type SmallId = 'games' | 'partner' | 'opponent' | 'rating' | 'underdog' | 'streak' | 'days' | 'teammates'
@@ -36,7 +20,10 @@ export interface Standing {
 export interface Told {
   card: Say
   poster: Say
-  art: Art
+  /** Under the words of the card. None: they have it to themselves. */
+  art?: Art
+  /** Without one, the poster shows the person's games with the ones that prove it lit. */
+  posterArt?: PosterArt
 }
 
 export interface Measured {

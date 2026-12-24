@@ -1,7 +1,7 @@
 import type { Story } from './story'
 import type { Say } from './words'
 
-const line = ({ before, big, after, end }: Say) => [before, `**${big}**`, after, end].filter(Boolean).join(' / ')
+const line = ({ before, big, after, end, late }: Say) => [before, `**${big}**`, after, end, late].filter(Boolean).join(' / ')
 
 /** A story as text, to be read by whoever approves it. */
 export function printStory(story: Story): string {

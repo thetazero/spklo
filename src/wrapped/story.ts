@@ -1,6 +1,7 @@
-import { expectedWins, FACTS, groupBy, longestStreak, underdogWins } from './facts'
-import { different, moments, ranking, shared, type Art, type Fact, type Moment, type SmallId } from './pick'
-import { and, count, nth, type Say } from './words'
+import { dotsOf, fewAs, gameBars, ratingLine, type Art, type PosterArt } from './drawings'
+import { expectedWins, FACTS, groupBy, leadsWithGain, longestStreak, ratingSay, underdogWins } from './facts'
+import { different, moments, ranking, shared, type Fact, type Moment, type SmallId } from './pick'
+import { and, capital, count, nth, type Say } from './words'
 import { storyKind, type MyGame, type Period, type Person, type Year } from './year'
 
 /*
@@ -11,8 +12,8 @@ import { storyKind, type MyGame, type Period, type Person, type Year } from './y
 export interface Card {
   id: 'year' | 'partner' | 'opponent' | 'partner and opponent' | 'moment' | 'rating' | 'since'
   say: Say
-  /** Null: words only. */
-  art: Art | null
+  /** None: words only. */
+  art?: Art
   /** Which fact a moment or the rating tells, and how many people could say it. */
   fact?: { id: string; could: number }
 }
@@ -25,7 +26,7 @@ export interface SmallFact {
 
 export interface Poster {
   say: Say
-  art: Art
+  art: PosterArt
   small: SmallFact[]
 }
 
@@ -36,8 +37,6 @@ export interface Story {
   over: boolean
   /** Few games this year, so all but the first card are about all their years. */
   short: boolean
-  /** The group's games in the period, in the order played: what 'dots' lights up. */
-  games: number[]
   cards: Card[]
   poster: Poster
   /** Everything that was remarkable, the coolest first, told or not. For the printed stories. */
@@ -71,7 +70,7 @@ export function makeStory(year: Year, anyName: string, facts: Fact[] = FACTS): S
     yearCard(year, name),
     ...peopleCards(person, period, rival, told),
     ...told.map((moment): Card => ({ id: 'moment', say: moment.card, art: moment.art, fact: idOf(moment) })),
-    ratingCard(person, period, year, all),
+    ratingCard(person, period, all),
     short ? null : sinceCard(person, year),
   ].filter((card) => card !== null)
 
@@ -80,7 +79,6 @@ export function makeStory(year: Year, anyName: string, facts: Fact[] = FACTS): S
     year: year.year,
     over: year.over,
     short,
-    games: period.ids,
     cards,
     poster: makePoster(person, period, rival, all),
     ranking: all,
@@ -92,20 +90,22 @@ const daysOf = (games: MyGame[]) => new Set(games.flatMap((game) => game.day ?? 
 
 function yearCard(year: Year, name: string): Card {
   const period = year.period(false)
-  const { games } = period.people.find((person) => person.name === name)!
-  const others = period.people.filter((person) => person.name !== name).map((person) => person.games.length)
+  const person = period.people.find((other) => other.name === name)!
+  const { games } = person
+  const others = period.people.filter((other) => other !== person).map((other) => other.games.length)
   const place = others.filter((n) => n > games.length).length + 1
   const rank = ranking(period, place, others.includes(games.length), false, 5)('most')
-  const days = `on ${count(daysOf(games), 'day')}`
+  const days = daysOf(games)
+  const few = fewAs(person).map((as) => `You played ${as.length} of them ${as[0].how}.`)
+  const under = [
+    rank && capital(rank),
+    games.length > 1 && (days > 1 ? `Over ${days} days` : 'All in one day'),
+    ...few,
+  ].filter((line) => typeof line === 'string')
   return {
     id: 'year',
-    say: {
-      before: 'You played',
-      big: count(games.length, 'game'),
-      after: rank ? `${days}.` : `${days} ${period.when}.`,
-      end: rank ? `That is ${rank}.` : undefined,
-    },
-    art: { kind: 'dots', lit: games.map((game) => game.id) },
+    say: { before: `${name}, your ${year.year}${year.over ? '' : ' so far'}`, big: count(games.length, 'game'), after: under[0], end: under.slice(1).join('. ') || undefined },
+    art: dotsOf(period, games),
   }
 }
 
@@ -146,7 +146,6 @@ function peopleCards(person: Person, period: Period, rival: Rival | null, told: 
         big: count(together + against, 'game'),
         after: `${together} on the same team, ${against} against each other.`,
       },
-      art: { kind: 'people', names: partner.names, together, against },
     }]
   }
   // "14 games with Losha" is no news beside "14 games with Losha and never lost".
@@ -155,11 +154,10 @@ function peopleCards(person: Person, period: Period, rival: Rival | null, told: 
     cards.push({
       id: 'partner',
       say: {
-        before: period.open('You played most with'),
+        before: period.open('You teamed up most with'),
         big: and(partner.names),
         after: `${count(together, 'game')} ${partner.names.length > 1 ? 'with each' : 'together'}.`,
       },
-      art: { kind: 'people', names: partner.names, together, against: 0 },
     })
   }
   if (rival) {
@@ -170,45 +168,37 @@ function peopleCards(person: Person, period: Period, rival: Rival | null, told: 
       say: {
         before: period.open(rival.toughest ? 'Your toughest opponent' : 'You faced most'),
         big: and(rival.names),
-        after: rival.toughest
-          ? `${record} Going by the ratings, it should have been ${Math.round(expectedWins(rival.games))}.`
-          : rival.names.length > 1 ? `${count(against, 'game')} against each.` : record,
+        after: !rival.toughest && rival.names.length > 1 ? `${count(against, 'game')} against each.` : record,
+        end: rival.toughest ? `Going by the ratings, it should have been ${Math.round(expectedWins(rival.games))}.` : undefined,
       },
-      art: { kind: 'people', names: rival.names, together: 0, against },
     })
   }
   return cards
 }
 
-function ratingCard(person: Person, period: Period, year: Year, all: Moment[]): Card | null {
-  const { climb, usual } = person
+function ratingCard(person: Person, period: Period, all: Moment[]): Card | null {
+  const { climb } = person
   const best = all.find((moment) => moment.fact.home === 'rating')
   // Under ten games there is no line, but there may be a place.
-  if (!climb) return best ? { id: 'rating', say: best.card, art: best.art, fact: idOf(best) } : null
-
-  const points = (games: MyGame[]) => games.map(({ id, rating }) => ({ id, rating }))
-  const variants = year.variants.selves(person.name).slice(1).map((as) => person.games.filter((game) => game.as === as))
-  const art: Art = {
-    kind: 'line',
-    from: climb.from,
-    to: climb.to,
-    points: points(usual),
-    variants: variants.filter((games) => games.length > 1).map((games) => ({ label: games[0].labels.me, points: points(games) })),
+  if (!climb) return best ? { id: 'rating', say: best.card, art: best.posterArt, fact: idOf(best) } : null
+  const fell = climb.gain <= FALL && period.over
+  return {
+    id: 'rating',
+    say: best?.card ?? ratingSay(person, period, fell ? { late: `You’ll get them in ${period.year + 1}.` } : {}),
+    art: ratingLine(person, period, leadsWithGain(person) ? 'gain' : 'rating'),
+    fact: best && idOf(best),
   }
-  if (best) return { id: 'rating', say: best.card, art, fact: idOf(best) }
-  if (climb.gain <= FALL && period.over) return { id: 'rating', say: { big: `You’ll get them in ${year.year + 1}.` }, art }
-  return { id: 'rating', say: { before: period.over ? `You finished ${year.year} with a rating of` : 'Your rating is', big: String(climb.to) }, art }
 }
 
 function sinceCard(person: Person, year: Year): Card | null {
   const first = year.firstYear(person.name)
   if (first === null || year.year - first < 2 || (person.climb && person.climb.gain <= FALL)) return null
-  const { games } = year.period(true).people.find((other) => other.name === person.name)!
-  const people = new Set(games.flatMap((game) => [game.partner, ...game.against])).size
+  const period = year.period(true)
+  const always = period.people.find((other) => other.name === person.name)!
   return {
     id: 'since',
-    say: { before: `Since ${first} you have played`, big: count(games.length, 'game'), after: `with and against ${count(people, 'person', 'people')}.` },
-    art: null,
+    say: { before: `Since ${first}`, big: count(always.games.length, 'game'), after: count(winsOf(always.games), 'win') },
+    art: always.usual.length > 1 ? ratingLine(always, period) : undefined,
   }
 }
 
@@ -218,20 +208,24 @@ function makePoster(person: Person, period: Period, rival: Rival | null, all: Mo
   const partner = biggest(groupBy(games, (game) => [game.partner]))
   const top = person.places.find((place) => place.how === null)
   const run = longestStreak(usual).length
+  const days = daysOf(games)
+  const teammates = new Set(games.map((game) => game.partner)).size
   const small: (SmallFact | false | null)[] = [
     { id: 'games', label: period.allTime ? `Games ${period.when}` : 'Games', value: String(games.length) },
-    partner && { id: 'partner', label: 'Most games with', value: and(partner.names) },
-    rival && and(rival.names) !== and(partner?.names ?? []) && { id: 'opponent', label: rival.toughest ? 'Toughest opponent' : 'Most games against', value: and(rival.names) },
+    partner && { id: 'partner', label: 'Most with', value: and(partner.names) },
+    rival && and(rival.names) !== and(partner?.names ?? []) && { id: 'opponent', label: rival.toughest ? 'Toughest opponent' : 'Faced most', value: and(rival.names) },
     top !== undefined && { id: 'rating', label: 'Rating', value: `${Math.round(usual.at(-1)!.rating)}, ${nth(top.place)}` },
-    all.some((moment) => moment.fact.id === 'underdog') && { id: 'underdog', label: 'Wins as the underdog', value: String(underdogWins(games).length) },
-    run >= 3 && { id: 'streak', label: 'Longest winning streak', value: String(run) },
-    { id: 'days', label: 'Days', value: String(daysOf(games)) },
-    { id: 'teammates', label: 'Teammates', value: String(new Set(games.map((game) => game.partner)).size) },
+    all.some((moment) => moment.fact.id === 'underdog') && { id: 'underdog', label: 'Underdog wins', value: String(underdogWins(games).length) },
+    run >= 3 && { id: 'streak', label: 'Longest streak', value: count(run, 'win') },
+    days > 1 && { id: 'days', label: 'Days', value: String(days) },
+    teammates > 1 && { id: 'teammates', label: 'Teammates', value: String(teammates) },
   ]
   const said: SmallId[] = coolest ? coolest.fact.says : ['games']
+  const told = small.filter((fact) => fact !== false && fact !== null).filter((fact) => !said.includes(fact.id))
   return {
     say: coolest?.poster ?? { big: String(games.length), after: `games ${period.when}` },
-    art: coolest?.art ?? { kind: 'dots', lit: games.map((game) => game.id) },
-    small: small.filter((fact) => fact !== false && fact !== null).filter((fact) => !said.includes(fact.id)).slice(0, 4),
+    art: coolest?.posterArt ?? gameBars(person, coolest?.games ?? games),
+    // In two columns, so four or two.
+    small: told.slice(0, told.length < 4 ? 2 : 4),
   }
 }

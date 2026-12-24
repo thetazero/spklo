@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { toMatch, type Game } from '../data/load'
-import type { Variant } from '../data/variants'
+import { makeVariants, type Variant } from '../data/variants'
 import { createEngine } from '../engine/main'
 import { makeYear, type Year } from './year'
 
 /** For the tests: the games of the site as they were on 2026-12-23, kept so that the stories can be checked. */
 export function savedGames(): { games: Game[]; variants: Variant[] } {
-  const file = JSON.parse(readFileSync(new URL('./games.json', import.meta.url), 'utf8')) as {
+  const file = JSON.parse(readFileSync('src/wrapped/games.json', 'utf8')) as {
     variants: Variant[]
     games: [number, string | null, string, string, string, string][]
   }
@@ -18,5 +18,5 @@ export function savedGames(): { games: Game[]; variants: Variant[] } {
 
 /** As if opened on January 1 of the next year, unless `today` says otherwise. */
 export function yearOfGames(games: Game[], variants: Variant[], year: number, today = `${year + 1}-01-01`): Year {
-  return makeYear({ games, analyses: createEngine(games.map(toMatch)).analyzedMatches, variants, year, today })
+  return makeYear({ games, analyses: createEngine(games.map(toMatch)).analyzedMatches, variants: makeVariants(variants), year, today })
 }

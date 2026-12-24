@@ -1,20 +1,27 @@
+import type { Line } from './drawings'
+
 export type Point = [x: number, y: number]
 
-/** Where two lines share a plot: all the ratings in it, and which match each of these was, out of how many. */
-export interface Shared {
-  elos: number[]
-  at: number[]
-  matches: number
+/** The ratings of a line and where they are in the plot, which is 312 wide. */
+export interface Trace {
+  values: number[]
+  points: Point[]
 }
 
-/** A rating at each match, spaced by match, in a plot 312 wide. */
-export function ratingPoints(elos: number[], shared?: Shared): Point[] {
-  const all = shared?.elos ?? elos
+/** Spaced by game, and both lines on one scale. */
+export function traces({ points, second, games }: Line): { first: Trace; second?: Trace } {
+  // The usual rating holds after the last game with it, so its line goes on to the end.
+  const last = points.at(-1)!
+  const held = last.at < games - 1 ? [...points, { ...last, at: games - 1 }] : points
+  const all = [...held, ...second?.points ?? []].map((point) => point.rating)
   const low = Math.min(...all)
   // A rating that hardly moved is drawn nearly flat.
   const span = Math.max(Math.max(...all) - low, 25)
-  const last = Math.max((shared?.matches ?? elos.length) - 1, 1)
-  return elos.map((elo, i) => [6 + ((shared?.at[i] ?? i) / last) * 300, 138 - ((elo - low) / span) * 106])
+  const trace = (line: Line['points']): Trace => ({
+    values: line.map((point) => point.rating),
+    points: line.map(({ at, rating }) => [6 + (at / Math.max(games - 1, 1)) * 300, 138 - ((rating - low) / span) * 106]),
+  })
+  return { first: trace(held), second: second && trace(second.points) }
 }
 
 /** How much of the line through `points` is drawn when it reaches each of them, from 0 to 1. */

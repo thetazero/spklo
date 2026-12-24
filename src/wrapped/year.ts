@@ -1,5 +1,5 @@
 import { toMatch, type Game } from '../data/load'
-import { makeVariants, type Variant, type Variants } from '../data/variants'
+import type { Variants } from '../data/variants'
 import { createEngine, DEFAULT_WHR_CONFIG } from '../engine/main'
 import type { MatchAnalysis, PlayerName } from '../engine/types'
 
@@ -63,6 +63,8 @@ export interface Period {
   open: (sentence: string) => string
   /** Every game of the group in the period, in the order played. */
   ids: number[]
+  /** Every name's rating at the end, the best first. Without the names, so that no rule can tell anyone a low place. */
+  ratings: number[]
   people: Person[]
 }
 
@@ -81,7 +83,7 @@ export interface YearInput {
   games: Game[]
   /** What the site worked out for the same games, in the same order. */
   analyses: MatchAnalysis[]
-  variants: Variant[]
+  variants: Variants
   year: number
   /** Like 2026-12-23, in California. */
   today?: string
@@ -94,8 +96,7 @@ export const pacificToday = (now = new Date()) => now.toLocaleDateString('en-CA'
 
 const yearOf = (day: string | null) => (day === null ? null : Number(day.slice(0, 4)))
 
-export function makeYear({ games, analyses, variants: list, year, today = pacificToday() }: YearInput): Year {
-  const variants = makeVariants(list)
+export function makeYear({ games, analyses, variants, year, today = pacificToday() }: YearInput): Year {
   const over = today > `${year}-12-31`
   // The server sorts by day, undated first, so this is a stretch from the start.
   const known = games.filter((game) => game.played === null || yearOf(game.played)! <= year)
@@ -129,8 +130,8 @@ export function makeYear({ games, analyses, variants: list, year, today = pacifi
   })
 
   // A place counts names, as the players page does. With few players, only the upper half is a place to be proud of.
-  const places = [...last]
-    .sort((a, b) => b[1] - a[1])
+  const table = [...last].sort((a, b) => b[1] - a[1])
+  const places = table
     .map(([as], i): Place => ({ as, label: variants.label(as), how: variants.how(as), place: i + 1 }))
     .slice(0, Math.min(LOWEST_PLACE, Math.floor(last.size / 2)))
   const firstYear = (name: string) => {
@@ -165,6 +166,7 @@ export function makeYear({ games, analyses, variants: list, year, today = pacifi
       when,
       open: (sentence) => (allTime ? `${when[0].toUpperCase()}${when.slice(1)}, ${sentence[0].toLowerCase()}${sentence.slice(1)}` : sentence),
       ids: known.filter((game) => allTime || yearOf(game.played) === year).map((game) => game.id),
+      ratings: table.map(([, rating]) => rating),
       people: people((game) => allTime || inYear(game)),
     }
   })

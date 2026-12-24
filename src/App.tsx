@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { HashRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
-import { fetchData, toMatch, type PlayedMatch } from './data/load'
+import { fetchData, toMatch, type Game, type PlayedMatch } from './data/load'
 import { makeVariants, VariantsContext, type Variants } from './data/variants'
 import { DayPage } from './day/DayPage'
 import { createEngine, type Engine } from './engine/main'
@@ -12,7 +12,7 @@ import { PlayersPage } from './pages/Players'
 import { StatsPage } from './pages/Stats'
 import { DetailsPage } from './pages/Details'
 import { BalancedTeamPage } from './pages/BalancedTeam'
-import { WrappedPage, WrappedPlayerPage } from './wrapped/WrappedPages'
+import { WrappedPage, WrappedPlayerPage } from './wrapped/pages'
 
 /** A page opened from a link starts at its top; going back is left to the browser. */
 function ScrollToTop() {
@@ -27,7 +27,7 @@ function ScrollToTop() {
 }
 
 function App() {
-  const [data, setData] = useState<{ engine: Engine; matches: PlayedMatch[]; variants: Variants } | null>(null)
+  const [data, setData] = useState<{ engine: Engine; games: Game[]; matches: PlayedMatch[]; variants: Variants } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -36,7 +36,7 @@ function App() {
         const { games, variants } = await fetchData()
         const { engine, analyzedMatches } = createEngine(games.map(toMatch))
         const matches = analyzedMatches.map((match, i) => ({ ...match, played: games[i].played }))
-        setData({ engine, matches, variants: makeVariants(variants) })
+        setData({ engine, games, matches, variants: makeVariants(variants) })
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load matches')
       }
@@ -62,7 +62,7 @@ function App() {
     )
   }
 
-  const { engine, matches, variants } = data
+  const { engine, games, matches, variants } = data
   return (
     <VariantsContext value={variants}>
       <HashRouter>
@@ -75,8 +75,8 @@ function App() {
             <Route path="matches" element={<MatchesPage matches={matches} />} />
             <Route path="day/:day?" element={<DayPage matches={matches} />} />
             {/* Not linked from any page: it goes out as a link when the year is over. */}
-            <Route path="wrapped/:year" element={<WrappedPage matches={matches} />} />
-            <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={engine} matches={matches} />} />
+            <Route path="wrapped/:year" element={<WrappedPage games={games} analyses={matches} />} />
+            <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage games={games} analyses={matches} />} />
             <Route path="balanced" element={<BalancedTeamPage engine={engine} />} />
             <Route path="stats" element={<StatsPage matches={matches} />} />
             {/* Also #/teams, which was the first page until 2026-12-23. */}

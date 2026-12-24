@@ -13,8 +13,11 @@ const onReplay = vi.fn()
 
 const show = async () => {
   await act(async () => root.render(
-    <EndCard name="Thomas Damiani" year="2026" bars={[]} elos={[600, 650]} onReplay={onReplay}
-      ending={{ kind: 'climb', big: '600 → 650', words: '5th overall', detail: [] }} facts={[{ label: 'Games', value: '12' }, { label: 'Most with', value: 'Ann & Bob' }]} />,
+    <EndCard name="Thomas Damiani" year={2026} onReplay={onReplay} poster={{
+      say: { big: '600 → 650', after: 'The biggest climb of anyone in 2026' },
+      art: { kind: 'line', games: 2, points: [600, 650].map((rating, at) => ({ at, rating, day: null })) },
+      small: [{ id: 'games', label: 'Games', value: '12' }, { id: 'partner', label: 'Most with', value: 'Ann & Bob' }],
+    }} />,
   ))
 }
 const button = (text: string) => [...page.querySelectorAll('button')].find((b) => b.textContent === text)!
@@ -101,6 +104,12 @@ it('is a picture that needs nothing of the page', async () => {
   expect(svg).toContain('fill="#00f"')
   expect(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement.getAttribute('width')).toBe('1080')
   expect(drawn[0]).toMatch(/^data:image\/svg/)
+})
+
+it('is read out as sentences', async () => {
+  await show()
+  expect(page.querySelector('.poster')!.getAttribute('aria-label'))
+    .toBe('Thomas Damiani, spikeball 2026: 600 → 650 The biggest climb of anyone in 2026. Games: 12. Most with: Ann & Bob.')
 })
 
 it('has only Share and Replay on it', async () => {
