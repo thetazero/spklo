@@ -26,7 +26,7 @@ games ─▶ year.ts ─▶ facts.ts ─▶ pick.ts ─▶ story.ts ─▶ Story
 | `pick.ts` | how many could say it, ties, overlaps | wording, what any fact is about |
 | `story.ts` | the order of cards, the kindness rules | how things are drawn |
 | `Story.tsx` | taps, keys, segments, focus, motion | spikeball |
-| `art.tsx` | five drawings: dots, rating line, run of wins, odds, places | whose story it is |
+| `art.tsx` | a drawing for each kind of `Art` in `pick.ts` | whose story it is |
 | `poster.tsx` | layout of one SVG, and turning it into a PNG | how the headline was chosen |
 
 ```ts
@@ -54,6 +54,7 @@ interface Fact {
 ```
 
 `standing.rank('longest streak')` gives "tied for the 2nd longest streak of anyone in 2026", "the longest streak ever", or null below 3rd.
+
 `MyGame` is what prevents the usual mistakes: no code asks "which team was I on" or "is this name a variant".
 
 **Speed.** The chance before each game never changes with later games, so the site's own numbers are reused. Only the ratings are fitted again, and only once there are games after the year: 0.07 s for 414 games.
