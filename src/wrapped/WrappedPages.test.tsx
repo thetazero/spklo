@@ -186,3 +186,19 @@ it('has a card since the first year after the rating, and in place of the all-ti
   open('/wrapped/2021/player/Ann', engine, earlier)
   expect(through().some((t) => t.includes('Since'))).toBe(false)
 })
+
+it('leaves out the card since the first year when the rating fell by 10 or more, and nobody else loses theirs', () => {
+  const played = matches.map((match) => ({ ...match, played: match.played.replace('2025', '2021') }))
+  const year = played.filter((match) => match.played.startsWith('2026') && (match.winTeam.has('Ann') || match.loseTeam.has('Ann')))
+  const falling = (by: number) => played.map((match) => match === year.at(-1)
+    ? { ...match, smoothedElos: { ...match.smoothedElos, Ann: Math.round(year[0].smoothedElos!.Ann) - by } } : match)
+  open('/wrapped/2026/player/Ann', engine, falling(10))
+  const rough = through()
+  expect(rough.some((t) => t.includes("You'll get them in 2027."))).toBe(true)
+  expect(rough.some((t) => t.includes('Since 2021'))).toBe(false)
+  open('/') // The same page again would stay on its last card.
+  open('/wrapped/2026/player/Ann', engine, falling(9))
+  const fine = through()
+  expect(fine.some((t) => t.includes("You'll get them in 2027."))).toBe(false)
+  expect(fine.some((t) => t.includes('Since 2021'))).toBe(true)
+})
