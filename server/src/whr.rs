@@ -4,8 +4,10 @@
 //! Every player has a rating *curve*, not a number: one point per time step they played on. The
 //! model maximises
 //!
+//! ```text
 //!     sum over games    log P(the result)
 //!   + sum over players  log P(their curve)
+//! ```
 //!
 //! where a team is as strong as the sum of its two players, P(A beats B) = sigmoid(A - B), and a
 //! curve is a Brownian motion, r(t2) - r(t1) ~ N(0, w^2 (t2 - t1)), that starts from N(0, prior^2).
@@ -371,12 +373,26 @@ pub mod tests {
 
     pub type Teams = (Team, Team);
     /// Who played (winners first), the chance, everyone's rating and ±.
-    pub type Golden = Vec<([u32; 4], f64, Vec<f64>, Vec<f64>)>;
+    pub type Golden = Vec<GoldenRow>;
+    pub type GoldenRow = ([u32; 4], f64, Vec<f64>, Vec<f64>);
 
     /// The live games up to 2026-12-23, with numbers for names.
-    /// Written by the TypeScript this was ported from, before that was deleted. A change of the formula replaces the file.
+    /// Written by the TypeScript this was ported from, before that was deleted.
     pub fn golden() -> Golden {
         serde_json::from_str(include_str!("../tests/golden.json")).unwrap()
+    }
+    /// With `UPDATE_SAVED=1`, writes what a test compares with anew instead, for a change of the formula. From this folder.
+    pub fn updated(path: &str, text: impl FnOnce() -> String) -> bool {
+        let update = env::var("UPDATE_SAVED").is_ok_and(|v| v == "1");
+        if update {
+            fs::write(format!("{}/{path}", env!("CARGO_MANIFEST_DIR")), text()).unwrap();
+        }
+        update
+    }
+    /// A saved table with other numbers, in the shape of the file.
+    fn text(rows: &[Row], golden: &Golden) -> String {
+        let line = |(row, was): (&Row, &GoldenRow)| serde_json::to_string(&(was.0, row.chance, &row.elos, &row.stdevs)).unwrap();
+        format!("[\n{}\n]", rows.iter().zip(golden).map(line).collect::<Vec<_>>().join(",\n"))
     }
     fn teams([a, b, c, d]: [u32; 4]) -> Teams {
         let name = |n: u32| n.to_string();
@@ -430,7 +446,11 @@ pub mod tests {
     fn gives_the_numbers_the_site_always_had() {
         let golden = golden();
         assert_eq!(golden.len(), 414);
-        for (i, (now, (_, chance, elos, stdevs))) in rate(&games(&golden)).1.iter().zip(&golden).enumerate() {
+        let rows = rate(&games(&golden)).1;
+        if updated("tests/golden.json", || text(&rows, &golden) + "\n") {
+            return;
+        }
+        for (i, (now, (_, chance, elos, stdevs))) in rows.iter().zip(&golden).enumerate() {
             assert_eq!((now.chance, &now.elos, &now.stdevs), (*chance, elos, stdevs), "game {i}");
         }
     }
@@ -440,9 +460,19 @@ pub mod tests {
     fn gives_the_same_numbers_with_other_settings() {
         type Settings = (f64, f64, usize, bool, usize);
         let saved: Vec<(Settings, Golden)> = serde_json::from_str(include_str!("../tests/settings.json")).unwrap();
-        for ((drift_elo_per_step, prior_elo_stdev, games_per_step, variance_shrink, max_sweeps), golden) in saved {
+        let mut anew = Vec::new();
+        for (settings, golden) in saved {
+            let (drift_elo_per_step, prior_elo_stdev, games_per_step, variance_shrink, max_sweeps) = settings;
             let config = Config { drift_elo_per_step, prior_elo_stdev, games_per_step, variance_shrink, max_sweeps };
-            for (i, (now, (_, chance, elos, stdevs))) in rate_as(config, &games(&golden)).1.iter().zip(&golden).enumerate() {
+            let rows = rate_as(config, &games(&golden)).1;
+            anew.push((serde_json::to_string(&settings).unwrap(), text(&rows, &golden), rows, golden, config));
+        }
+        let all = || anew.iter().map(|(settings, rows, ..)| format!("[{settings},{rows}]")).collect::<Vec<_>>().join(",\n");
+        if updated("tests/settings.json", || format!("[\n{}\n]\n", all())) {
+            return;
+        }
+        for (_, _, rows, golden, config) in &anew {
+            for (i, (now, (_, chance, elos, stdevs))) in rows.iter().zip(golden).enumerate() {
                 assert_eq!((now.chance, &now.elos, &now.stdevs), (*chance, elos, stdevs), "{config:?}, game {i}");
             }
         }

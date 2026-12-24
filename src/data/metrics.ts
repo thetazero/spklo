@@ -2,14 +2,8 @@ import type { Row } from '../engine/history'
 import type { PlayerName } from '../engine/types'
 
 /**
- * Single source of truth for every metric shown on the Stats page and used by
- * the offline eval harness. The UI components and `src/eval` both import from
- * here, so "the eval contains everything in stats" is literally the same code.
- *
- * Every metric is derived from `Row.expectedWinProbability`, which the
- * engine records *before* it applies the Elo update for that match. That makes
- * these numbers a proper prequential (predict-then-update) measure: on a held-out
- * slice they reflect out-of-sample predictions, not fitted-on-the-answer ones.
+ * How well the ratings predict, for the Stats page: worked out from `Row.expectedWinProbability`, which is the chance from before
+ * the match was played. `npm run eval` works out the same in Rust, for tuning the formula; a test holds the two together.
  */
 
 /** Log loss of a coin-flip predictor: -ln(0.5). Any model worth keeping beats this. */

@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { rowsOf } from '../engine/testRows'
+import { savedHistory } from '../wrapped/saved'
 import { BASELINE_LOG_LOSS, computeRelativeDifference, computeSummaryStats, defaultCalibrationBucketCount, formatRelativeDiff } from './metrics'
 
 describe('metric math', () => {
@@ -40,4 +42,13 @@ describe('metric math', () => {
     expect(formatRelativeDiff(computeRelativeDifference(3, 0))).toBe('—')
     expect(formatRelativeDiff(computeRelativeDifference(6, 4))).toBe('+50.0%')
   })
+})
+
+it('says of the saved matches what `npm run eval` says of them', () => {
+  // Written by the tests of the server, from the ratings before they are rounded.
+  const saved = JSON.parse(readFileSync('src/data/metrics.json', 'utf8'))
+  const { avgLogLoss, skillScore, accuracy, brier, ece } = computeSummaryStats(savedHistory().history.rows)
+  const now = { loss: avgLogLoss, skill: skillScore, accuracy, brier, calibrationError: ece }
+  expect(Object.keys(saved).sort()).toEqual(Object.keys(now).sort())
+  for (const [name, value] of Object.entries(now)) expect(value, name).toBeCloseTo(Number(saved[name]), 5)
 })

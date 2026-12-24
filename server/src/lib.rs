@@ -1,6 +1,7 @@
-//! What the server (`main.rs`) and the eval (`bin/eval`) share.
+//! What the server (`main.rs`) and the eval (`bin/eval`) are made of.
 
-pub mod balanced;
+mod balanced;
 pub mod log;
-pub mod ratings;
+mod ratings;
+pub mod web;
 pub mod whr;

@@ -129,3 +129,78 @@ fn main() {
         std::process::exit(1);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::metrics::Delta;
+
+    /// Compares with a file, or with `UPDATE_SAVED=1` writes it, for a change of the formula. From `server/`.
+    fn check(path: &str, now: &str) {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+        if env::var("UPDATE_SAVED").is_ok_and(|v| v == "1") {
+            fs::write(&path, now).unwrap();
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), now);
+    }
+
+    /// The live games of 2026-12-23. The numbers are those of the TypeScript this was before.
+    #[test]
+    fn reports_what_it_always_did() {
+        type Rest = serde::de::IgnoredAny;
+        let golden: Vec<([u32; 4], Rest, Rest, Rest)> = serde_json::from_str(include_str!("../../../tests/golden.json")).unwrap();
+        let games: Vec<Teams> = golden.iter().map(|(four, ..)| {
+            let [a, b, c, d] = four.map(|n| n.to_string());
+            ([a, b], [c, d])
+        }).collect();
+        let models: Vec<Scored> = MODELS.iter().map(|(name, model)| score(name, model, &games, 5)).collect();
+        check("tests/eval.txt", &format!("{}\n{}\n", report::full(&models[0]), report::comparison(&models)));
+
+        // The Stats page works these out itself, from what it is served, and has a test with the same file.
+        let summary = models[0].all.summary();
+        let shown = serde_json::json!({
+            "loss": format!("{:.6}", summary.loss),
+            "skill": format!("{:.6}", summary.skill),
+            "accuracy": format!("{:.6}", summary.accuracy),
+            "brier": format!("{:.6}", summary.brier),
+            "calibrationError": format!("{:.6}", summary.calibration_error),
+        });
+        check("../src/data/metrics.json", &format!("{shown:#}\n"));
+    }
+
+    fn view(chances: &[f64]) -> View {
+        let team = |a: &str, b: &str| [a.to_string(), b.to_string()];
+        View { min_games: 0, games: vec![(team("a", "b"), team("c", "d")); chances.len()], chances: chances.into() }
+    }
+
+    #[test]
+    fn scores_known_predictions() {
+        let even = view(&[0.5, 0.5]).summary();
+        assert!((even.loss - std::f64::consts::LN_2).abs() < 1e-12 && even.skill.abs() < 1e-12);
+        assert_eq!((even.accuracy, even.brier), (0.5, 0.25));
+        let sure = view(&[0.9, 0.8]).summary();
+        assert!(sure.accuracy == 1.0 && sure.implied > 0.8 && sure.loss < even.loss);
+        assert_eq!([0, 30, 60, 240].map(metrics::bucket_count), [2, 2, 4, 10]);
+        // One that is certain is in the highest bucket.
+        assert_eq!(view(&[1.0]).buckets()[0].count, 1);
+        assert_eq!(view(&[0.5, 0.5, 0.25, 0.25]).quarters().len(), 4);
+        assert_eq!(view(&[0.5]).quarters().len(), 1);
+    }
+
+    #[test]
+    fn tells_an_edge_from_noise() {
+        let reference = [0.7; 100];
+        let always: Vec<f64> = reference.iter().map(|loss| loss - 0.05).collect();
+        let noisy: Vec<f64> = always.iter().enumerate().map(|(i, loss)| loss + if i % 2 == 0 { 1.0 } else { -1.0 }).collect();
+        assert!(Delta::between(&always, &reference).significant());
+        assert!(!Delta::between(&noisy, &reference).significant());
+        assert!(!Delta::between(&reference, &reference).significant());
+    }
+
+    #[test]
+    fn counts_the_games_before() {
+        let team = |a: &str, b: &str| [a.to_string(), b.to_string()];
+        let games = [(team("a", "b"), team("c", "d")), (team("a", "c"), team("b", "d")), (team("a", "b"), team("c", "e"))];
+        assert_eq!(min_prior_games(&games), [0, 1, 0]);
+    }
+}

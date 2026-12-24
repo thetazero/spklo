@@ -71,7 +71,7 @@ struct Event {
     change: Change,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Game {
     pub id: u64,
     pub era: Era,
@@ -80,7 +80,7 @@ pub struct Game {
     pub lose: Team,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Variant {
     pub name: String,
     pub of: String,
