@@ -86,7 +86,8 @@ it('goes through a year, and left-handed leads to the same one', () => {
 })
 
 it('counts a winning streak up, and ends on its last five wins', () => {
-  vi.useFakeTimers()
+  // Its own timers: the rating card after it goes by frames.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   try {
     open('/wrapped/2026/player/Ann')
     while (!page.querySelector('.streak')) press('ArrowRight')

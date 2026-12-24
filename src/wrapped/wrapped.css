@@ -17,6 +17,11 @@
 @keyframes wrapped-line {
   from { stroke-dashoffset: 1; }
 }
+/* What the rating's line has passed comes in a moment after it. */
+.rating-late {
+  transition: opacity 200ms 80ms;
+}
+.rating-hidden { opacity: 0; }
 /* Every row is as high as the others, so the list moves up by whole ones. */
 .streak {
   --row: 2.25rem;
