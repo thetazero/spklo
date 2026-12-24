@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { PlayedMatch } from '../data/load'
-import { latestWrappedYear, over, personOf, wrapGroup, wrapPlayer, wrappedPeople } from './wrapped'
+import { groupYear, latestWrappedYear, personOf, wrapPlayer, wrappedPeople } from './wrapped'
 
 const match = (played: string | null, win: string[], lose: string[], chance = 0.5): PlayedMatch => ({
   played,
@@ -39,47 +39,37 @@ it('counts left-handed matches as the same person, and keeps them out of the res
   expect(personOf(matches, 'TooLeft')).toBe('TooLeft')
   expect(wrappedPeople(matches, '2026').find((who) => who.name === 'Ann')).toEqual({ name: 'Ann', matches: 10, short: false })
   const ann = wrapPlayer(matches, 'Ann', '2026')!
-  expect(ann).toMatchObject({ matches: 10, days: 2, streak: 6 })
-  expect(ann.tally).toEqual({ names: ['Ann'], matches: 6, wins: 6, expected: 3 })
-  expect(ann.left).toEqual({ names: ['Ann'], matches: 4, wins: 0, expected: 1 })
+  expect(ann).toMatchObject({ matches: 10, days: 2, streak: 6, left: 4 })
+  expect(ann.played).toHaveLength(6)
+  // Ann, Bob, Cat, Dan, TooLeft and Eve.
+  expect(groupYear(matches, '2026')).toEqual({ matches: 11, people: 6, days: 3 })
 })
 
-it('goes by wins above expected, not wins', () => {
+it('names who they played with most, and the opponent who beat the odds', () => {
   const matches = [
-    // Won all four with Bob, and was meant to; won two of four with Cat, and was not.
-    ...times(4, () => match('2026-01-01', ['Ann', 'Bob'], ['Eve', 'Fay'], 0.95)),
+    ...times(5, () => match('2026-01-01', ['Ann', 'Bob'], ['Eve', 'Fay'], 0.95)),
     ...times(2, () => match('2026-01-02', ['Ann', 'Cat'], ['Gus', 'Hal'], 0.1)),
-    ...times(2, () => match('2026-01-02', ['Gus', 'Hal'], ['Ann', 'Cat'], 0.9)),
-    // Two losses are not enough to be the toughest.
-    ...times(2, () => match('2026-01-03', ['Ivy', 'Jo'], ['Ann', 'Bob'], 0.05)),
+    // Beat Ann more often than anyone, and were meant to.
+    ...times(4, (i) => match('2026-01-03', ['Ivy', `i${i}`], ['Ann', 'Cat'], 0.95)),
     ...times(3, (i) => match('2026-01-04', ['Kim', `k${i}`], ['Ann', 'Max'], 0.4)),
+    // Twice is not enough to be the toughest.
+    ...times(2, (i) => match('2026-01-05', ['Lee', `l${i}`], ['Ann', 'Max'], 0.05)),
   ]
   const ann = wrapPlayer(matches, 'Ann', '2026')!
-  expect(ann.partner!.names).toEqual(['Cat'])
-  expect(over(ann.partner!)).toBeCloseTo(1.6)
-  expect(ann.rival!.names).toEqual(['Kim'])
-  expect(over(ann.rival!)).toBeCloseTo(-1.8)
+  expect(ann.partner).toMatchObject({ name: 'Cat', matches: 6 })
+  expect(ann.toughest).toMatchObject({ name: 'Kim', matches: 3, wins: 0 })
+  expect(ann.toughest!.expected).toBeCloseTo(1.8)
+  expect(ann.opponent).toMatchObject({ name: 'Eve', matches: 5, wins: 5 })
   expect(ann.upset!.chance).toBe(0.1)
-  expect(ann.streak).toBe(6)
-  expect(ann.tally.expected).toBeCloseTo(4 * 0.95 + 4 * 0.1 + 2 * 0.95 + 3 * 0.6)
+  expect(ann.streak).toBe(7)
 })
 
-it('leaves out what there is nothing good to say about', () => {
-  const lost = times(10, () => match('2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan'], 0.7))
-  expect(wrapPlayer(lost, 'Cat', '2026')).toMatchObject({ partner: null, upset: null, streak: 0, left: null })
+it('leaves out what there is nothing to say about', () => {
   // Two of four as an even match is as expected, and a 49% win is no upset.
   const even = [
     ...times(2, () => match('2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan'], 0.49)),
     ...times(2, () => match('2026-01-01', ['Cat', 'Dan'], ['Ann', 'Bob'], 0.51)),
   ]
-  expect(wrapPlayer(even, 'Ann', '2026')).toMatchObject({ partner: null, rival: null, upset: null })
-  expect(wrapPlayer(lost, 'Nobody', '2026')).toBeNull()
-  expect(wrapGroup(lost, '2025')).toBeNull()
-  const group = wrapGroup(lost, '2026')!
-  expect(group.mostOver.map((who) => who.names)).toEqual([['Ann'], ['Bob']])
-  expect(group.pairs.map((who) => who.names)).toEqual([['Ann', 'Bob']])
-  expect(group).toMatchObject({
-    matches: 10, days: 1, players: 4, upset: null,
-    streak: { name: 'Ann', wins: 10 }, biggestDay: { day: '2026-01-01', matches: 10 },
-  })
+  expect(wrapPlayer(even, 'Ann', '2026')).toMatchObject({ toughest: null, upset: null, streak: 2, left: 0 })
+  expect(wrapPlayer(even, 'Nobody', '2026')).toBeNull()
 })

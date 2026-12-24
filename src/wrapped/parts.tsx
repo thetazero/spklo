@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react'
 import { formatDay } from '../data/day'
-import type { PlayerName } from '../engine/types'
-import { over, type Named, type Tally, type Upset } from './wrapped'
+import { count } from './count'
+import type { Named, Upset } from './wrapped'
 
-const both = (names: Iterable<PlayerName>) => [...names].join(' + ')
-const record = ({ wins, matches }: Tally) => `Won ${wins} of ${matches}`
 
 /** What a card is about, the one big thing on it, and the detail under that. */
 export function Card({ label, big, children }: { label: string; big: ReactNode; children?: ReactNode }) {
@@ -17,47 +15,22 @@ export function Card({ label, big, children }: { label: string; big: ReactNode; 
   )
 }
 
-export function OverCard({ tally }: { tally: Tally }) {
-  const gap = Math.abs(over(tally)).toFixed(1)
-  const label = gap === '0.0' ? 'Wins, as many as expected' : over(tally) < 0 ? 'Wins below expected' : 'Wins above expected'
+export function ToughestCard({ who: { name, matches, wins, expected } }: { who: Named }) {
   return (
-    <Card label={label} big={gap === '0.0' ? tally.wins : gap}>
-      <p>{record(tally)}. The ratings expected {tally.expected.toFixed(1)}.</p>
-      <p className="mt-2 text-base text-muted">That is the chance they gave before each match, added up, so it allows for who was on each side.</p>
+    <Card label="Your toughest opponent" big={name}>
+      <p>Beat you {matches - wins === matches ? `all ${matches} times` : `${count(matches - wins, 'time', 'times')} out of ${matches}`}.</p>
+      <p>Going by the ratings, you should have won {Math.round(expected)}.</p>
     </Card>
   )
 }
 
-export function NamedCard({ label, who, how }: { label: string; who: Named; how: 'together' | 'against them' }) {
+export function UpsetCard({ name, upset: { match, chance } }: { name: string; upset: Upset }) {
+  const partner = [...match.winTeam].filter((one) => one !== name).join()
   return (
-    <Card label={label} big={both(who.names)}>
-      <p>{record(who)} {how}, with {who.expected.toFixed(1)} expected.</p>
-    </Card>
-  )
-}
-
-export function UpsetCard({ label, upset: { match, chance } }: { label: string; upset: Upset }) {
-  return (
-    <Card label={label} big={`${Math.round(chance * 100)}% chance`}>
-      <p><span className="font-semibold">{both(match.winTeam)}</span> beat {both(match.loseTeam)}.</p>
+    <Card label="Your biggest upset" big={`${Math.round(chance * 100)}% chance`}>
+      <p>And you and {partner} still beat {[...match.loseTeam].join(' and ')}.</p>
       {match.played && <p className="mt-2 text-base text-muted">{formatDay(match.played)}</p>}
     </Card>
-  )
-}
-
-/** First, second and third, with first the largest. */
-export function TopCard({ label, note, rows }: { label: string; note?: string; rows: { name: string; value: string }[] }) {
-  return (
-    <>
-      <p className="wrapped-in text-lg text-muted">{label}</p>
-      {rows.map(({ name, value }, i) => (
-        <div key={name} className="wrapped-in mt-3 flex items-baseline justify-between gap-4">
-          <span className={`min-w-0 break-words ${i === 0 ? 'text-4xl font-bold' : 'text-xl'}`}>{name}</span>
-          <span className={`shrink-0 ${i === 0 ? 'text-3xl font-bold' : 'text-xl'}`}>{value}</span>
-        </div>
-      ))}
-      {note && <p className="wrapped-in mt-5 text-base text-muted">{note}</p>}
-    </>
   )
 }
 
@@ -80,7 +53,7 @@ export function SummaryCard({ title, year, rows, children }: { title: string; ye
   )
 }
 
-export function RatingCard({ ratings, year }: { ratings: { day: string; elo: number }[]; year: string }) {
+export function RatingCard({ ratings, year, place }: { ratings: { day: string; elo: number }[]; year: string; place: string | null }) {
   const elos = ratings.map((r) => r.elo)
   const low = Math.min(...elos), high = Math.max(...elos)
   const span = Math.max(high - low, 40)
@@ -88,7 +61,7 @@ export function RatingCard({ ratings, year }: { ratings: { day: string; elo: num
   const y = (elo: number) => 134 - ((elo - low) / span) * 120
   const top = ratings[elos.indexOf(high)]
   return (
-    <Card label={`Rating over ${year}`} big={Math.round(elos.at(-1)!)}>
+    <Card label={`Your rating over ${year}`} big={Math.round(elos.at(-1)!)}>
       <svg viewBox="0 0 312 144" className="w-full" role="img" aria-label={`From ${Math.round(elos[0])} to ${Math.round(elos.at(-1)!)}`}>
         <path
           className="wrapped-line"
@@ -98,7 +71,8 @@ export function RatingCard({ ratings, year }: { ratings: { day: string; elo: num
         />
         <circle cx={x(elos.length - 1)} cy={y(elos.at(-1)!)} r="5" fill="var(--color-accent)" />
       </svg>
-      <p className="mt-3">Started at {Math.round(elos[0])}. Highest: {Math.round(high)}, on {formatDay(top.day)}.</p>
+      {place && <p className="mt-3">{place} overall.</p>}
+      <p className="mt-2 text-base text-muted">You started the year at {Math.round(elos[0])}. Your highest was {Math.round(high)}, on {formatDay(top.day)}.</p>
     </Card>
   )
 }

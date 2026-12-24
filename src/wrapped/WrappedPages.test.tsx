@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createEngine } from '../engine/main'
-import { WrappedEveryonePage, WrappedPage, WrappedPlayerPage } from './WrappedPages'
+import { WrappedPage, WrappedPlayerPage } from './WrappedPages'
 
 const games: [string, string[], string[]][] = [
   ...Array.from({ length: 30 }, (): [string, string[], string[]] => ['2025-06-01', ['Old', 'Ann'], ['Cat', 'Dan']]),
@@ -33,7 +33,6 @@ const open = (path: string) => act(() => root.render(
     <main>
       <Routes>
         <Route path="wrapped/:year" element={<WrappedPage matches={matches} />} />
-        <Route path="wrapped/:year/everyone" element={<WrappedEveryonePage matches={matches} />} />
         <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={engine} matches={matches} />} />
       </Routes>
     </main>
@@ -54,16 +53,17 @@ it('lists who has one', () => {
   open('/wrapped/2026')
   const links = [...page.querySelectorAll('a')].map((a) => a.getAttribute('href'))
   expect(links).toEqual([
-    '/wrapped/2026/everyone', ...['Cat', 'Dan', 'Ann', 'Bob', 'Old'].map((n) => `/wrapped/2026/player/${n}`),
+    ...['Cat', 'Dan', 'Ann', 'Bob', 'Old'].map((n) => `/wrapped/2026/player/${n}`),
   ])
 })
 
 it('goes through a year, and left-handed leads to the same one', () => {
   open('/wrapped/2026/player/AnnLeft')
   const seen = through()
-  expect(seen[0]).toContain('11 matches over 2 days.Left-handed for 5 of the matches')
-  expect(seen.some((t) => t.includes('Best partnerBob'))).toBe(true)
-  expect(seen.some((t) => t.includes('Left-handedWon 0 of 5'))).toBe(true)
+  expect(seen[0]).toContain('11 gamesOver 2 days of spikeball.You played 5 of the games left-handed.')
+  expect(seen[1]).toContain('You teamed up most withBob6 games together.')
+  expect(seen.some((t) => t.includes('You faced mostCat6 games, and you won 6.'))).toBe(true)
+  expect(seen.at(-2)).toContain('All of us12 games6 people over 3 days.You played in 11 of the games.')
   expect(seen.at(-1)).toContain('Share')
   press('ArrowLeft')
   expect(text()).toBe(seen.at(-2))
@@ -74,16 +74,12 @@ it('goes through a year, and left-handed leads to the same one', () => {
 it('is shorter for someone there on their all-time matches', () => {
   open('/wrapped/2026/player/Old')
   const seen = through()
-  expect(seen.some((t) => t.includes('Won with Eveagainst Cat + Dan'))).toBe(true)
-  expect(seen.some((t) => t.includes('All-time31 matches'))).toBe(true)
-  expect(seen.some((t) => t.includes('expected.Toughest'))).toBe(false)
+  expect(seen.some((t) => t.includes('Won with Eveagainst Cat and Dan'))).toBe(true)
+  expect(seen.some((t) => t.includes('All-time31 games'))).toBe(true)
+  expect(seen.some((t) => t.includes('toughest'))).toBe(false)
 })
 
-it('has the group, and says when there is nothing', () => {
-  open('/wrapped/2026/everyone')
-  expect(through()[0]).toContain('12 matches6 players over 3 days')
-  act(() => root.unmount())
-  root = createRoot(page)
+it('says when someone has none', () => {
   open('/wrapped/2026/player/Eve')
   expect(text()).toContain('no wrapped here')
 })

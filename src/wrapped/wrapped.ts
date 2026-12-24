@@ -5,22 +5,19 @@ import type { PlayerName } from '../engine/types'
 export const YEAR_MIN = 10
 /** Or enough up to the end of it, with at least one this year, for a shorter one. */
 export const ALL_TIME_MIN = 30
-/** Matches with a partner or against an opponent before they can be anyone's best or toughest. */
-const PERSONAL_MIN = 3
-/** And this far from what was expected, in wins: less is nothing to speak of. */
-const PERSONAL_GAP = 0.5
+/** Matches against an opponent, and wins short of what was expected, before they are the toughest. */
+const RIVAL_MIN = 3
+const RIVAL_GAP = 0.5
 /** A win this likely or more is no upset. */
 const UPSET_CHANCE = 0.45
-/** The same for the best pair of everyone. */
-const PAIR_MIN = 5
 
-/** `expected` is the wins the model gave them, adding up its chance before each match. */
+/** `expected` is the wins the ratings gave them, adding up the chance before each match. */
 export interface Tally {
   matches: number
   wins: number
   expected: number
 }
-export type Named = Tally & { names: PlayerName[] }
+export type Named = Tally & { name: PlayerName }
 
 export interface Upset {
   match: PlayedMatch
@@ -32,32 +29,23 @@ export interface PlayerWrapped {
   /** All their matches of the year, left-handed ones too. */
   matches: number
   days: number
-  /** Right-handed only, as is everything below but `left`. */
-  tally: Tally
-  /** The year's matches, in the order played. */
+  /** The matches in the order played: right-handed only, as is everything below but `left`. */
   played: PlayedMatch[]
   /** Their rating at each of those matches, as judged now. */
   ratings: { day: string; elo: number }[]
+  /** Who they teamed up with most. */
   partner: Named | null
-  rival: Named | null
+  /** Who most often beat them when the ratings said otherwise. */
+  toughest: Named | null
+  /** Who they faced most. */
+  opponent: Named | null
   upset: Upset | null
   streak: number
-  left: Tally | null
+  /** Matches played left-handed. */
+  left: number
 }
 
-export interface GroupWrapped {
-  matches: number
-  days: number
-  players: number
-  mostOver: Named[]
-  pairs: Named[]
-  mostPlayed: { name: PlayerName; matches: number }[]
-  upset: Upset | null
-  streak: { name: PlayerName; wins: number } | null
-  biggestDay: { day: string; matches: number }
-}
-
-export const over = (tally: Tally) => tally.wins - tally.expected
+const over = (tally: Tally) => tally.wins - tally.expected
 
 const everyone = (matches: PlayedMatch[]) =>
   new Set(matches.flatMap((match) => [...match.winTeam, ...match.loseTeam]))
@@ -100,22 +88,21 @@ export function latestWrappedYear(all: PlayedMatch[]): string | null {
 }
 
 class Tallies {
-  private readonly byKey = new Map<string, Named>()
+  private readonly byName = new Map<PlayerName, Named>()
 
-  add(names: PlayerName[], won: boolean, chance: number) {
-    const key = names.join('\n')
-    const tally = this.byKey.get(key) ?? { names, matches: 0, wins: 0, expected: 0 }
+  add(name: PlayerName, won: boolean, chance: number) {
+    const tally = this.byName.get(name) ?? { name, matches: 0, wins: 0, expected: 0 }
     tally.matches += 1
     tally.wins += won ? 1 : 0
     tally.expected += chance
-    this.byKey.set(key, tally)
+    this.byName.set(name, tally)
   }
 
-  /** Those with enough matches, most wins above expected first. */
-  ranked(min: number): Named[] {
-    return [...this.byKey.values()]
+  /** The first by `order`, then by most matches, then by name. */
+  first(order: (tally: Named) => number, min = 1): Named | null {
+    return [...this.byName.values()]
       .filter((tally) => tally.matches >= min)
-      .sort((a, b) => over(b) - over(a) || b.matches - a.matches || a.names.join().localeCompare(b.names.join()))
+      .sort((a, b) => order(a) - order(b) || b.matches - a.matches || a.name.localeCompare(b.name))[0] ?? null
   }
 }
 
@@ -135,11 +122,11 @@ function biggestUpset(wins: PlayedMatch[]): Upset | null {
 export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string): PlayerWrapped | null {
   const known = everyone(all)
   const matches = year ? inYear(all, year) : all
-  const own = new Tallies(), partners = new Tallies(), rivals = new Tallies(), left = new Tallies()
+  const partners = new Tallies(), opponents = new Tallies()
   const played: PlayedMatch[] = [], wins: PlayedMatch[] = []
   const ratings: PlayerWrapped['ratings'] = []
   const days = new Set<string>()
-  let run = 0, streak = 0
+  let run = 0, streak = 0, left = 0
 
   for (const match of matches) {
     for (const { team, others, won, chance } of teams(match)) {
@@ -147,12 +134,11 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
         if (person(player, known) !== name) continue
         if (match.played) days.add(match.played)
         if (player !== name) {
-          left.add([name], won, chance)
+          left += 1
           continue
         }
-        own.add([name], won, chance)
-        for (const partner of team) if (partner !== name) partners.add([partner], won, chance)
-        for (const rival of others) rivals.add([rival], won, chance)
+        for (const partner of team) if (partner !== name) partners.add(partner, won, chance)
+        for (const opponent of others) opponents.add(opponent, won, chance)
         played.push(match)
         if (won) wins.push(match)
         run = won ? run + 1 : 0
@@ -162,60 +148,29 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
     }
   }
 
-  const [tally = { matches: 0, wins: 0, expected: 0 }] = own.ranked(1)
-  const [lefty = null] = left.ranked(1)
-  if (tally.matches === 0 && !lefty) return null
-  const partner = partners.ranked(PERSONAL_MIN)[0]
-  const rival = rivals.ranked(PERSONAL_MIN).at(-1)
+  if (played.length + left === 0) return null
+  const toughest = opponents.first(over, RIVAL_MIN)
   return {
     name,
-    matches: tally.matches + (lefty?.matches ?? 0),
+    matches: played.length + left,
     days: days.size,
-    tally,
     played,
     ratings,
-    partner: partner && over(partner) >= PERSONAL_GAP ? partner : null,
-    rival: rival && over(rival) <= -PERSONAL_GAP ? rival : null,
+    partner: partners.first((tally) => -tally.matches),
+    toughest: toughest && over(toughest) <= -RIVAL_GAP ? toughest : null,
+    opponent: opponents.first((tally) => -tally.matches),
     upset: biggestUpset(wins),
     streak,
-    left: lefty,
+    left,
   }
 }
 
-/** Everyone's year. It only names people for something good. */
-export function wrapGroup(all: PlayedMatch[], year: string): GroupWrapped | null {
+/** The whole group's year. */
+export function groupYear(all: PlayedMatch[], year: string): { matches: number; people: number; days: number } {
   const matches = inYear(all, year)
-  if (matches.length === 0) return null
-  const known = everyone(all)
-  const own = new Tallies(), pairs = new Tallies()
-  const running = new Map<PlayerName, number>(), days = new Map<string, number>()
-  let streak: GroupWrapped['streak'] = null
-
-  for (const match of matches) {
-    days.set(match.played!, (days.get(match.played!) ?? 0) + 1)
-    for (const { team, won, chance } of teams(match)) {
-      pairs.add([...team].sort(), won, chance)
-      for (const name of team) {
-        own.add([name], won, chance)
-        const wins = won ? (running.get(name) ?? 0) + 1 : 0
-        running.set(name, wins)
-        if (wins >= 3 && wins > (streak?.wins ?? 0)) streak = { name, wins }
-      }
-    }
-  }
-
-  const people = [...countPeople(matches, known)].map(([name, count]) => ({ name, matches: count }))
-  const [day, count] = [...days].reduce((a, b) => (b[1] > a[1] ? b : a))
-  const best = (tallies: Named[]) => tallies.filter((tally) => over(tally) > 0).slice(0, 3)
   return {
     matches: matches.length,
-    days: days.size,
-    players: people.length,
-    mostOver: best(own.ranked(YEAR_MIN).filter(({ names: [name] }) => person(name, known) === name)),
-    pairs: best(pairs.ranked(PAIR_MIN)),
-    mostPlayed: people.sort((a, b) => b.matches - a.matches || a.name.localeCompare(b.name)).slice(0, 3),
-    upset: biggestUpset(matches),
-    streak,
-    biggestDay: { day, matches: count },
+    people: countPeople(matches, everyone(all)).size,
+    days: new Set(matches.map((match) => match.played)).size,
   }
 }

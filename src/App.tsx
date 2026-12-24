@@ -11,7 +11,7 @@ import { PlayersPage } from './pages/Players'
 import { StatsPage } from './pages/Stats'
 import { DetailsPage } from './pages/Details'
 import { BalancedTeamPage } from './pages/BalancedTeam'
-import { WrappedEveryonePage, WrappedPage, WrappedPlayerPage } from './wrapped/WrappedPages'
+import { WrappedPage, WrappedPlayerPage } from './wrapped/WrappedPages'
 
 /** A page opened from a link starts at its top; going back is left to the browser. */
 function ScrollToTop() {
@@ -74,7 +74,6 @@ function App() {
           <Route path="day/:day?" element={<DayPage matches={matches} />} />
           {/* Not linked from any page: it goes out as a link when the year is over. */}
           <Route path="wrapped/:year" element={<WrappedPage matches={matches} />} />
-          <Route path="wrapped/:year/everyone" element={<WrappedEveryonePage matches={matches} />} />
           <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={engine} matches={matches} />} />
           <Route path="balanced" element={<BalancedTeamPage engine={engine} />} />
           <Route path="stats" element={<StatsPage matches={matches} />} />
