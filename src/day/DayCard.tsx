@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '../components/Button'
-import { PlayerLabel } from '../components/PlayerLabel'
+import { PlayerLabel, TeamLabel } from '../components/PlayerLabel'
 import { useVariants } from '../data/variants'
 import type { PlayerName } from '../engine/types'
 import { Change } from './Change'
@@ -82,9 +82,10 @@ export function DayCard({ day, summary, still }: DayCardProps) {
               style={{ '--rank': rank, zIndex: match?.winTeam.has(name) ? 1 : 0 } as CSSProperties}
               data-out={out || undefined}
             >
-              <span className="flex min-w-0 flex-1 items-baseline gap-1">
+              {/* On two lines where there is no room for one. */}
+              <span className={`flex min-w-0 flex-1 items-baseline gap-x-1 ${how(name) ? 'flex-wrap leading-tight' : ''}`}>
                 <span className="truncate font-medium">{person(name)}</span>
-                {how(name) && <span className="shrink-0 text-xs text-muted">({how(name)})</span>}
+                {how(name) && <span className="shrink-0 text-xs leading-tight text-muted">({how(name)})</span>}
               </span>
               <span className="w-14 text-right">{row.wins}-{row.losses}</span>
               <span className="w-18 text-right"><Change value={row.change} ms={move} /></span>
@@ -114,13 +115,11 @@ function Team({ label, names, won = false }: { label: string; names: Set<PlayerN
 
 function Highlights({ summary, shown, still }: { summary: DaySummary; shown: boolean; still: boolean }) {
   const { upset, climber, pair, streak } = summary
-  const { label } = useVariants()
-  const both = (names: Iterable<PlayerName>) => [...names].map(label).join(' + ')
   const lines: [string, ReactNode][] = []
-  if (upset) lines.push(['Upset', `${both(upset.match.winTeam)} beat ${both(upset.match.loseTeam)} with a ${Math.round(upset.chance * 100)}% chance`])
-  if (climber) lines.push(['Biggest climb', `${label(climber.name)}, up ${Math.round(climber.change)}`])
-  if (pair) lines.push(['Best pair', <>{both(pair.names)}, <span className="whitespace-nowrap">{pair.wins}-{pair.losses}</span></>])
-  if (streak) lines.push(['Streak', `${label(streak.name)} won ${streak.wins} in a row`])
+  if (upset) lines.push(['Upset', <><TeamLabel names={upset.match.winTeam} /> beat <TeamLabel names={upset.match.loseTeam} /> with a {Math.round(upset.chance * 100)}% chance</>])
+  if (climber) lines.push(['Biggest climb', <><PlayerLabel name={climber.name} />, up {Math.round(climber.change)}</>])
+  if (pair) lines.push(['Best pair', <><TeamLabel names={pair.names} />, <span className="whitespace-nowrap">{pair.wins}-{pair.losses}</span></>])
+  if (streak) lines.push(['Streak', <><PlayerLabel name={streak.name} /> won {streak.wins} in a row</>])
 
   return (
     <dl className="col-start-1 row-start-1 grid gap-1.5 text-sm" style={{ visibility: shown ? 'visible' : 'hidden' }}>

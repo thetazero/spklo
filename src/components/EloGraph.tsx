@@ -260,7 +260,9 @@ export function EloGraph({ allMatches, selectedPlayers, otherSelves = NOBODY }: 
                 x={x}
                 y={line === highest.line ? y - 12 : y + 22}
                 textAnchor={x > marginLeft + chartWidth - 50 ? 'end' : x < marginLeft + 50 ? 'start' : 'middle'}
-                className={line === 0 ? 'fill-fg' : 'fill-muted'}
+                className={`stroke-page ${line === 0 ? 'fill-fg' : 'fill-muted'}`}
+                strokeWidth="4"
+                paintOrder="stroke"
                 fontSize={tickFontSize}
                 fontWeight="600"
               >

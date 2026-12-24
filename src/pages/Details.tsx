@@ -5,6 +5,7 @@ import { EloGraph } from '../components/EloGraph'
 import { MatchTable } from '../components/MatchTable'
 import { Page } from '../components/Page'
 import { PlayerCard } from '../components/PlayerCard'
+import { TeamLabel } from '../components/PlayerLabel'
 import { PlayerSelector } from '../components/PlayerSelector'
 import { TeamCard } from '../components/TeamCard'
 import { detailsLink } from '../data/detailsLink'
@@ -128,7 +129,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
 
   return (
     <Page
-      title={player1 ? selectedPlayers.map(label).join(' + ') : 'Details'}
+      title={player1 ? <TeamLabel names={selectedPlayers} /> : 'Details'}
       intro={player1 ? undefined : 'Pick one player, or two to see them as a team.'}
     >
       {summary}
