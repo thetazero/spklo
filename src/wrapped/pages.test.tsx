@@ -4,14 +4,11 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { toMatch } from '../data/load'
 import { makeVariants, VariantsContext } from '../data/variants'
-import { rate } from '../engine/main'
 import { WrappedPage, WrappedPlayerPage } from './pages'
-import { savedGames } from './saved'
+import { savedHistory } from './saved'
 
-const { games, variants } = savedGames()
-const { history } = rate(games.map(toMatch))
+const { history, variants } = savedHistory()
 const who = makeVariants(variants)
 
 let root: Root

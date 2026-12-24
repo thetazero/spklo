@@ -11,7 +11,7 @@ RUN apk add --no-cache musl-dev && mkdir /data
 WORKDIR /server
 COPY server ./
 COPY --from=app /app/dist /dist
-RUN SPKLO_DIST=/dist cargo build --release --locked
+RUN SPKLO_DIST=/dist cargo build --release --locked --bin spklo
 
 FROM scratch
 COPY --from=build --chown=1000:1000 /data /data

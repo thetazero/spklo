@@ -1,7 +1,7 @@
 import { Page } from '../components/Page'
 import { PlayerRankings } from '../components/PlayerRankings'
 import { LatestDay } from '../day/RecapLink'
-import type { History } from '../engine/main'
+import type { History } from '../engine/history'
 
 interface PlayersPageProps {
   history: History

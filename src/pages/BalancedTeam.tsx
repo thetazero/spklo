@@ -1,89 +1,35 @@
-import { useMemo, useRef, useState } from 'react'
-import type { Chance, History } from '../engine/main'
-import type { PlayerName } from '../engine/types'
+import { useRef, useState } from 'react'
+import type { History, PlayerName } from '../engine/history'
 import { Button } from '../components/Button'
 import { Matchup, type MatchupSide } from '../components/Matchup'
 import { Page } from '../components/Page'
 import { PlayerLabel } from '../components/PlayerLabel'
 import { PlayerSelector } from '../components/PlayerSelector'
-import { useVariants, type Variants } from '../data/variants'
-
-interface BalancedTeamPageProps {
-  history: History
-  chance: Chance
-}
+import { useBalanced, type Side } from '../data/balanced'
+import { useVariants } from '../data/variants'
 
 const MIN_PLAYERS = 4
 const MAX_PLAYERS = 20
 
-interface MatchupResult {
-  team1: [PlayerName, PlayerName]
-  team2: [PlayerName, PlayerName]
-  team1Elo: number
-  team2Elo: number
-  eloDifference: number
-  team1WinProbability: number
-}
-
-const combinedElo = (history: History, [a, b]: [PlayerName, PlayerName]) => history.getElo(a) + history.getElo(b)
-
-function findAllMatchups(players: PlayerName[], history: History, chance: Chance, person: Variants['person']): MatchupResult[] {
-  const matchups: MatchupResult[] = []
-
-  // Generate all possible pairs
-  const pairs: [PlayerName, PlayerName][] = []
-  for (let i = 0; i < players.length; i++) {
-    for (let j = i + 1; j < players.length; j++) {
-      pairs.push([players[i], players[j]])
-    }
-  }
-
-  // Generate all matchups (each pair of non-overlapping pairs)
-  for (let i = 0; i < pairs.length; i++) {
-    for (let j = i + 1; j < pairs.length; j++) {
-      const team1 = pairs[i]
-      const team2 = pairs[j]
-      // Skip if anyone is in it twice, themselves or playing left-handed
-      if (new Set([...team1, ...team2].map(person)).size < 4) continue
-
-      const team1Elo = combinedElo(history, team1)
-      const team2Elo = combinedElo(history, team2)
-      matchups.push({
-        team1,
-        team2,
-        team1Elo,
-        team2Elo,
-        eloDifference: Math.abs(team1Elo - team2Elo),
-        team1WinProbability: chance(new Set(team1), new Set(team2))
-      })
-    }
-  }
-
-  return matchups.sort((a, b) => a.eloDifference - b.eloDifference)
-}
-
-function toSide(label: string, team: [PlayerName, PlayerName], winProbability: number, history: History): MatchupSide {
-  const together = history.getPairMatchCount(...team)
+function toSide(label: string, { players, elo, chance, together }: Side): MatchupSide {
   return {
     label,
-    players: team.map(name => ({ name, elo: history.getElo(name), matchCount: history.getMatchCount(name) })),
-    totalElo: combinedElo(history, team),
-    winProbability,
+    players: players.map(({ name, elo, games }) => ({ name, elo, matchCount: games })),
+    totalElo: elo,
+    winProbability: chance,
     note: `${together} ${together === 1 ? 'match' : 'matches'} together`,
   }
 }
 
-export function BalancedTeamPage({ history, chance }: BalancedTeamPageProps) {
+export function BalancedTeamPage({ history }: { history: History }) {
   const [selectedPlayers, setSelectedPlayers] = useState<PlayerName[]>([])
   const resultRef = useRef<HTMLElement>(null)
 
   const { any, person } = useVariants()
   const people = new Set(selectedPlayers.map(person)).size
 
-  const matchups = useMemo(() => {
-    if (selectedPlayers.length < MIN_PLAYERS) return []
-    return findAllMatchups(selectedPlayers, history, chance, person)
-  }, [selectedPlayers, history, chance, person])
+  const missing = MIN_PLAYERS - people
+  const { matchups, loading, error, retry } = useBalanced(selectedPlayers, missing <= 0)
 
   const handlePlayerSelect = (player: PlayerName, shiftKey: boolean) => {
     if (shiftKey) {
@@ -98,8 +44,6 @@ export function BalancedTeamPage({ history, chance }: BalancedTeamPageProps) {
   }
 
   const mostBalanced = matchups[0]
-  const topMatchups = matchups.slice(0, 10)
-  const missing = MIN_PLAYERS - people
 
   return (
     <Page title="Balanced" intro={`Pick four or more players to get the fairest teams.${any ? ' Pick someone both ways and the teams use whichever is fairer.' : ''}`}>
@@ -126,40 +70,47 @@ export function BalancedTeamPage({ history, chance }: BalancedTeamPageProps) {
         </div>
       )}
 
+      {error && (
+        <div className="px-4 pt-6 md:px-0" role="alert">
+          <p className="mb-4 text-down">Error: {error}</p>
+          <Button onClick={retry}>Try again</Button>
+        </div>
+      )}
+      {loading && !mostBalanced && <p className="px-4 pt-6 text-muted md:px-0" role="status">Loading teams...</p>}
+
       {mostBalanced && (
-        <section ref={resultRef} className="pt-6 md:scroll-mt-14">
+        <section ref={resultRef} aria-busy={loading} className="pt-6 aria-busy:opacity-50 md:scroll-mt-14">
           <h2 className="px-4 text-lg font-semibold md:px-0">Most balanced matchup</h2>
           <p className="px-4 pb-3 text-sm text-muted md:px-0">
-            ELO difference <span className="font-medium text-fg">{mostBalanced.eloDifference.toFixed(1)}</span>
+            ELO difference <span className="font-medium text-fg">{mostBalanced.difference.toFixed(1)}</span>
           </p>
           <div className="px-4 md:px-0">
             <Matchup
-              left={toSide('Team 1', mostBalanced.team1, mostBalanced.team1WinProbability, history)}
-              right={toSide('Team 2', mostBalanced.team2, 1 - mostBalanced.team1WinProbability, history)}
+              left={toSide('Team 1', mostBalanced.teams[0])}
+              right={toSide('Team 2', mostBalanced.teams[1])}
             />
           </div>
         </section>
       )}
 
-      {topMatchups.length > 1 && (
-        <section className="pt-8 pb-4">
-          <h2 className="px-4 pb-2 text-lg font-semibold md:px-0">Top {topMatchups.length} matchups</h2>
+      {matchups.length > 1 && (
+        <section aria-busy={loading} className="pt-8 pb-4 aria-busy:opacity-50">
+          <h2 className="px-4 pb-2 text-lg font-semibold md:px-0">Top {matchups.length} matchups</h2>
           <ol className="mx-4 border-t border-line md:mx-0">
-            {topMatchups.map((matchup, index) => (
+            {matchups.map((matchup, index) => (
               <li key={index} className="border-b border-line py-3 last:border-0">
                 <div className="flex justify-between gap-2 text-sm text-muted">
                   <span>#{index + 1}</span>
                   <span>
-                    ELO diff <span className="font-medium text-fg">{matchup.eloDifference.toFixed(1)}</span>
+                    ELO diff <span className="font-medium text-fg">{matchup.difference.toFixed(1)}</span>
                     {' · '}
                     Win <span className="font-medium text-fg">
-                      {(Math.max(matchup.team1WinProbability, 1 - matchup.team1WinProbability) * 100).toFixed(0)}%
+                      {(Math.max(...matchup.teams.map(({ chance }) => chance)) * 100).toFixed(0)}%
                     </span>
                   </span>
                 </div>
                 <div className="mt-1 grid grid-cols-2 gap-4 leading-tight">
-                  <MatchupTeam team={matchup.team1} elo={matchup.team1Elo} />
-                  <MatchupTeam team={matchup.team2} elo={matchup.team2Elo} />
+                  {matchup.teams.map((team, i) => <MatchupTeam key={i} team={team} />)}
                 </div>
               </li>
             ))}
@@ -170,10 +121,10 @@ export function BalancedTeamPage({ history, chance }: BalancedTeamPageProps) {
   )
 }
 
-function MatchupTeam({ team, elo }: { team: [PlayerName, PlayerName]; elo: number }) {
+function MatchupTeam({ team: { players, elo } }: { team: Side }) {
   return (
     <div className="min-w-0">
-      {team.map(name => <div key={name}><PlayerLabel name={name} /></div>)}
+      {players.map(({ name }) => <div key={name}><PlayerLabel name={name} /></div>)}
       <div className="mt-1 text-sm text-muted">{Math.round(elo)}</div>
     </div>
   )

@@ -1,6 +1,6 @@
 import type { Variants } from '../data/variants'
 import { eloIn } from '../engine/history'
-import type { History } from '../engine/main'
+import type { History } from '../engine/history'
 import type { PlayerName } from '../engine/types'
 
 /*

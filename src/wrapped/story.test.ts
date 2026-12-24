@@ -1,20 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import type { Game } from '../data/load'
 import { makeVariants, type Variant } from '../data/variants'
-import { rate } from '../engine/main'
-import { toMatch } from '../data/load'
+import { historyOf, rowsOf, type Played } from '../engine/testRows'
 import { different, moments, shared, type Fact, type Moment } from './pick'
-import { savedGames, yearOfGames } from './saved'
+import { savedHistory, yearOf as makeYearOf } from './saved'
 import { makeStory, storyNames, type Story } from './story'
 import { article, nth, percent, spoken } from './words'
 import { posterLines } from './text'
 import { makeYear, type MyGame, type Period, type Person, type Year } from './year'
 
-const saved = savedGames()
+const saved = savedHistory()
 const yearOf = (() => {
   const years = new Map<number, Year>()
   return (year: number) => {
-    if (!years.has(year)) years.set(year, yearOfGames(saved.games, saved.variants, year))
+    if (!years.has(year)) years.set(year, makeYearOf(saved.history, saved.variants, year))
     return years.get(year)!
   }
 })()
@@ -22,11 +20,9 @@ const story = (name: string, year = 2026) => makeStory(yearOf(year), name)!
 const facts = (s: Story) => s.cards.flatMap((card) => (card.id === 'moment' ? card.fact!.id : []))
 const said = (s: Story, id: string) => s.cards.filter((card) => card.id === id).map((card) => spoken(card.say))
 
-/** Games between A and B against C and D and so on, all on one day a game. */
-function game(id: number, played: string | null, win: string, lose: string): Game {
-  return { id, era: 'new', played, win: win.split(' ') as Game['win'], lose: lose.split(' ') as Game['lose'] }
-}
-const repeat = (n: number, make: (i: number) => Game) => Array.from({ length: n }, (_, i) => make(i))
+/** A game of A and B against C and D and so on, with made-up ratings. */
+const game = (played: string | null, win: string, lose: string): Played => ({ played, win: win.split(' '), lose: lose.split(' ') })
+const repeat = (n: number, make: (i: number) => Played) => Array.from({ length: n }, (_, i) => make(i))
 
 describe('the real games', () => {
   it('tells 14 in a row and 14-0 once to Losha, who won 7 of them with Thomas, and not to Thomas', () => {
@@ -87,7 +83,7 @@ describe('the real games', () => {
     }
     // The same climb with a rating that is less, and then more certain.
     const year = (stdev: number) => {
-      const { history } = rate(saved.games.map(toMatch))
+      const history = historyOf(saved.history.rows)
       history.getEloStdev = () => stdev
       history.until = () => history
       return makeStory(makeYear({ history, variants: makeVariants(saved.variants), year: 2026 }), 'Gaurav')!
@@ -110,23 +106,22 @@ describe('the real games', () => {
   })
 
   it('has no hindsight: a game changes no rating from before it', () => {
-    const usual = (games: Game[]) => yearOfGames(games, saved.variants, 2026).period(true).people.find((person) => person.name === 'Losha')!.usual
-    const [then, now] = [usual(saved.games.slice(0, -60)), usual(saved.games)]
+    const usual = (rows: typeof saved.history.rows) => makeYearOf(historyOf(rows), saved.variants, 2026).period(true).people.find((person) => person.name === 'Losha')!.usual
+    const [then, now] = [usual(saved.history.rows.slice(0, -60)), usual(saved.history.rows)]
     expect(then.length).toBeGreaterThan(250)
     // The last one is the rating with everything known by then.
     expect(now.slice(0, then.length - 1)).toEqual(then.slice(0, -1))
   })
 
   it('ends on the rating of the players page', () => {
-    const { history } = rate(saved.games.map(toMatch))
     for (const { name, rating } of yearOf(2026).period(false).people) {
-      if (rating !== null) expect(rating, name).toBe(Math.round(history.getElo(name)))
+      if (rating !== null) expect(rating, name).toBe(Math.round(saved.history.getElo(name)))
     }
   })
 
   it('stays the same when later years are played', () => {
-    const later = repeat(12, (i) => game(1000 + i, '2027-02-01', 'Kenji Grace', 'Losha Neel'))
-    const after = yearOfGames([...saved.games, ...later], saved.variants, 2026)
+    const later = repeat(12, () => game('2027-02-01', 'Kenji Grace', 'Losha Neel'))
+    const after = makeYearOf(historyOf([...saved.history.rows, ...rowsOf(later)]), saved.variants, 2026)
     for (const name of storyNames(yearOf(2026))) {
       const [a, b] = [story(name), makeStory(after, name)!]
       expect(b.cards.map((card) => card.say)).toEqual(a.cards.map((card) => card.say))
@@ -247,19 +242,19 @@ describe('ranking', () => {
 })
 
 describe('made-up cases', () => {
-  const at = (games: Game[], name = 'A', year = 2026, variants: Variant[] = []) => makeStory(yearOfGames(games, variants, year), name)
+  const at = (games: Played[], name = 'A', year = 2026, variants: Variant[] = []) => makeStory(makeYearOf(historyOf(rowsOf(games)), variants, year), name)
 
   it('has no opponent card about someone never beaten', () => {
-    const s = at(repeat(12, (i) => game(i, `2026-05-0${1 + (i % 3)}`, 'C D', i % 2 ? 'A B' : 'A E')))!
+    const s = at(repeat(12, (i) => game(`2026-05-0${1 + (i % 3)}`, 'C D', i % 2 ? 'A B' : 'A E')))!
     expect(s.cards.map((card) => card.id)).not.toContain('opponent')
     expect(s.poster.say).toEqual({ big: '12', after: 'games in 2026' })
   })
 
   it('names who they faced most only from a third of the games won', () => {
-    // C is on the other side in all ten, each time with someone else.
+    // C is on the other side in all ten, each time with someone else, and going by the ratings A wins 3 or 4.
     const against = (wins: number) => repeat(10, (i) => {
       const [mine, theirs] = [`A ${'BE'[i % 2]}`, `C ${'DFGH'[i % 4]}`]
-      return i >= 10 - wins ? game(i, '2026-05-01', mine, theirs) : game(i, '2026-05-01', theirs, mine)
+      return i >= 10 - wins ? { ...game('2026-05-01', mine, theirs), chance: 0.35 } : { ...game('2026-05-01', theirs, mine), chance: 0.65 }
     })
     const told = (wins: number) => {
       const s = at(against(wins))!
@@ -276,32 +271,32 @@ describe('made-up cases', () => {
   })
 
   it('names two equal partners and drops three', () => {
-    const with2 = repeat(10, (i) => game(i, '2026-05-01', `A ${'BE'[i % 2]}`, 'C D'))
+    const with2 = repeat(10, (i) => game('2026-05-01', `A ${'BE'[i % 2]}`, 'C D'))
     expect(said(at(with2)!, 'partner')).toEqual(['You teamed up most with B and E 5 games with each.'])
-    const with3 = repeat(12, (i) => game(i, '2026-05-01', `A ${'BEF'[i % 3]}`, 'C D'))
+    const with3 = repeat(12, (i) => game('2026-05-01', `A ${'BEF'[i % 3]}`, 'C D'))
     expect(said(at(with3)!, 'partner')).toEqual([])
   })
 
   it('does not repeat the partner beside never having lost with them', () => {
-    const s = at(repeat(15, (i) => (i % 3 ? game(i, '2026-05-01', 'A B', 'C D') : game(i, '2026-05-01', 'C D', 'A E'))))!
+    const s = at(repeat(15, (i) => (i % 3 ? game('2026-05-01', 'A B', 'C D') : game('2026-05-01', 'C D', 'A E'))))!
     expect(s.cards.map((card) => card.id)).not.toContain('partner')
     expect(said(s, 'moment')).toContain('You and B played 10 games together and never lost.')
   })
 
   it('counts games without a date for all the years but for no year, nor a first one', () => {
-    const undated = repeat(20, (i) => game(i, null, 'A B', 'C D'))
-    const dated = repeat(10, (i) => game(100 + i, '2026-05-01', i % 2 ? 'A B' : 'C D', i % 2 ? 'C D' : 'A B'))
+    const undated = repeat(20, () => game(null, 'A B', 'C D'))
+    const dated = repeat(10, (i) => game('2026-05-01', i % 2 ? 'A B' : 'C D', i % 2 ? 'C D' : 'A B'))
     const s = at([...undated, ...dated])!
     expect(said(s, 'year')[0]).toContain('10 games')
     expect(s.cards.map((card) => card.id)).not.toContain('since')
     expect(s.ranking.map((m) => m.fact.id)).not.toContain('first year')
-    const short = at([...undated, ...undated.map((g) => ({ ...g, id: g.id + 50 })), ...dated.slice(0, 3)])!
+    const short = at([...undated, ...undated, ...dated.slice(0, 3)])!
     expect(short.short).toBe(true)
     expect(said(short, 'moment')[0]).toMatch(/^In all these years, you /)
   })
 
   it('leaves a variant out of the rating and the streak, and counts it for the rest', () => {
-    const games = repeat(20, (i) => game(i, '2026-05-01', i % 2 ? 'A B' : 'Aleft B', i % 4 < 2 ? 'C D' : 'E F'))
+    const games = repeat(20, (i) => game('2026-05-01', i % 2 ? 'A B' : 'Aleft B', i % 4 < 2 ? 'C D' : 'E F'))
     const s = at(games, 'A', 2026, [{ name: 'Aleft', of: 'A', as: 'left-handed' }])!
     expect(said(s, 'year')[0]).toContain('20 games')
     expect(s.ranking.find((m) => m.fact.id === 'streak')!.games).toHaveLength(10)
@@ -373,18 +368,20 @@ describe('every sentence', () => {
       const variants: Variant[] = [{ name: 'P0left', of: 'P0', as: 'left-handed' }]
       const start = 2020 + Math.floor(random() * 7)
       const total = 15 + Math.floor(random() * 90)
-      const games = Array.from({ length: total }, (_, i): Game => {
+      const games = Array.from({ length: total }, (_, i): Played => {
         const [a, b, c, d] = people.map((p) => ({ p, at: random() / (1 + people.indexOf(p) / 4) })).sort((x, y) => y.at - x.at).map(({ p }) => p)
-        const wins = random() < 1 / (1 + Math.exp(c.skill + d.skill - a.skill - b.skill))
+        const chance = 1 / (1 + Math.exp(c.skill + d.skill - a.skill - b.skill))
+        const wins = random() < chance
         const label = ({ name }: { name: string }) => (name === 'P0' && random() < 0.3 ? 'P0left' : name)
-        const [one, two]: Game['win'][] = [[label(a), label(b)], [label(c), label(d)]]
+        const [one, two] = [[label(a), label(b)], [label(c), label(d)]]
         const year = start + Math.floor((i / total) * (2027 - start))
         const day = `${year}-${String(1 + Math.floor((i / total) * 12)).padStart(2, '0')}-0${1 + Math.floor(random() * 2)}`
-        return { id: i + 1, era: 'new', played: league % 5 === 0 && i < total / 4 ? null : day, win: wins ? one : two, lose: wins ? two : one }
+        const expected = wins ? chance : 1 - chance
+        return { played: league % 5 === 0 && i < total / 4 ? null : day, win: wins ? one : two, lose: wins ? two : one, chance: expected, points: 40 * (1 - expected) }
       })
       // As the server has them: undated first, then by day.
       games.sort((a, b) => (a.played ?? '').localeCompare(b.played ?? ''))
-      const { history } = rate(games.map(toMatch))
+      const history = historyOf(rowsOf(games))
       for (const number of [2025, 2026]) {
         const year = makeYear({ history, variants: makeVariants(variants), year: number })
         for (const name of storyNames(year)) {

@@ -12,8 +12,8 @@ dist
 dist-ssr
 *.local
 
-# Cached snapshot of the live games used by the offline eval
-src/data/.games-cache.json
+# The live games, kept by the eval
+.games-cache.json
 
 # Editor directories and files
 .vscode/*

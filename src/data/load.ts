@@ -1,5 +1,6 @@
-import type { Match, PlayerName } from "../engine/types.js";
-import type { Variant } from "./variants.js";
+import { History } from "../engine/history.ts";
+import type { PlayerName, Row, Table } from "../engine/types.ts";
+import type { Variant } from "./variants.ts";
 
 type Team = [PlayerName, PlayerName];
 
@@ -14,16 +15,47 @@ export interface Game {
   lose: Team;
 }
 
-export function toMatch(game: Game): Match {
-  return { winner: new Set(game.win), loser: new Set(game.lose), played: game.played };
+/** What `GET /api/history` gives; see server/README.md. The lists of numbers go with `games`. */
+export interface HistoryAnswer {
+  /** A newer version of the games that the server could not rate, if there is one. */
+  failed: number | null;
+  table: {
+    version: number;
+    newcomer: number;
+    variants: Variant[];
+    games: Game[];
+    /** In the order they first played, which is the order of each row of ratings. */
+    players: PlayerName[];
+    chances: number[];
+    elos: number[][];
+    stdevs: number[][];
+  };
 }
 
-/** Every game, in the order played, and which names are someone playing another way. */
-export async function fetchData(origin: string = ""): Promise<{ games: Game[]; variants: Variant[] }> {
-  const response = await fetch(`${origin}/api/games`);
-  if (!response.ok) throw new Error(`Could not load the games: ${response.status}`);
-  const { games, variants = [] } = await response.json();
-  return { games, variants };
+export interface Data {
+  history: History;
+  variants: Variant[];
+  /** Whether the ratings are behind the games. */
+  behind: boolean;
 }
 
-export const fetchGames = async (origin?: string) => (await fetchData(origin)).games;
+export function readHistory({ failed, table }: HistoryAnswer): Data {
+  const { newcomer, variants, games, players, chances, elos, stdevs } = table;
+  const named = (numbers: number[]) => Object.fromEntries(numbers.map((number, i) => [players[i], number]));
+  const start: Table = { elo: {}, stdev: {}, newcomer };
+  let before = start;
+  const rows = games.map(({ win, lose, played }, i): Row => {
+    const after = { elo: named(elos[i]), stdev: named(stdevs[i]), newcomer };
+    const row = { winTeam: new Set(win), loseTeam: new Set(lose), played, expectedWinProbability: chances[i], before, after };
+    before = after;
+    return row;
+  });
+  return { history: new History(rows, start), variants, behind: failed !== null };
+}
+
+/** Every match in the order played with the ratings after it, and which names are someone playing another way. */
+export async function fetchHistory(origin: string = ""): Promise<Data> {
+  const response = await fetch(`${origin}/api/history`);
+  if (!response.ok) throw new Error(`Could not load the matches: ${response.status}`);
+  return readHistory(await response.json());
+}

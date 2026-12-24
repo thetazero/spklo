@@ -95,7 +95,7 @@ impl Rater {
         rater
     }
 
-    pub fn publish(&self, state: &State, games: &[Game]) -> Published {
+    pub fn publish(&self, version: u64, games: &[Game], variants: &[Variant]) -> Published {
         let numbers = |row: &Row| row.elos.iter().chain(&row.stdevs).all(|x| x.is_finite()) && row.chance.is_finite();
         if let Some(i) = self.rows.iter().position(|row| !numbers(row)) {
             panic!("game {} gave a rating that is not a number", games[i].id);
@@ -114,9 +114,9 @@ impl Rater {
         let history = History {
             failed: None,
             table: Rows {
-                version: state.events,
+                version,
                 newcomer: NEWCOMER,
-                variants: state.variants(),
+                variants,
                 games,
                 players: self.whr.players(),
                 chances: Numbers(self.rows.iter().map(|row| rounded(row.chance, 8))),
@@ -126,10 +126,10 @@ impl Rater {
         };
         let body = serde_json::to_vec(&history).expect("a table is always JSON");
         let table = Table {
-            version: state.events,
+            version,
             players,
             together,
-            variants: state.variants().to_vec(),
+            variants: variants.to_vec(),
             forecast: self.whr.forecast(),
         };
         Published { table: Arc::new(table), answer: Answer::new(body) }
@@ -225,7 +225,7 @@ impl Ratings {
             // Taken, so that after a panic there is none, and the next attempt starts from the first game.
             let games = state.games();
             let now = rater.take().unwrap_or_else(Rater::new).follow(&games);
-            let published = now.publish(state, &games);
+            let published = now.publish(state.events, &games, state.variants());
             rater = Some(now);
             published
         })
@@ -281,7 +281,7 @@ impl Ratings {
 mod tests {
     use super::*;
     use crate::log::{Change, Era, Log};
-    use crate::whr::tests::{games, golden, league, log_with, rate};
+    use crate::whr::tests::{games, golden, league, log_with, rate, updated};
     use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
     use std::sync::{Mutex, mpsc};
     use serde_json::json;
@@ -322,10 +322,24 @@ mod tests {
                 rater = rater.follow(&games);
                 let teams: Vec<_> = games.iter().map(|game| (game.win.clone(), game.lose.clone())).collect();
                 assert_eq!(rater.rows, rate(&teams).1);
-                assert_eq!(rater.publish(&state, &games).answer.body, Rater::new().follow(&games).publish(&state, &games).answer.body);
+                assert_eq!(rater.publish(state.events, &games, state.variants()).answer.body, Rater::new().follow(&games).publish(state.events, &games, state.variants()).answer.body);
                 let Some(change) = changes.pop() else { break };
                 add(&mut log, change);
             }
+        }
+    }
+
+    /// The tests of the site read this answer from a file, and it is what this gives for the games in it.
+    #[test]
+    fn the_answer_saved_for_the_site_is_ours() {
+        let path = "../src/wrapped/history.json";
+        let saved = std::fs::read_to_string(format!("{}/{path}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let table = &serde_json::from_str::<serde_json::Value>(&saved).unwrap()["table"];
+        let games: Vec<Game> = serde_json::from_value(table["games"].clone()).unwrap();
+        let variants: Vec<Variant> = serde_json::from_value(table["variants"].clone()).unwrap();
+        let now = Rater::new().follow(&games).publish(table["version"].as_u64().unwrap(), &games, &variants).answer.body;
+        if !updated(path, || String::from_utf8(now.to_vec()).unwrap()) {
+            assert!(now == saved, "if the formula changed on purpose, see src/bin/eval/README.md");
         }
     }
 
@@ -361,7 +375,7 @@ mod tests {
     }
     fn published(state: &State) -> Published {
         let games = state.games();
-        Rater::new().follow(&games).publish(state, &games)
+        Rater::new().follow(&games).publish(state.events, &games, state.variants())
     }
     type Shared = Arc<Mutex<Log>>;
     fn shared(name: &str, games: usize) -> (Shared, impl Fn() -> State + Send + use<>) {
@@ -405,7 +419,7 @@ mod tests {
         let games = log.state().games();
         let mut rater = Rater::new().follow(&games);
         rater.rows[2].elos[0] = f64::NAN;
-        rater.publish(log.state(), &games);
+        rater.publish(5, &games, &[]);
     }
 
     #[tokio::test]

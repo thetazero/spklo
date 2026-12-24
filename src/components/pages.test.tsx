@@ -3,8 +3,8 @@ import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { emptyTable } from '../engine/history'
-import { rate, type Match, type Row } from '../engine/main'
+import { historyOf, rowsOf, type Played } from '../engine/testRows'
+import type { BalancedMatchup, Side } from '../data/balanced'
 import { makeVariants, VariantsContext } from '../data/variants'
 import { DayPage } from '../day/DayPage'
 import { CalibrationCard } from './CalibrationCard'
@@ -38,11 +38,11 @@ const click = (tag: string, text: string) => {
   act(() => found.click())
 }
 const column = (n: number) => [...page.querySelectorAll(`tbody td:nth-child(${n})`)].map(td => td.textContent)
-const times = (n: number, win: string[], lose: string[]): Match[] =>
-  Array.from({ length: n }, () => ({ winner: new Set(win), loser: new Set(lose) }))
+const times = (n: number, win: string[], lose: string[], chance?: number): Played[] =>
+  Array.from({ length: n }, () => ({ played: null, win, lose, chance }))
 
-const details = (matches: Match[]) => {
-  const { history } = rate(matches)
+const details = (matches: Played[], others = 0) => {
+  const history = historyOf(rowsOf(matches, others))
   show(<MemoryRouter><DetailsPage history={history} /></MemoryRouter>)
   return history
 }
@@ -88,7 +88,7 @@ it('Details: the graph of a rating that hardly moved has an axis that can be rea
 
 it('Details: the graph is the rating after each match they played, and ends at the rating on the players page', () => {
   const matches = [...times(3, ['Ann', 'Bob'], ['Cat', 'Dan']), ...times(2, ['Cat', 'Eve'], ['Bob', 'Dan'])]
-  const history = details(matches)
+  const history = details(matches, 3)
   click('button', 'Ann')
   const slider = page.querySelector('[role=slider]')!
   const press = (key: string) => act(() => { slider.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })) })
@@ -112,13 +112,13 @@ it('Details: the selected player is on the left, won or lost', () => {
   const [newest, oldest] = [...page.querySelectorAll('main ol > li')].map(teams)
   expect(newest[0]).toMatch(/^LostBob\d+-\d+\.\dDan\d+-\d+\.\d$/)
   expect(newest[1]).toMatch(/^Won, \d+% chanceCat\d+\+\d+\.\dAnn\d+\+\d+\.\d$/)
-  expect(oldest[0]).toMatch(/^Won, 50% chanceAnn\d+\+\d+\.\dBob\d+\+\d+\.\d$/)
+  expect(oldest[0]).toMatch(/^Won, 60% chanceAnn\d+\+\d+\.\dBob\d+\+\d+\.\d$/)
   expect(oldest[1]).toMatch(/^Lost/)
 })
 
 it('Matches: the winners are on the left with a chance that is never 0% or 100%, and a day has its recap', () => {
-  const { history } = rate(times(2, ['Ann', 'Bob'], ['Cat', 'Dan']))
-  const matches = history.rows.map((match, i) => ({ ...match, played: '2026-12-23', expectedWinProbability: i ? 0.999 : 0.001 }))
+  const matches = rowsOf([0.001, 0.999].flatMap(chance => times(1, ['Ann', 'Bob'], ['Cat', 'Dan'], chance)))
+    .map(match => ({ ...match, played: '2026-12-23' }))
   show(<MemoryRouter><MatchesPage matches={matches} /></MemoryRouter>)
   const rows = [...page.querySelectorAll('ol > li')].map(teams)
   expect(rows.map(([left]) => left!.split('Ann')[0])).toEqual(['Won, 99% chance', 'Won, 1% chance'])
@@ -126,10 +126,7 @@ it('Matches: the winners are on the left with a chance that is never 0% or 100%,
 })
 
 /** Matches with the chance the winners were given. */
-const analyzed = (win: string, lose: string, chance: number, n: number): Row[] =>
-  times(n, [win, 'x'], [lose, 'y']).map(match => ({
-    played: null, expectedWinProbability: chance, winTeam: match.winner, loseTeam: match.loser, before: emptyTable, after: emptyTable,
-  }))
+const analyzed = (win: string, lose: string, chance: number, n: number) => rowsOf(times(n, [win, 'x'], [lose, 'y'], chance))
 
 it('Stats: a player with no wins does not break sorting by difference', () => {
   const matches = [
@@ -165,14 +162,14 @@ const both = [
   ...times(1, ['CrippleBob', 'Eve'], ['Ann', 'Dan']),
 ]
 const withVariants = (page: 'players' | 'matches' | 'details' | 'balanced' | 'day', path = '/') => {
-  const { history, chance } = rate(both.map(match => ({ ...match, played: '2026-12-23' })))
+  const history = historyOf(rowsOf(both.map(match => ({ ...match, played: '2026-12-23' }))))
   show(
     <VariantsContext value={variants}>
       <MemoryRouter initialEntries={[path]}>
         {page === 'players' && <PlayersPage history={history} />}
         {page === 'matches' && <MatchesPage matches={history.rows} />}
         {page === 'details' && <DetailsPage history={history} />}
-        {page === 'balanced' && <BalancedTeamPage history={history} chance={chance} />}
+        {page === 'balanced' && <BalancedTeamPage history={history} />}
         {page === 'day' && <DayPage matches={history.rows} />}
       </MemoryRouter>
     </VariantsContext>,
@@ -236,17 +233,71 @@ it('Details: someone who plays one way has no switch', () => {
   expect(page.querySelector('[role=slider]')!.getAttribute('aria-valuetext')).toMatch(/^Now, ELO/)
 })
 
-it('Balanced: someone picked both ways plays only one of them', () => {
+const side = (a: string, b: string, chance: number, together = 3): Side => (
+  { players: [{ name: a, elo: 510.4, games: 6 }, { name: b, elo: 490, games: 1 }], elo: 1000.4, chance, together })
+const answers: BalancedMatchup[] = [
+  { difference: 12.34, teams: [side('AnnLeft', 'Bob', 0.52), side('Cat', 'Dan', 0.48, 1)] },
+  { difference: 40, teams: [side('Ann', 'Cat', 0.4), side('Bob', 'Dan', 0.6)] },
+]
+/** A server that answers when told to. */
+const server = () => {
+  const asked: { url: string; answer: (status: number, body: unknown) => Promise<void> }[] = []
+  vi.stubGlobal('fetch', (url: string) => new Promise((resolve) => {
+    asked.push({ url, answer: (status, body) => act(async () => resolve(new Response(JSON.stringify(body), { status }))) })
+  }))
+  return asked
+}
+const pick = (...names: string[]) => { for (const name of names) act(() => page.querySelector<HTMLElement>(`[data-player=${name}]`)!.click()) }
+const status = () => page.querySelector('[role=status]')!.textContent
+
+it('Balanced: asks for the teams of four people, a person both ways being one, and shows them', async () => {
+  const asked = server()
   withVariants('balanced')
-  const status = () => page.querySelector('[role=status]')!.textContent
-  for (const name of ['AnnLeft', 'Ann', 'Cat', 'Dan']) act(() => page.querySelector<HTMLElement>(`[data-player=${name}]`)!.click())
+  pick('AnnLeft', 'Ann', 'Cat', 'Dan')
   expect(status()).toBe('3 people picked1 more needed')
-  expect(page.textContent).not.toContain('Most balanced')
-  act(() => page.querySelector<HTMLElement>('[data-player=Bob]')!.click())
+  expect(asked).toEqual([])
+  pick('Bob')
   expect(status()).toBe('4 people picked')
-  // Three ways to split four people, for each way Ann plays.
-  const matchups = [...page.querySelectorAll('ol > li')].map(li => li.textContent!)
-  expect(matchups).toHaveLength(6)
-  expect(matchups.filter(text => text.includes('left-handed'))).toHaveLength(3)
-  for (const text of matchups) expect(text.match(/Ann/g)).toHaveLength(1)
+  expect(page.textContent).toContain('Loading teams...')
+  // In the order picked, which decides between equal ones.
+  expect(asked.map(({ url }) => url)).toEqual(['/api/balanced?players=AnnLeft&players=Ann&players=Cat&players=Dan&players=Bob'])
+  await asked[0].answer(200, { version: 1, matchups: answers })
+  expect(page.textContent).not.toContain('Loading')
+  expect(page.textContent).toContain('ELO difference 12.3')
+  expect(page.textContent).toContain('3 matches together')
+  expect(page.textContent).toContain('1 match together')
+  expect([...page.querySelectorAll('ol > li')].map(li => li.textContent)).toEqual([
+    '#1ELO diff 12.3 · Win 52%Ann (left-handed)Bob1000CatDan1000',
+    '#2ELO diff 40.0 · Win 60%AnnCat1000BobDan1000',
+  ])
+})
+
+it('Balanced: the teams of a former pick are marked as old, and never replace those of a later one', async () => {
+  const asked = server()
+  withVariants('balanced')
+  pick('Ann', 'Bob', 'Cat', 'Dan')
+  await asked[0].answer(200, { version: 1, matchups: answers.slice(1) })
+  const old = () => page.querySelector('section[aria-busy]')!.getAttribute('aria-busy')
+  expect(old()).toBe('false')
+  pick('Eve')
+  expect(old()).toBe('true')
+  pick('AnnLeft')
+  await asked[2].answer(200, { version: 1, matchups: answers })
+  await asked[1].answer(200, { version: 1, matchups: [] })
+  expect(old()).toBe('false')
+  expect(page.textContent).toContain('ELO difference 12.3')
+  click('button', 'Clear')
+  expect(page.textContent).not.toContain('Most balanced')
+})
+
+it('Balanced: says when the teams could not be loaded, and tries again', async () => {
+  const asked = server()
+  withVariants('balanced')
+  pick('Ann', 'Bob', 'Cat', 'Dan')
+  await asked[0].answer(503, { error: 'x' })
+  expect(page.querySelector('[role=alert]')!.textContent).toContain('Could not load the teams: 503')
+  click('button', 'Try again')
+  await asked[1].answer(200, { version: 1, matchups: answers })
+  expect(page.querySelector('[role=alert]')).toBeNull()
+  expect(page.textContent).toContain('ELO difference 12.3')
 })

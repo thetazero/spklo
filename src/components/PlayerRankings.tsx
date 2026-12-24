@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import type { History } from '../engine/main'
+import type { History } from '../engine/history'
 import { detailsLink } from '../data/detailsLink'
 import { useVariants } from '../data/variants'
 import { PlayerLabel } from './PlayerLabel'

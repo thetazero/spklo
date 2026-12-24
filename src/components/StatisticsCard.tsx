@@ -1,5 +1,5 @@
-import type { SummaryStats } from '../eval/metrics'
-import { BASELINE_LOG_LOSS } from '../eval/metrics'
+import type { SummaryStats } from '../data/metrics'
+import { BASELINE_LOG_LOSS } from '../data/metrics'
 
 interface StatisticItemProps {
   label: string

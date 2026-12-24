@@ -80,7 +80,7 @@ mod tests {
     use super::*;
     use crate::log::Change;
     use crate::ratings::Rater;
-    use crate::whr::tests::{games, golden, log_with};
+    use crate::whr::tests::{games, golden, log_with, updated};
     use serde_json::Value;
     use std::time::UNIX_EPOCH;
 
@@ -95,23 +95,29 @@ mod tests {
             log.append(log.state().events, vec![change], UNIX_EPOCH).unwrap();
         }
         let games = log.state().games();
-        let table = Rater::new().follow(&games).publish(log.state(), &games).table;
+        let table = Rater::new().follow(&games).publish(log.state().events, &games, log.state().variants()).table;
         let picks = saved["picks"].as_array().unwrap();
         assert_eq!(picks.len(), 44);
-        for pick in picks {
+        let now = |pick: &Value| -> Vec<Value> {
             let names: Vec<String> = pick[0].as_array().unwrap().iter().map(text).collect();
             let matchups = fairest(&table, &names).unwrap();
-            let now: Vec<Value> = matchups.iter().map(|Matchup { difference, teams: [one, two] }| {
+            matchups.iter().map(|Matchup { difference, teams: [one, two] }| {
                 assert!((one.chance + two.chance - 1.0).abs() < 1.1e-8);
                 let four: Vec<&String> = one.players.iter().chain(&two.players).map(|player| &player.name).collect();
                 serde_json::json!([four, difference, one.elo, two.elo, one.chance, one.together, one.players[0].games])
-            }).collect();
+            }).collect()
+        };
+        let lines = || picks.iter().map(|pick| serde_json::json!([pick[0], now(pick)]).to_string()).collect::<Vec<_>>().join(",\n");
+        if updated("tests/balanced.json", || format!("{{\"variants\":{},\n\"picks\":[\n{}\n]}}\n", saved["variants"], lines())) {
+            return;
+        }
+        for pick in picks {
             let shown = |m: &Value| {
                 let number = |i: usize, decimals| rounded(m[i].as_f64().unwrap(), decimals);
                 (m[0].clone(), number(1, 6), number(2, 6), number(3, 6), number(4, 8), m[5].clone(), m[6].clone())
             };
             let then = pick[1].as_array().unwrap();
-            assert_eq!(now.iter().map(shown).collect::<Vec<_>>(), then.iter().map(shown).collect::<Vec<_>>(), "{names:?}");
+            assert_eq!(now(pick).iter().map(shown).collect::<Vec<_>>(), then.iter().map(shown).collect::<Vec<_>>(), "{}", pick[0]);
         }
     }
 }

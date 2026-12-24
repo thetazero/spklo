@@ -49,8 +49,11 @@ Also: `SPKLO_DATA` (`/data`), `PORT` (`8080`), `SPKLO_BIND` (`0.0.0.0`).
 ## Run it here
 
 ```sh
+curl -fsS https://spike.losha.dev/api/log > /tmp/games.jsonl   # a copy of the live games; without it there are none
 npm run build && cd server && SPKLO_DATA=/tmp SPKLO_BIND=127.0.0.1 cargo run
 ```
+
+It is then at http://localhost:8080. To work on the app at the same time, `SPIKE_URL=http://localhost:8080 npm run dev`.
 
 ## Deploy
 
