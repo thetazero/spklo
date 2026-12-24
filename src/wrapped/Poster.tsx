@@ -85,11 +85,12 @@ function Skyline({ bars, height }: { bars: Bar[]; height: number }) {
   // Many of them run together into one shape.
   const gap = bars.length > 60 ? 0 : 6
   return (
+    // A cut begins a little above the ground, or a line of that would show.
     <g shapeRendering="crispEdges">
       {bars.map((bar, i) => {
         const size = bar.won ? up.get(bar)! * height : down.get(bar)! * CUT
         return (
-          <rect key={i} x={i * pitch + gap / 2} width={pitch - gap} y={bar.won ? GROUND - size : GROUND} height={size}
+          <rect key={i} x={i * pitch + gap / 2} width={pitch - gap} y={bar.won ? GROUND - size : GROUND - 3} height={bar.won ? size : size + 3}
             fill={!bar.won ? PAPER : bar.lit ? BLUE : INK}
             className={`poster-bar ${bar.won ? 'poster-won' : 'poster-lost'} ${bar.won && bar.lit ? 'poster-lit' : ''}`}
             style={{ '--at': i / bars.length } as CSSProperties} />
