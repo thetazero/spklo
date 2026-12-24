@@ -7,6 +7,8 @@ export const YEAR_MIN = 10
 export const ALL_TIME_MIN = 30
 /** Matches left-handed or injured in a year before there is a card about them. */
 const VARIANT_MIN = 5
+/** Years since their first before there is a card about all of them. */
+const ALL_TIME_YEARS = 2
 /** Matches against an opponent, and wins short of what was expected, before they are the toughest. */
 const RIVAL_MIN = 3
 const RIVAL_GAP = 0.5
@@ -30,6 +32,7 @@ export interface PlayerWrapped {
   name: PlayerName
   /** All their matches of the year, however they were playing. So are the people they played with and against. */
   matches: number
+  wins: number
   days: number
   /** The matches played as `name` itself, in order: the ratings, the upset and the streak are of these alone. */
   played: PlayedMatch[]
@@ -47,6 +50,9 @@ export interface PlayerWrapped {
   /** Matches played left-handed. */
   left: number
 }
+
+/** All the matches of someone who has played for years. The ratings are of `name` itself. */
+export type AllTime = Pick<PlayerWrapped, 'matches' | 'wins' | 'ratings'> & { since: string }
 
 /** Someone's year left-handed or injured, which has a rating of its own. */
 export interface Variant {
@@ -143,13 +149,14 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
   const played: PlayedMatch[] = [], wins: PlayedMatch[] = []
   const ratings: PlayerWrapped['ratings'] = []
   const days = new Set<string>()
-  let run: PlayedMatch[] = [], streak: PlayedMatch[] = [], count = 0, left = 0
+  let run: PlayedMatch[] = [], streak: PlayedMatch[] = [], count = 0, winCount = 0, left = 0
 
   for (const match of matches) {
     for (const { team, others, won, chance } of teams(match)) {
       for (const player of team) {
         if (person(player, known) !== name) continue
         count += 1
+        if (won) winCount += 1
         if (match.played) days.add(match.played)
         for (const partner of team) if (partner !== player) partners.add(person(partner, known), won, chance)
         for (const opponent of others) opponents.add(person(opponent, known), won, chance)
@@ -171,6 +178,7 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
   return {
     name,
     matches: count,
+    wins: winCount,
     days: days.size,
     played,
     ratings,
@@ -181,6 +189,18 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
     streak,
     left,
   }
+}
+
+/** Everything up to the end of the year, for someone who first played at least two years before it. Only in the latest year. */
+export function allTime(all: PlayedMatch[], name: PlayerName, year: string): AllTime | null {
+  if (latestWrappedYear(all) !== year) return null
+  const known = everyone(all)
+  const mine = all.filter((match) => (!match.played || match.played < `${year}-99`)
+    && [...match.winTeam, ...match.loseTeam].some((player) => person(player, known) === name))
+  const since = mine.flatMap((match) => match.played?.slice(0, 4) ?? []).sort()[0]
+  if (!since || Number(year) - Number(since) < ALL_TIME_YEARS) return null
+  const { matches, wins, ratings } = wrapPlayer(mine, name)!
+  return ratings.length > 1 ? { since, matches, wins, ratings } : null
 }
 
 /** The other way they played most in the year, if that was often enough to say how good they are at it. */

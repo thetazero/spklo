@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { PlayedMatch } from '../data/load'
-import { groupGames, latestWrappedYear, mainVariant, personOf, wrapPlayer, wrappedPeople } from './wrapped'
+import { allTime, groupGames, latestWrappedYear, mainVariant, personOf, wrapPlayer, wrappedPeople } from './wrapped'
 
 const match = (played: string | null, win: string[], lose: string[], chance = 0.5): PlayedMatch => ({
   played,
@@ -117,4 +117,21 @@ it('leaves out what there is nothing to say about', () => {
   ]
   expect(wrapPlayer(even, 'Ann', '2026')).toMatchObject({ toughest: null, upset: null, left: 0 })
   expect(wrapPlayer(even, 'Nobody', '2026')).toBeNull()
+})
+
+it('has everything since the first game for those who began two calendar years before, in the latest year only', () => {
+  const matches = [
+    ...times(10, () => match('2024-12-31', ['Ann', 'Bob'], ['Cat', 'Dan'])),
+    ...times(3, () => match('2025-01-01', ['Eve', 'Cat'], ['AnnLeft', 'Dan'])),
+    ...times(8, () => match('2026-01-01', ['Eve', 'Ann'], ['Cat', 'Dan'])),
+    ...times(2, () => match('2026-01-02', ['CrippleAnn', 'Eve'], ['Cat', 'Dan'])),
+  ]
+  // Every way of playing counts, and the ratings are the usual one's.
+  const ann = allTime(matches, 'Ann', '2026')!
+  expect(ann).toMatchObject({ since: '2024', matches: 23, wins: 20 })
+  expect(ann.ratings).toHaveLength(18)
+  expect(allTime(matches, 'Eve', '2026')).toBeNull()
+  expect(allTime(matches, 'Ann', '2024')).toBeNull()
+  // A game of the year after changes nothing.
+  expect(allTime([...matches, match('2027-01-01', ['Ann', 'Bob'], ['Cat', 'Dan'])], 'Ann', '2026')).toEqual(ann)
 })

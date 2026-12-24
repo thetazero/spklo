@@ -30,7 +30,7 @@ afterEach(() => {
 })
 
 const open = (path: string, rated = engine, played: PlayedMatch[] = matches) => act(() => root.render(
-  <MemoryRouter initialEntries={[path]}>
+  <MemoryRouter key={path} initialEntries={[path]}>
     <main>
       <Routes>
         <Route path="/" element={<p>Home</p>} />
@@ -172,4 +172,17 @@ it('says who an upset was with and against, and nothing more', () => {
   const upset = createEngine([...strong, { winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) }])
   open('/wrapped/2026/player/Ann', upset.engine, upset.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
   expect(through().find((t) => t.includes('Your biggest upset'))).toMatch(/Your biggest upset\d+% chanceYou and Bob beat Cat and DanBack/)
+})
+
+it('has a card since the first year after the rating, and in place of the all-time count of the shorter one', () => {
+  const earlier = matches.map((match) => ({ ...match, played: match.played.replace('2025', '2021') }))
+  open('/wrapped/2026/player/Ann', engine, earlier)
+  const ann = through()
+  expect(ann[ann.findIndex((t) => t.includes('Your rating over 2026')) + 1]).toContain('Since 202141 games36 wins')
+  open('/wrapped/2026/player/Old', engine, earlier)
+  const old = through()
+  expect(old.filter((t) => t.includes('Since 202131 games31 wins'))).toHaveLength(1)
+  expect(old.some((t) => t.includes('All-time31 games') || t.includes('Rated'))).toBe(false)
+  open('/wrapped/2021/player/Ann', engine, earlier)
+  expect(through().some((t) => t.includes('Since'))).toBe(false)
 })
