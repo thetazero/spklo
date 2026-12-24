@@ -4,7 +4,7 @@ import type { PlayedMatch } from '../data/load'
 import { RecapLink } from '../day/RecapLink'
 import type { PlayerName } from '../engine/types'
 import { Button } from './Button'
-import { MatchRow } from './MatchRow'
+import { MatchResult } from './MatchResult'
 
 interface MatchTableProps {
   matches: PlayedMatch[]
@@ -29,6 +29,10 @@ export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
     topRef.current?.scrollIntoView()
   }
 
+  // The winners go on the left, except that the selected players always do.
+  const selectedLost = (match: PlayedMatch): boolean =>
+    selectedPlayers.length > 0 && selectedPlayers.every(p => match.loseTeam.has(p))
+
   // Matches in a row from the same day share one heading.
   const days: { played: string | null; matches: { key: number; match: PlayedMatch }[] }[] = []
   currentMatches.forEach((match, idx) => {
@@ -37,7 +41,7 @@ export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
   })
 
   return (
-    <div ref={topRef} className="max-w-xl md:scroll-mt-14">
+    <div ref={topRef} className="md:scroll-mt-14">
       {days.map((day) => (
         <section key={day.matches[0].key}>
           <div className="flex min-h-11 items-center gap-1 px-4 pt-4 text-sm md:px-0">
@@ -46,13 +50,17 @@ export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
             </h3>
             {day.played && <RecapLink day={day.played} quiet />}
           </div>
-          <ol className="border-t border-line">
-            {day.matches.map(({ key, match }) => <MatchRow key={key} match={match} selectedPlayers={selectedPlayers} />)}
+          <ol className="md:grid md:grid-cols-2 md:gap-x-10">
+            {day.matches.map(({ key, match }) => (
+              <li key={key} className="mx-4 border-b border-line py-3 md:mx-0">
+                <MatchResult match={match} losersFirst={selectedLost(match)} />
+              </li>
+            ))}
           </ol>
         </section>
       ))}
 
-      <div className="flex items-center justify-between gap-2 p-4 md:px-0">
+      <div className="flex items-center justify-between gap-2 p-4 md:justify-center md:gap-6">
         <Button className="w-28" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0}>Previous</Button>
         <span className="text-center text-sm text-muted">
           <span className="block font-medium">Page {currentPage + 1} of {totalPages}</span>

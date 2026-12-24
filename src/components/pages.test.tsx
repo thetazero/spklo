@@ -81,30 +81,24 @@ it('Details: the graph of a rating that hardly moved has an axis that can be rea
   expect(new Set(ticks).size).toBe(ticks.length)
 })
 
-it('Details: a match is who won until it is pressed, and then its ratings too', () => {
+const teams = (row: Element) => [...row.querySelectorAll('ul')].map(ul => ul.parentElement!.textContent)
+
+it('Details: the selected player is on the left, won or lost', () => {
   details([...times(1, ['Ann', 'Bob'], ['Cat', 'Dan']), ...times(1, ['Cat', 'Ann'], ['Bob', 'Dan'])])
   click('button', 'Bob')
-  const rows = [...page.querySelectorAll<HTMLElement>('main ol > li')]
-  // Newest first. Bob is on the page already, so a row has who else was there.
-  expect(rows.map(row => row.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
-    'Lostwith Dan vs Cat + Ann', 'Wonwith Ann vs Cat + Dan',
-  ])
-  const button = rows[1].querySelector('button')!
-  expect(button.getAttribute('aria-expanded')).toBe('false')
-  act(() => button.click())
-  expect(button.getAttribute('aria-expanded')).toBe('true')
-  const opened = document.getElementById(button.getAttribute('aria-controls')!)!.textContent!
-  expect(opened).toMatch(/^Won, with a \d+\.\d% chance to winAnn\d+\+\d+\.\dBob\d+\+\d+\.\dTeam ELO\d+Lost/)
-  expect(opened).toMatch(/Lost, with a \d+\.\d% chance to winCat\d+-\d+\.\dDan\d+-\d+\.\dTeam ELO\d+$/)
-  expect(rows[0].textContent).not.toContain('Team ELO')
-  act(() => button.click())
-  expect(rows[1].textContent).not.toContain('Team ELO')
+  const [newest, oldest] = [...page.querySelectorAll('main ol > li')].map(teams)
+  expect(newest[0]).toMatch(/^LostBob\d+-\d+\.\dDan\d+-\d+\.\d$/)
+  expect(newest[1]).toMatch(/^Won, \d+% chanceCat\d+\+\d+\.\dAnn\d+\+\d+\.\d$/)
+  expect(oldest[0]).toMatch(/^Won, 50% chanceAnn\d+\+\d+\.\dBob\d+\+\d+\.\d$/)
+  expect(oldest[1]).toMatch(/^Lost/)
 })
 
-it('Matches: a row has the winners first, and a day its recap', () => {
-  const { analyzedMatches } = createEngine(times(1, ['Ann', 'Bob'], ['Cat', 'Dan']))
-  show(<MemoryRouter><MatchesPage matches={analyzedMatches.map(match => ({ ...match, played: '2026-12-23' }))} /></MemoryRouter>)
-  expect(page.querySelector('ol > li')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Ann + Bob beatCat + Dan')
+it('Matches: the winners are on the left with a chance that is never 0% or 100%, and a day has its recap', () => {
+  const { analyzedMatches } = createEngine(times(2, ['Ann', 'Bob'], ['Cat', 'Dan']))
+  const matches = analyzedMatches.map((match, i) => ({ ...match, played: '2026-12-23', expectedWinProbability: i ? 0.999 : 0.001 }))
+  show(<MemoryRouter><MatchesPage matches={matches} /></MemoryRouter>)
+  const rows = [...page.querySelectorAll('ol > li')].map(teams)
+  expect(rows.map(([left]) => left!.split('Ann')[0])).toEqual(['Won, 99% chance', 'Won, 1% chance'])
   expect(page.querySelector('a')!.getAttribute('href')).toBe('/day/2026-12-23')
 })
 
