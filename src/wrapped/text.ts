@@ -1,0 +1,15 @@
+/** Written out, since the poster is also a picture on its own, away from the page's styles. */
+export const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+
+let canvas: CanvasRenderingContext2D | null | undefined
+
+/** How wide a text is, in ems. Devices differ in their fonts, so it is measured; where that is not possible it is a guess on the wide side. */
+function ems(text: string, weight: number): number {
+  if (canvas === undefined) canvas = document.createElement('canvas').getContext('2d')
+  if (!canvas) return text.length * 0.65
+  canvas.font = `${weight} 100px ${FONT}`
+  return canvas.measureText(text).width / 100
+}
+
+/** The size at which a text is as large as fits in `width`, up to `max`. */
+export const fit = (text: string, max: number, width: number, weight = 700) => Math.min(max, width / ems(text, weight))

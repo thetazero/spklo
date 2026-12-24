@@ -6,7 +6,7 @@ import type { PlayerWrapped } from './wrapped'
 /** Among the first this many, the place is the headline. */
 const TOP = 3
 /** The last place worth mentioning. */
-const PLACE_MAX = 10
+export const PLACE_MAX = 10
 /** A rating up this much comes before a streak or an upset. */
 const CLIMB = 30
 const STREAK = 5
@@ -29,7 +29,7 @@ export interface Ending {
   lit?: PlayedMatch[]
 }
 
-const others = (team: Set<PlayerName>, name: PlayerName) => [...team].filter((one) => one !== name).join(' + ')
+const others = (team: Set<PlayerName>, name: PlayerName) => [...team].filter((one) => one !== name).join()
 
 /** The best thing about the year, for the last card. Never that a rating fell, or a place far down. */
 export function ending({ name, matches, ratings, streak, upset }: PlayerWrapped, rank: Rank | null): Ending {
@@ -43,8 +43,8 @@ export function ending({ name, matches, ratings, streak, upset }: PlayerWrapped,
   if (upset) return {
     kind: 'upset',
     big: `${Math.max(1, Math.round(upset.chance * 100))}%`,
-    words: 'chance, and won',
-    detail: [`with ${others(upset.match.winTeam, name)},`, `against ${others(upset.match.loseTeam, name)}`],
+    words: 'chance',
+    detail: [`${name} and ${others(upset.match.winTeam, name)}`, `beat ${[...upset.match.loseTeam].join(' and ')}`],
     lit: [upset.match],
   }
   if (to > from) return { kind: 'rise', ...climb }
