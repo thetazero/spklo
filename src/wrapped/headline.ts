@@ -43,7 +43,7 @@ export function ending({ name, matches, ratings, streak, upset }: PlayerWrapped,
   if (upset) return {
     kind: 'upset',
     big: `${Math.max(1, Math.round(upset.chance * 100))}%`,
-    words: 'chance',
+    words: 'chance of winning',
     detail: [`${name} and ${others(upset.match.winTeam, name)}`, `beat ${[...upset.match.loseTeam].join(' and ')}`],
     lit: [upset.match],
   }
