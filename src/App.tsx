@@ -72,6 +72,7 @@ function App() {
           <Route path="players" element={<PlayersPage engine={engine} matches={matches} />} />
           <Route path="matches" element={<MatchesPage matches={matches} />} />
           <Route path="day/:day?" element={<DayPage matches={matches} />} />
+          {/* Not linked from any page: it goes out as a link when the year is over. */}
           <Route path="wrapped/:year" element={<WrappedPage matches={matches} />} />
           <Route path="wrapped/:year/everyone" element={<WrappedEveryonePage matches={matches} />} />
           <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={engine} matches={matches} />} />

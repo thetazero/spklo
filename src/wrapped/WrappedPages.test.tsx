@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createEngine } from '../engine/main'
-import { LatestWrapped, PlayerWrappedLink } from './WrappedLink'
 import { WrappedEveryonePage, WrappedPage, WrappedPlayerPage } from './WrappedPages'
 
 const games: [string, string[], string[]][] = [
@@ -31,9 +30,6 @@ afterEach(() => {
 
 const open = (path: string) => act(() => root.render(
   <MemoryRouter initialEntries={[path]}>
-    <LatestWrapped matches={matches} />
-    <PlayerWrappedLink matches={matches} name="AnnLeft" />
-    <PlayerWrappedLink matches={matches} name="Eve" />
     <main>
       <Routes>
         <Route path="wrapped/:year" element={<WrappedPage matches={matches} />} />
@@ -54,11 +50,10 @@ const through = () => {
   }
 }
 
-it('lists who has one, and is linked from the first page and from theirs', () => {
+it('lists who has one', () => {
   open('/wrapped/2026')
   const links = [...page.querySelectorAll('a')].map((a) => a.getAttribute('href'))
   expect(links).toEqual([
-    '/wrapped/2026', '/wrapped/2026/player/Ann',
     '/wrapped/2026/everyone', ...['Cat', 'Dan', 'Ann', 'Bob', 'Old'].map((n) => `/wrapped/2026/player/${n}`),
   ])
 })

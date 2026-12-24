@@ -10,7 +10,6 @@ import { TeamCard } from '../components/TeamCard'
 import type { PlayedMatch } from '../data/load'
 import type { Engine } from '../engine/main'
 import type { PlayerName } from '../engine/types'
-import { PlayerWrappedLink } from '../wrapped/WrappedLink'
 
 interface DetailsPageProps {
   engine: Engine
@@ -87,7 +86,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
           eloStdev={engine.getEloStdev(player1)}
         />
       )}
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex gap-2">
         <Button
           ref={changeRef}
           aria-expanded={isPicking}
@@ -100,7 +99,6 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
         >
           Clear
         </Button>
-        {!player2 && <PlayerWrappedLink matches={matches} name={player1} />}
       </div>
     </div>
   )
