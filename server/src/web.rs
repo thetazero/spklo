@@ -54,6 +54,13 @@ async fn raw_log(State(app): Shared) -> impl IntoResponse {
     (headers, app.log.lock().unwrap().bytes().to_vec())
 }
 
+/// Whether the site should be shown at all; if not, box shows `down.html` for every request. The log is read before
+/// anything is served, so an answer is enough. The ratings don't count: without them games can still be read, recorded and,
+/// if one of them is the reason, corrected.
+async fn healthz(State(app): Shared) -> impl IntoResponse {
+    ([(header::CACHE_CONTROL, "no-store")], format!("ok, {} events\n", app.log.lock().unwrap().state().events))
+}
+
 /// The whole ratings table with its games, or 304 for a browser that has it.
 async fn history(State(app): Shared, headers: HeaderMap) -> Response {
     let Some(published) = app.ratings.latest().await else { return no_ratings() };
@@ -150,6 +157,7 @@ async fn file(uri: Uri) -> Response {
 
 fn router(app: App) -> Router {
     Router::new()
+        .route("/healthz", get(healthz))
         .route("/api/games", get(games))
         .route("/api/log", get(raw_log))
         .route("/api/history", get(history))
@@ -275,6 +283,20 @@ mod tests {
         assert_ne!(headers[header::ETAG], etag);
         assert_eq!(after["table"]["elos"], table["elos"]);
         assert_eq!(after["table"]["variants"][0]["name"], "left");
+    }
+
+    #[tokio::test]
+    async fn it_is_up_with_no_games_and_with_no_ratings() {
+        let answer = async |app: &Arc<App>| {
+            let answer = healthz(State(app.clone())).await.into_response();
+            (answer.status().as_u16(), String::from_utf8(to_bytes(answer.into_body(), usize::MAX).await.unwrap().to_vec()).unwrap())
+        };
+        assert_eq!(answer(&app("up-empty", &[])).await, (200, "ok, 0 events\n".into()));
+
+        let log = log_with("up-unrated", &games(&golden()));
+        let app = Arc::new(App { log: Arc::new(Mutex::new(log)), ratings: Ratings::none(), token: None });
+        assert_eq!(history(State(app.clone()), HeaderMap::new()).await.status(), 503);
+        assert_eq!(answer(&app).await, (200, "ok, 414 events\n".into()));
     }
 
     #[tokio::test]

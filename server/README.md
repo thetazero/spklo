@@ -28,6 +28,7 @@ It works out the ratings too: see [docs/ratings.md](../docs/ratings.md).
 
 | | |
 |---|---|
+| `GET /healthz` | 200 when the site is up, whatever the ratings do |
 | `GET /api/games` | `{"events": 406, "games": [{id, era, played, win, lose}], "variants": [{name, of, as}]}` |
 | `GET /api/log` | the log as it is on disk |
 | `GET /api/history` | `{"failed": null, "table": {version, newcomer, variants, games, players, chances, elos, stdevs}}` |
@@ -58,6 +59,8 @@ It is then at http://localhost:8080. To work on the app at the same time, `SPIKE
 ## Deploy
 
 Merging to `main` publishes `ghcr.io/thetazero/spklo`. The version that is live is pinned in `projects/spike.yml` in `thetazero/box`.
+
+While `/healthz` doesn't answer, box shows [down.html](down.html) for every request.
 
 An image older than an event type refuses to start on a log that has one, as with `variant`. Once one is recorded, fix
 forward instead of going back.

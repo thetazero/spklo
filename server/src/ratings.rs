@@ -264,6 +264,12 @@ impl Ratings {
         Ratings { thread: thread.thread().clone(), latest }
     }
 
+    /// Of a server that could not rate any version.
+    #[cfg(test)]
+    pub fn none() -> Ratings {
+        Ratings::keep(State::default, |_| panic!("for a test"))
+    }
+
     /// Says the log has changed. Does not wait, and cannot fail.
     pub fn wake(&self) {
         self.thread.unpark();

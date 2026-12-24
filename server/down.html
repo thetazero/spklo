@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)" />
+    <title>Back soon</title>
+    <style>
+      :root { color-scheme: light dark; --page: #ffffff; --fg: #18181b; --muted: #5d5d66; }
+      @media (prefers-color-scheme: dark) {
+        :root { --page: #121214; --fg: #ededf0; --muted: #a3a3ad; }
+      }
+      body {
+        display: grid; place-content: center; justify-items: center; box-sizing: border-box; min-height: 100vh; min-height: 100dvh;
+        margin: 0; padding: 1.5rem; background: var(--page); color: var(--fg); text-align: center;
+        font: 1rem/1.5 ui-sans-serif, system-ui, sans-serif;
+      }
+      h1 { margin: 1.5rem 0 0.5rem; font-size: 1.5rem; line-height: 1.25; }
+      p { max-width: 22rem; margin: 0; color: var(--muted); }
+      svg { width: 4.5rem; animation: bounce 0.5s cubic-bezier(0.2, 0.6, 0.5, 1) infinite alternate; }
+      @keyframes bounce { to { transform: translateY(-1.5rem); } }
+      @media (prefers-reduced-motion: reduce) { svg { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="22" fill="#f5c518" />
+      <path d="M8 9.5C17 17 17 31 8 38.5M40 9.5C31 17 31 31 40 38.5" fill="none" stroke="#18181b" stroke-width="2" />
+    </svg>
+    <h1>Back soon</h1>
+    <p>The spikeball site is taking a short break. All the games are safe, and this page will bring you back.</p>
+    <script>
+      setInterval(async () => {
+        const up = await fetch('/healthz', { cache: 'no-store' }).then(r => r.ok, () => false)
+        if (up) location.reload()
+      }, 5000)
+    </script>
+  </body>
+</html>

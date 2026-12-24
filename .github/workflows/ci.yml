@@ -38,6 +38,8 @@ jobs:
           hash=$(printf test | sha256sum | cut -d' ' -f1)
           docker run -d --name site -p 8080:8080 --read-only --memory 32m --cap-drop ALL -v games:/data -e SPKLO_TOKEN_SHA256=$hash spklo
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors localhost:8080/ | grep '<div id="root">'
+          curl -fsS localhost:8080/healthz | grep 'ok, 0 events'
+          docker cp site:/down.html - | tar -xO | grep '<h1>Back soon</h1>'
           curl -fsS localhost:8080/api/events -H 'Authorization: Bearer test' \
             -d '{"after":0,"events":[{"type":"game","played":"2026-12-23","win":["A","B"],"lose":["C","D"]}]}'
           docker restart site
