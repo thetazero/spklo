@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { count } from './count'
-import type { Ending } from './headline'
 import type { Named, PlayerWrapped, Upset } from './wrapped'
 
 type Ratings = PlayerWrapped['ratings']
@@ -32,31 +31,6 @@ export function UpsetCard({ name, upset: { match, chance } }: { name: string; up
       <p className="text-muted">with {[...match.winTeam].filter((one) => one !== name).join()}</p>
       <p>beat {[...match.loseTeam].map((one) => one.replaceAll(' ', '\u00a0')).join(' +\u00a0')}</p>
     </Card>
-  )
-}
-
-/** The last card, made to be screenshotted. A headline too long for a line breaks before "in a row" or "+ name". */
-export function EndCard({ title, ending: { kind, headline, under, stats }, ratings, children }: {
-  title: string
-  ending: Ending
-  ratings: Ratings
-  children: ReactNode
-}) {
-  return (
-    <>
-      <p className="wrapped-in text-lg text-muted">{title}</p>
-      <p className={`wrapped-in mt-1 leading-tight font-bold break-words ${kind === 'upset' ? 'text-4xl md:text-5xl' : 'text-5xl md:text-6xl'}`}>
-        {headline.replace('+ ', '+\u00a0').replace('in a row', 'in\u00a0a\u00a0row')}
-      </p>
-      <div className="wrapped-in mt-2 text-lg md:text-xl">
-        {under && <p>{under}</p>}
-        {kind === 'climb' && <RatingLine ratings={ratings} bare />}
-      </div>
-      <ul className="wrapped-in mt-6 space-y-1 text-lg text-muted md:text-xl">
-        {stats.map((stat) => <li key={stat}>{stat}</li>)}
-      </ul>
-      <div className="wrapped-in mt-6">{children}</div>
-    </>
   )
 }
 
@@ -98,8 +72,7 @@ export function RatingCard({ ratings, year, place }: { ratings: Ratings; year: s
   )
 }
 
-/** `bare`: only the line, and flatter, where its numbers are written beside it. */
-function RatingLine({ ratings, bare = false }: { ratings: Ratings; bare?: boolean }) {
+function RatingLine({ ratings }: { ratings: Ratings }) {
   const elos = ratings.map((r) => r.elo)
   const last = elos.length - 1
   const low = Math.min(...elos), high = Math.max(...elos)
@@ -107,16 +80,16 @@ function RatingLine({ ratings, bare = false }: { ratings: Ratings; bare?: boolea
   // A year that hardly moved is drawn nearly flat.
   const span = Math.max(high - low, 25)
   const x = (i: number) => 6 + (i / Math.max(last, 1)) * 300
-  const y = (elo: number) => 138 - ((elo - low) / span) * (bare ? 58 : 106)
+  const y = (elo: number) => 138 - ((elo - low) / span) * 106
 
   // The first rating is written on the side the line leaves free, and not where it would run into the highest.
   const early = elos.slice(0, 1 + Math.ceil(last / 3))
   const startAbove = early.reduce((sum, elo) => sum + elo, 0) / early.length < elos[0]
   // The last rating is the big number. A highest that is about the first or the last says nothing new.
-  const showTop = !bare && high - elos[0] >= 2 && high - elos[last] >= 2
-  const showStart = !bare && (!showTop || !startAbove || x(top) > 110)
+  const showTop = high - elos[0] >= 2 && high - elos[last] >= 2
+  const showStart = !showTop || !startAbove || x(top) > 110
   // Room for the numbers above and below the line, and no more.
-  const from = y(high) - (bare ? 8 : 30), to = y(low) + (bare ? 8 : 26)
+  const from = y(high) - 30, to = y(low) + 26
   const topAnchor = x(top) < 50 ? 'start' : x(top) > 262 ? 'end' : 'middle'
 
   return (
