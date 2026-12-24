@@ -177,7 +177,9 @@ const upsetCard = (chance: number) => {
 }
 
 it('says an upset as a sentence, in order, with the win last', () => {
-  expect(upsetCard(0.184)).toEqual(['You and Bob had an', '18% chance', 'of beating Cat\u00a0Short and Dan.', 'You won.'])
+  expect(upsetCard(0.184)).toEqual(['You and Bob had an', '18% chance', 'of beating Cat Short and Dan.', 'You won.'])
+  // A name stays in one piece.
+  expect([...page.querySelectorAll('.whitespace-nowrap')].map((name) => name.textContent)).toEqual(['Cat Short', 'Dan'])
   const strong = Array.from({ length: 10 }, () => ({ winner: new Set(['Cat', 'Dan']), loser: new Set(['Ann', 'Bob']) }))
   const upset = createEngine([...strong, { winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) }])
   open('/wrapped/2026/player/Ann', upset.engine, upset.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
@@ -220,7 +222,7 @@ it('writes a name that is someone playing another way as who it is, and says how
   expect(cat.find((t) => t.includes('longest winning streak'))).toMatch(/The 3rd longest of anyone in 2026.*beat Ann \(left-handed\) \+ Bob/)
   open('/wrapped/2026/player/Old')
   const old = through()
-  expect(old.find((t) => t.includes('all-time longest winning streak'))).toContain('Nobody has ever had a longer one')
+  expect(old.find((t) => t.includes('all-time longest winning streak'))).toContain('The 2nd longest anyone has ever had')
 })
 
 it('says "an" before a number that is read with a vowel', () => {

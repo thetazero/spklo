@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { Fragment, type CSSProperties, type ReactNode } from 'react'
 import { useVariants } from '../data/variants'
 import { count, ordinal } from './count'
 import { ems } from './text'
@@ -44,7 +44,9 @@ export function UpsetCard({ name, upset: { match, chance } }: { name: string; up
   const partner = [...match.winTeam].filter((one) => one !== name).map(label).map(whole).join()
   return (
     <Card words label={`You and ${partner} had ${/^(8\d?|11|18)$/.test(`${percent}`) ? 'an' : 'a'}`} big={`${percent}% chance`}>
-      <p>of beating {[...match.loseTeam].map(label).map(whole).join(' and ')}.</p>
+      <p>
+        of beating {[...match.loseTeam].map((one, i) => <Fragment key={one}>{i > 0 && ' and '}<span className="whitespace-nowrap">{label(one)}</span></Fragment>)}.
+      </p>
       <p className="upset-won mt-3 font-semibold">You won.</p>
     </Card>
   )
