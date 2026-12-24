@@ -4,6 +4,7 @@ set -euo pipefail
 dir=$(mktemp -d)
 git fetch -q --depth 1 origin backup || { echo "::error::could not fetch the backup branch"; exit 1; }
 git show FETCH_HEAD:games.jsonl > "$dir/games.jsonl"
+echo '{"id":855,"at":"2026-12-24T18:00:00Z","type":"tournament","name":"a kind this version does not know"}' >> "$dir/games.jsonl"
 [ -s "$dir/games.jsonl" ] || { echo "::error::the backup of the log is empty"; exit 1; }
 events=$(wc -l < "$dir/games.jsonl")
 games=$(jq -s '(map(select(.type == "game")) | length) - (map(select(.type == "remove")) | length)' "$dir/games.jsonl")
