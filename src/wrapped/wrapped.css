@@ -17,9 +17,52 @@
 @keyframes wrapped-line {
   from { stroke-dashoffset: 1; }
 }
+/* Every row is as high as the others, so the list moves up by whole ones. */
+.streak {
+  --row: 2.25rem;
+  /* Room under the last row for the next one to come in from. */
+  box-sizing: content-box;
+  padding-bottom: 1rem;
+  margin-bottom: -1rem;
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  white-space: nowrap;
+}
+.streak ol {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 1rem;
+}
+.streak li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-content: center;
+  height: var(--row);
+}
+.streak-tall { --row: 3.5rem; }
+.streak-tall li { grid-template-columns: 1fr; }
+.streak-small { font-size: 0.875rem; }
+.streak ol,
+.streak li {
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1), opacity 320ms;
+}
+.streak-next {
+  opacity: 0;
+  transform: translateY(1rem);
+}
+.streak .streak-gone {
+  opacity: 0;
+  transition-duration: 160ms;
+}
 @media (prefers-reduced-motion: reduce) {
   .wrapped-in,
   .wrapped-line {
     animation: none;
+  }
+  .streak ol,
+  .streak li {
+    transition: none;
   }
 }

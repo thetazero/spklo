@@ -8,6 +8,7 @@ import type { PlayerName } from '../engine/types'
 import { count } from './count'
 import { playerLink } from './links'
 import { Card, GroupCard, RatingCard, SummaryCard, ToughestCard, UpsetCard } from './parts'
+import { StreakCard } from './StreakCard'
 import { Story, type StoryCard } from './Story'
 import {
   ALL_TIME_MIN, YEAR_MIN, groupGames, latestWrappedYear, personOf, wrapPlayer, wrappedPeople, type PlayerWrapped,
@@ -115,7 +116,7 @@ function playerCards(wrapped: PlayerWrapped, group: boolean[], year: string, ran
         <Card label="You faced most" big={opponent.name}><p>{games(opponent.matches)}, and you won {opponent.wins}.</p></Card>
       )),
     upset && card('upset', <UpsetCard name={name} upset={upset} />),
-    streak >= 3 ? card('streak', <Card label="Your best run" big={`${streak} wins`}><p>In a row.</p></Card>) : null,
+    streak.length >= 3 ? card('streak', <StreakCard label="Your longest winning streak" name={name} streak={streak} />) : null,
     ratings.length > 1 ? card('rating', <RatingCard ratings={ratings} year={year} place={rank && ordinal(rank.place)} />) : null,
     card('group', <GroupCard games={group} />),
     card('end', (
@@ -124,7 +125,7 @@ function playerCards(wrapped: PlayerWrapped, group: boolean[], year: string, ran
         ...(partner ? [['Teamed up most with', partner.name] as Row] : []),
         ...against,
         ...(upset ? [['Biggest upset', `${Math.round(upset.chance * 100)}% chance`] as Row] : []),
-        ...(streak >= 3 ? [['Best run', `${streak} wins`] as Row] : []),
+        ...(streak.length >= 3 ? [['Longest streak', `${streak.length} wins`] as Row] : []),
         ...rankRow(rank),
       ]}>{share(name, year)}</SummaryCard>
     )),
@@ -157,7 +158,7 @@ function shortCards(wrapped: PlayerWrapped, ever: PlayerWrapped, group: boolean[
     ever.partner && card('partner', (
       <Card label="All-time, you teamed up most with" big={ever.partner.name}><p>{games(ever.partner.matches)} together.</p></Card>
     )),
-    ever.streak >= 3 ? card('streak', <Card label="Your best run, all-time" big={`${ever.streak} wins`}><p>In a row.</p></Card>) : null,
+    ever.streak.length >= 3 ? card('streak', <StreakCard label="Your all-time longest winning streak" name={name} streak={ever.streak} />) : null,
     rank && card('rank', <Card label="Your rank now" big={ordinal(rank.place)}><p>Rated {Math.round(rank.elo)}.</p></Card>),
     card('group', <GroupCard games={group} />),
     card('end', (
@@ -165,7 +166,7 @@ function shortCards(wrapped: PlayerWrapped, ever: PlayerWrapped, group: boolean[
         ['Games', matches],
         ['All-time games', ever.matches],
         ...(ever.partner ? [['All-time, teamed up most with', ever.partner.name] as Row] : []),
-        ...(ever.streak >= 3 ? [['All-time best run', `${ever.streak} wins`] as Row] : []),
+        ...(ever.streak.length >= 3 ? [['All-time longest streak', `${ever.streak.length} wins`] as Row] : []),
         ...rankRow(rank),
       ]}>{share(name, year)}</SummaryCard>
     )),

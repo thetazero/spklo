@@ -39,7 +39,8 @@ it('counts left-handed matches as the same person, and keeps them out of the res
   expect(personOf(matches, 'TooLeft')).toBe('TooLeft')
   expect(wrappedPeople(matches, '2026').find((who) => who.name === 'Ann')).toEqual({ name: 'Ann', matches: 10, short: false })
   const ann = wrapPlayer(matches, 'Ann', '2026')!
-  expect(ann).toMatchObject({ matches: 10, days: 2, streak: 6, left: 4 })
+  expect(ann).toMatchObject({ matches: 10, days: 2, left: 4 })
+  expect(ann.streak).toHaveLength(6)
   expect(ann.played).toHaveLength(6)
   expect(groupGames(matches, '2026', 'Ann')).toEqual([...times(10, () => true), false])
 })
@@ -60,7 +61,16 @@ it('names who they played with most, and the opponent who beat the odds', () => 
   expect(ann.toughest!.expected).toBeCloseTo(1.8)
   expect(ann.opponent).toMatchObject({ name: 'Eve', matches: 5, wins: 5 })
   expect(ann.upset!.chance).toBe(0.1)
-  expect(ann.streak).toBe(7)
+  expect(ann.streak).toHaveLength(7)
+})
+
+it('keeps the wins of the longest streak in order, the latest of equal ones', () => {
+  const win = (i: number, by = 'Ann') => match('2026-01-01', [by, 'Bob'], ['Cat', `d${i}`])
+  const loss = match('2026-01-01', ['Cat', 'Dan'], ['Ann', 'Bob'])
+  const [a, b, c, d, e, f] = times(6, (i) => win(i))
+  // A left-handed match neither counts nor ends a streak.
+  const matches = [a, b, loss, c, win(7, 'AnnLeft'), d, loss, e, loss, f]
+  expect(wrapPlayer(matches, 'Ann', '2026')!.streak).toEqual([c, d])
 })
 
 it('leaves out what there is nothing to say about', () => {
@@ -69,6 +79,6 @@ it('leaves out what there is nothing to say about', () => {
     ...times(2, () => match('2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan'], 0.49)),
     ...times(2, () => match('2026-01-01', ['Cat', 'Dan'], ['Ann', 'Bob'], 0.51)),
   ]
-  expect(wrapPlayer(even, 'Ann', '2026')).toMatchObject({ toughest: null, upset: null, streak: 2, left: 0 })
+  expect(wrapPlayer(even, 'Ann', '2026')).toMatchObject({ toughest: null, upset: null, left: 0 })
   expect(wrapPlayer(even, 'Nobody', '2026')).toBeNull()
 })
