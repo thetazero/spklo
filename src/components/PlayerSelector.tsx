@@ -1,6 +1,5 @@
 import type { Engine } from '../engine/main'
 import type { PlayerName } from '../engine/types'
-import { Ball } from './Ball'
 
 interface PlayerSelectorProps {
   engine: Engine
@@ -26,7 +25,7 @@ export function PlayerSelector({ engine, selectedPlayers, onPlayerSelect, maxPla
     <div className="space-y-5">
       {groups.map(({ name, players }) => (
         <section key={name}>
-          <h2 className="mb-2 font-bold">{name}</h2>
+          <h2 className="mb-2 text-sm font-medium text-muted">{name}</h2>
           <ul className="flex flex-wrap gap-2">
             {players.map((player) => {
               const isSelected = selectedPlayers.includes(player)
@@ -37,12 +36,8 @@ export function PlayerSelector({ engine, selectedPlayers, onPlayerSelect, maxPla
                     aria-pressed={isSelected}
                     onClick={(e) => onPlayerSelect(player, e.shiftKey)}
                     disabled={!isSelected && isFull}
-                    className="flex min-h-11 items-center gap-2 rounded-full border-2 border-ink bg-white py-1 pr-4 pl-3 text-left leading-tight font-semibold not-aria-pressed:hover:bg-ball disabled:pointer-events-none disabled:border-line disabled:text-soft aria-pressed:bg-ink aria-pressed:text-white"
+                    className="min-h-11 rounded-lg bg-fill px-3.5 py-1 text-left leading-tight disabled:cursor-not-allowed disabled:text-muted disabled:opacity-60 aria-pressed:bg-accent aria-pressed:text-on-accent"
                   >
-                    {/* The empty ring is where the ball goes, so picking someone never moves the others. */}
-                    {isSelected
-                      ? <Ball className="size-4" />
-                      : <span aria-hidden="true" className="size-4 shrink-0 rounded-full border-2 border-current opacity-50" />}
                     {player}
                   </button>
                 </li>

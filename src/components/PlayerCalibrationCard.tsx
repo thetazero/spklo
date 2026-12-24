@@ -27,7 +27,7 @@ export function PlayerCalibrationCard({ matches }: PlayerCalibrationCardProps) {
     return [
       {
         simple: stats.player,
-        rendered: <span className="font-bold">{stats.player}</span>
+        rendered: <span className="font-medium">{stats.player}</span>
       },
       {
         simple: stats.expectedWins,
@@ -40,7 +40,7 @@ export function PlayerCalibrationCard({ matches }: PlayerCalibrationCardProps) {
       {
         simple: relativeDifference,
         rendered: (
-          <span className="font-bold">
+          <span className="font-medium">
             {formatRelativeDiff(relativeDifference)}
           </span>
         )
@@ -54,7 +54,7 @@ export function PlayerCalibrationCard({ matches }: PlayerCalibrationCardProps) {
 
   return (
     <section>
-      <h2 className="px-4 pb-2 text-xl font-extrabold md:px-0">Player Calibration</h2>
+      <h2 className="px-4 pb-2 text-lg font-semibold md:px-0">Player Calibration</h2>
       <Table label="Player Calibration" columns={columns} rows={rows} />
     </section>
   )

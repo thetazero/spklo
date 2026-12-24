@@ -23,7 +23,7 @@ export function PlayerRankings({ engine }: PlayerRankingsProps) {
         {
           simple: player,
           rendered: (
-            <Link to={detailsLink(player)} className="flex min-h-12 items-center leading-tight font-bold hover:underline">
+            <Link to={detailsLink(player)} className="flex min-h-12 items-center leading-tight font-medium hover:underline">
               {player}
             </Link>
           ),
@@ -33,12 +33,12 @@ export function PlayerRankings({ engine }: PlayerRankingsProps) {
           simple: elo,
           rendered: (
             <span className="whitespace-nowrap">
-              <span className="text-xl font-extrabold">{Math.round(elo)}</span>
-              {stdev > 0 && <span className="inline-block w-11 text-sm">±{Math.round(stdev)}</span>}
+              <span className="font-semibold">{Math.round(elo)}</span>
+              {stdev > 0 && <span className="inline-block w-11 text-sm text-muted">±{Math.round(stdev)}</span>}
             </span>
           ),
         },
-        { simple: matchCount, rendered: matchCount },
+        { simple: matchCount, rendered: <span className="text-muted">{matchCount}</span> },
       ]
     })
 

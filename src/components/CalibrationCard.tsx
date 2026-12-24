@@ -37,7 +37,7 @@ export function CalibrationCard({ matches, numBuckets = 10 }: CalibrationCardPro
       {
         simple: relativeDifference,
         rendered: (
-          <span className="font-bold">
+          <span className="font-medium">
             {formatRelativeDiff(relativeDifference)}
           </span>
         )
@@ -51,7 +51,7 @@ export function CalibrationCard({ matches, numBuckets = 10 }: CalibrationCardPro
 
   return (
     <section>
-      <h2 className="px-4 pb-2 text-xl font-extrabold md:px-0">Model Calibration</h2>
+      <h2 className="px-4 pb-2 text-lg font-semibold md:px-0">Model Calibration</h2>
       <Table label="Model Calibration" columns={columns} rows={rows} />
     </section>
   )

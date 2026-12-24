@@ -8,7 +8,7 @@ interface MatchesPageProps {
 
 export function MatchesPage({ matches }: MatchesPageProps) {
   return (
-    <Page title="Matches" intro="Ratings going into each match, and what it did to them.">
+    <Page title="Matches">
       <MatchTable matches={matches} />
     </Page>
   )

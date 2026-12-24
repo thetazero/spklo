@@ -9,19 +9,19 @@ interface PlayerCardProps {
 
 export function PlayerCard({ elo, matchCount, wins, losses, eloStdev = 0 }: PlayerCardProps) {
   return (
-    <dl className="mt-4 flex gap-8">
+    <dl className="flex gap-8">
       <div>
-        <dt className="text-sm font-bold">ELO</dt>
+        <dt className="text-sm text-muted">ELO</dt>
         <dd className="whitespace-nowrap">
-          <span className="text-3xl font-extrabold">{Math.round(elo)}</span>
-          {eloStdev > 0 && <span className="font-medium"> ±{Math.round(eloStdev)}</span>}
+          <span className="text-2xl font-semibold">{Math.round(elo)}</span>
+          {eloStdev > 0 && <span className="text-muted"> ±{Math.round(eloStdev)}</span>}
         </dd>
       </div>
       <div>
-        <dt className="text-sm font-bold">Matches</dt>
+        <dt className="text-sm text-muted">Matches</dt>
         <dd>
-          <span className="text-3xl font-extrabold">{matchCount}</span>{' '}
-          <span className="font-medium whitespace-nowrap">{wins}W · {losses}L</span>
+          <span className="text-2xl font-semibold">{matchCount}</span>{' '}
+          <span className="text-sm whitespace-nowrap text-muted">{wins}W · {losses}L</span>
         </dd>
       </div>
     </dl>

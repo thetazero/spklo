@@ -3,8 +3,8 @@ import { NavLink } from 'react-router-dom'
 const PAGES = [
   // Two people.
   { to: '/players', label: 'Players', icon: 'M8.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 19c0-3 2.5-5 6-5s6 2 6 5M16 5.3a3 3 0 0 1 0 5.4M17.5 14.3c2.4.6 4 2.3 4 4.7' },
-  // A net between two sides.
-  { to: '/matches', label: 'Matches', icon: 'M3.5 6h17v12h-17zM12 3.5v17M6.5 12h2M15.5 12h2' },
+  // A list.
+  { to: '/matches', label: 'Matches', icon: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01' },
   // A rating going up over time.
   { to: '/details', label: 'Details', icon: 'M4 4v16h16M7.5 15l4-4.5 3 2.5 5-6.5' },
   // Scales.
@@ -18,20 +18,18 @@ export function Nav() {
   return (
     <nav
       aria-label="Pages"
-      className="fixed inset-x-0 bottom-0 z-20 bg-ink pb-[env(safe-area-inset-bottom)] text-white md:sticky md:top-0 md:bottom-auto"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-page pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:bottom-auto md:border-t-0 md:border-b"
     >
-      <ul className="mx-auto grid max-w-5xl grid-cols-5 md:flex md:gap-1 md:px-1">
+      <ul className="mx-auto grid max-w-4xl grid-cols-5 md:flex md:gap-6 md:px-4">
         {PAGES.map(({ to, label, icon }) => (
           <li key={to}>
             <NavLink
               to={to}
-              className="group flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold aria-[current=page]:text-ball md:h-14 md:flex-row md:gap-2 md:px-3 md:text-base"
+              className="flex h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-muted hover:text-fg aria-[current=page]:text-accent md:flex-row md:gap-2 md:text-sm"
             >
-              <span className="grid size-9 place-items-center rounded-full group-hover:bg-white/20 group-aria-[current=page]:bg-ball group-aria-[current=page]:text-ink md:size-8">
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 md:size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d={icon} />
-                </svg>
-              </span>
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 md:size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <path d={icon} />
+              </svg>
               {label}
             </NavLink>
           </li>

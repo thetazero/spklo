@@ -8,7 +8,7 @@ interface PlayersPageProps {
 
 export function PlayersPage({ engine }: PlayersPageProps) {
   return (
-    <Page title="Players" intro="± is how unsure a rating still is. Tap a player to see their history.">
+    <Page title="Players" intro="± is how uncertain the rating is. Tap a player for their history.">
       <PlayerRankings engine={engine} />
     </Page>
   )

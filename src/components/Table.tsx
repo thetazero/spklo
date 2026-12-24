@@ -21,8 +21,8 @@ interface TableProps {
   /** The column the rows already come sorted by, highest first. */
   sortedBy?: number
   /**
-   * The rows come best first. Numbers them, and gives the best one the yellow;
-   * both stay with their row however the table is then sorted.
+   * The rows come best first. Numbers them; a number stays with its
+   * row however the table is then sorted.
    */
   ranked?: boolean
 }
@@ -64,16 +64,16 @@ export function Table({ label, columns, rows, sortedBy, ranked = false }: TableP
     })
   }
 
-  // Lined up with the page's margins on a phone, where a table runs edge to edge.
+  // The outer columns line up with the rest of the page.
   const edge = (index: number) =>
-    `${index === columns.length - 1 ? 'pr-4' : ''} ${index === 0 && !ranked ? 'pl-4' : ''}`
+    `${index === columns.length - 1 ? 'pr-0 sm:pr-0' : ''} ${index === 0 && !ranked ? 'pl-0 sm:pl-0' : ''}`
 
   return (
-    <div className="overflow-x-auto bg-white md:rounded-2xl">
+    <div className="mx-4 overflow-x-auto md:mx-0">
       <table aria-label={label} className="w-full">
-        <thead className="border-b-2 border-ink">
+        <thead className="border-b border-line">
           <tr>
-            {ranked && <th scope="col" className="w-11"><span className="sr-only">Rank</span></th>}
+            {ranked && <th scope="col" className="w-8"><span className="sr-only">Rank</span></th>}
             {columns.map((column, index) => {
               const sorted = sortColumn === index
               return (
@@ -85,7 +85,7 @@ export function Table({ label, columns, rows, sortedBy, ranked = false }: TableP
                 >
                   <button
                     onClick={() => handleSort(index)}
-                    className={`min-h-12 w-full px-1 py-2 text-xs leading-tight tracking-tight sm:tracking-normal font-bold hover:bg-grass sm:px-3 sm:text-sm ${column.type === 'number' ? 'text-right' : 'text-left'} ${edge(index)}`}
+                    className={`min-h-12 w-full min-w-11 px-1 py-2 text-xs leading-tight font-medium text-muted hover:text-fg sm:px-3 sm:text-sm ${column.type === 'number' ? 'text-right' : 'text-left'} ${edge(index)}`}
                   >
                     {column.header}
                     {sorted && (
@@ -101,8 +101,8 @@ export function Table({ label, columns, rows, sortedBy, ranked = false }: TableP
         </thead>
         <tbody>
           {sortedRows.map(({ cells, rank }) => (
-            <tr key={rank} className={`border-b border-line last:border-0 ${ranked && rank === 1 ? 'bg-ball' : ''}`}>
-              {ranked && <td className="pl-2 text-center text-sm font-bold">{rank}</td>}
+            <tr key={rank} className="border-b border-line last:border-0">
+              {ranked && <td className="text-sm text-muted">{rank}</td>}
               {cells.map((cell, index) => (
                 <td
                   key={index}

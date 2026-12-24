@@ -79,7 +79,7 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   const marginBottom = isNarrow ? 36 : 40
 
   const tickFontSize = 12
-  const pointRadius = 3
+  const pointRadius = 2.5
 
   // Reserve enough room on the left for the widest tick label.
   const yTickChars = Math.max(
@@ -146,11 +146,11 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   }
 
   return (
-    <section className="bg-white px-4 pt-4 pb-3 md:rounded-2xl">
+    <section className="px-4 pt-2 pb-3 md:px-0">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 className="text-xl font-extrabold">ELO over time</h2>
-        <p>
-          Match #{activeIndex + 1}: <span className="font-extrabold">{Math.round(active.elo)}</span>
+        <h2 className="text-lg font-semibold">ELO over time</h2>
+        <p className="text-sm text-muted">
+          Match #{activeIndex + 1}: <span className="text-base font-semibold text-fg">{Math.round(active.elo)}</span>
         </p>
       </div>
       <div ref={containerRef} className="w-full">
@@ -187,7 +187,7 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
                 y={tick.y}
                 textAnchor="end"
                 dominantBaseline="middle"
-                className="fill-ink"
+                className="fill-muted"
                 fontSize={tickFontSize}
               >
                 {Math.round(tick.value)}
@@ -202,7 +202,7 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
               x={point.x}
               y={height - marginBottom + 16}
               textAnchor="middle"
-              className="fill-ink"
+              className="fill-muted"
               fontSize={tickFontSize}
             >
               {point.matchIndex + 1}
@@ -214,7 +214,7 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
             y1={marginTop}
             x2={active.x}
             y2={height - marginBottom}
-            className="stroke-soft"
+            className="stroke-muted"
             strokeWidth="1"
             strokeDasharray="3 3"
           />
@@ -222,26 +222,25 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
           <path
             d={pathData}
             fill="none"
-            className="stroke-ink"
-            strokeWidth="2.5"
+            className="stroke-fg"
+            strokeWidth="1.75"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
           {showDots && points.map((point, i) => (
-            <circle key={i} cx={point.x} cy={point.y} r={pointRadius} className="fill-ink" />
+            <circle key={i} cx={point.x} cy={point.y} r={pointRadius} className="fill-fg" />
           ))}
 
-          {/* The ball is on the match being read out. */}
-          <circle cx={active.x} cy={active.y} r="8" className="fill-ball stroke-ink" strokeWidth="2.5" />
+          {/* The match being read out. */}
+          <circle cx={active.x} cy={active.y} r="6" className="fill-accent stroke-page" strokeWidth="2" />
 
           <text
             x={marginLeft + chartWidth / 2}
             y={height - 4}
             textAnchor="middle"
-            className="fill-ink"
+            className="fill-muted"
             fontSize={tickFontSize}
-            fontWeight="bold"
           >
             Match number
           </text>

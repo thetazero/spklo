@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { formatDay } from '../data/day'
 import type { PlayedMatch } from '../data/load'
 import type { PlayerName } from '../engine/types'
-import { Court, type CourtSide } from './Court'
+import { Button } from './Button'
+import { Matchup, type MatchupSide } from './Matchup'
 
 interface MatchTableProps {
   matches: PlayedMatch[]
@@ -11,7 +12,7 @@ interface MatchTableProps {
 
 const MATCHES_PER_PAGE = 20
 
-function toSide(match: PlayedMatch, won: boolean): CourtSide {
+function toSide(match: PlayedMatch, won: boolean): MatchupSide {
   const players = Array.from(won ? match.winTeam : match.loseTeam).map((name) => {
     const eloDelta = match.eloChanges.get(name)
     if (eloDelta === undefined) {
@@ -60,16 +61,16 @@ export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
     <div ref={topRef} className="md:scroll-mt-14">
       {days.map((day) => (
         <section key={day.matches[0].key}>
-          <h3 className="px-4 pt-4 pb-2 font-bold md:px-0">
+          <h3 className="px-4 pt-5 pb-1 text-sm font-semibold md:px-0">
             {day.played ? <time dateTime={day.played}>{formatDay(day.played)}</time> : 'Date not recorded'}
           </h3>
-          <ol className="grid gap-2 md:grid-cols-2 md:gap-4">
+          <ol className="md:grid md:grid-cols-2 md:gap-x-10">
             {day.matches.map(({ key, match }) => {
               const winners = toSide(match, true)
               const losers = toSide(match, false)
               return (
-                <li key={key}>
-                  {selectedLost(match) ? <Court left={losers} right={winners} /> : <Court left={winners} right={losers} />}
+                <li key={key} className="mx-4 border-b border-line py-3 md:mx-0">
+                  {selectedLost(match) ? <Matchup left={losers} right={winners} /> : <Matchup left={winners} right={losers} />}
                 </li>
               )
             })}
@@ -78,22 +79,13 @@ export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
       ))}
 
       <div className="flex items-center justify-between gap-2 p-4 md:justify-center md:gap-6">
-        <PageButton onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0}>Previous</PageButton>
-        <span className="text-center text-sm">
-          <span className="block font-bold">Page {currentPage + 1} of {totalPages}</span>
+        <Button className="w-28" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0}>Previous</Button>
+        <span className="text-center text-sm text-muted">
+          <span className="block font-medium">Page {currentPage + 1} of {totalPages}</span>
           {reversedMatches.length} matches
         </span>
-        <PageButton onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages - 1}>Next</PageButton>
+        <Button className="w-28" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages - 1}>Next</Button>
       </div>
     </div>
-  )
-}
-
-function PageButton(props: { onClick: () => void; disabled: boolean; children: string }) {
-  return (
-    <button
-      {...props}
-      className="min-h-12 w-28 rounded-full bg-ink font-bold text-white hover:bg-soft disabled:cursor-not-allowed disabled:bg-line disabled:text-soft"
-    />
   )
 }

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { HashRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
 import { fetchGames, toMatch, type PlayedMatch } from './data/load'
 import { createEngine, type Engine } from './engine/main'
+import { Button } from './components/Button'
 import { Nav } from './components/Nav'
 import { Page } from './components/Page'
 import { MatchesPage } from './pages/Matches'
@@ -43,11 +44,9 @@ function App() {
   if (error) {
     return (
       <Page title="spklo">
-        <div className="p-4 md:px-0" role="alert">
-          <p className="mb-4 font-bold text-down">Error: {error}</p>
-          <button onClick={() => window.location.reload()} className="min-h-11 rounded-full bg-ink px-6 font-bold text-white hover:bg-soft">
-            Try again
-          </button>
+        <div className="px-4 md:px-0" role="alert">
+          <p className="mb-4 text-down">Error: {error}</p>
+          <Button onClick={() => window.location.reload()}>Try again</Button>
         </div>
       </Page>
     )
@@ -55,7 +54,7 @@ function App() {
   if (!data) {
     return (
       <Page title="spklo">
-        <p className="p-4 font-medium md:px-0" role="status">Loading matches...</p>
+        <p className="px-4 text-muted md:px-0" role="status">Loading matches...</p>
       </Page>
     )
   }

@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { Button } from '../components/Button'
 import { EloGraph } from '../components/EloGraph'
 import { MatchTable } from '../components/MatchTable'
 import { Page } from '../components/Page'
@@ -62,8 +63,8 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
 
   const [player1, player2] = selectedPlayers
 
-  const lead = player1 && (
-    <>
+  const summary = player1 && (
+    <div className="px-4 pb-4 md:px-0">
       {player2 ? (
         <TeamCard
           players={selectedPlayers.map(name => ({
@@ -86,34 +87,33 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
         />
       )}
       <div className="mt-4 flex gap-2">
-        <button
+        <Button
           ref={changeRef}
           aria-expanded={isPicking}
           onClick={() => setIsPicking(!isPicking)}
-          className="min-h-11 rounded-full bg-ink px-5 font-bold text-white hover:bg-soft"
         >
           {isPicking ? 'Done' : player2 ? 'Change players' : 'Add a teammate'}
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => { select([]); setIsPicking(false) }}
-          className="min-h-11 rounded-full border-2 border-ink bg-ball px-5 font-bold hover:bg-white"
         >
           Clear
-        </button>
+        </Button>
       </div>
-    </>
+    </div>
   )
 
   return (
     <Page
       title={player1 ? selectedPlayers.join(' + ') : 'Details'}
       intro={player1 ? undefined : 'Pick one player, or two to see them as a team.'}
-      lead={lead}
     >
+      {summary}
+
       {showPicker && (
-        <div className="p-4 md:px-0 md:pt-0">
+        <div className="px-4 pb-4 md:px-0">
           {player1 && (
-            <p className="mb-4 font-medium">
+            <p className="mb-4 text-sm text-muted">
               {player2 ? 'Tap someone else to see only them.' : `Tap who to see with ${player1}.`}
             </p>
           )}
@@ -129,7 +129,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
         // The key starts a new selection on its latest match and first page.
         <Fragment key={selectedPlayers.join()}>
           <EloGraph allMatches={matches} selectedPlayers={selectedPlayers} />
-          <h2 className="px-4 pt-6 text-xl font-extrabold md:px-0">
+          <h2 className="px-4 pt-6 text-lg font-semibold md:px-0">
             Match history ({filteredMatches.length} matches)
           </h2>
           <MatchTable matches={filteredMatches} selectedPlayers={selectedPlayers} />
@@ -137,7 +137,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
       )}
 
       {player2 && filteredMatches.length === 0 && (
-        <p className="p-4 font-medium md:px-0">They have not played a match together yet.</p>
+        <p className="px-4 text-muted md:px-0">They have not played a match together yet.</p>
       )}
     </Page>
   )
