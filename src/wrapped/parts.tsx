@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { formatDay } from '../data/day'
 import { count } from './count'
 import type { Named, PlayerWrapped, Upset } from './wrapped'
 
@@ -19,18 +18,18 @@ export function Card({ label, big, children }: { label: string; big: ReactNode; 
 export function ToughestCard({ who: { name, matches, wins, expected } }: { who: Named }) {
   return (
     <Card label="Your toughest opponent" big={name}>
-      <p>Beat you {matches - wins === matches ? `all ${matches} times` : `${count(matches - wins, 'time', 'times')} out of ${matches}`}.</p>
-      <p>Going by the ratings, you should have won {Math.round(expected)}.</p>
+      <p>You won {wins || 'none'} of {matches}.</p>
+      {/* Always above the wins: the toughest is at least half a win short, and a half rounds up. */}
+      <p className="text-balance">Going by the ratings, it should have been {Math.round(expected)}.</p>
     </Card>
   )
 }
 
 export function UpsetCard({ name, upset: { match, chance } }: { name: string; upset: Upset }) {
-  const partner = [...match.winTeam].filter((one) => one !== name).join()
   return (
     <Card label="Your biggest upset" big={`${Math.round(chance * 100)}% chance`}>
-      <p>And you and {partner} still beat {[...match.loseTeam].join(' and ')}.</p>
-      {match.played && <p className="mt-2 text-base text-muted">{formatDay(match.played)}</p>}
+      <p className="text-muted">with {[...match.winTeam].filter((one) => one !== name).join()}</p>
+      <p>beat {[...match.loseTeam].map((one) => one.replaceAll(' ', '\u00a0')).join(' +\u00a0')}</p>
     </Card>
   )
 }
@@ -57,11 +56,17 @@ const shortDay = (day: string) =>
   new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8)))
     .toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
+/** A rating down this much over the year gets a kind word. */
+const FELL_MIN = 10
+
 export function RatingCard({ ratings, year, place }: { ratings: Ratings; year: string; place: string | null }) {
+  // Of the numbers as shown.
+  const fell = Math.round(ratings[0].elo) - Math.round(ratings.at(-1)!.elo)
   return (
     <Card label={`Your rating over ${year}`} big={Math.round(ratings.at(-1)!.elo)}>
       {place && <p>{place} overall</p>}
       <RatingLine ratings={ratings} />
+      {fell >= FELL_MIN && <p className="mt-4 text-base text-muted">You'll get them in {Number(year) + 1}.</p>}
     </Card>
   )
 }

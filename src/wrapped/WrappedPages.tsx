@@ -4,6 +4,7 @@ import { Page } from '../components/Page'
 import { ShareButton } from '../components/ShareButton'
 import type { PlayedMatch } from '../data/load'
 import type { Engine } from '../engine/main'
+import type { PlayerName } from '../engine/types'
 import { barsOf, company } from './bars'
 import { count, ordinal } from './count'
 import { EndCard } from './EndCard'
@@ -11,9 +12,11 @@ import { ending, type Rank } from './headline'
 import { playerLink } from './links'
 import { Card, GroupCard, RatingCard, ToughestCard, UpsetCard } from './parts'
 import { StreakCard } from './StreakCard'
+import { VariantCard } from './VariantCard'
 import { Story, type StoryCard } from './Story'
 import {
-  ALL_TIME_MIN, YEAR_MIN, groupGames, inYear, latestWrappedYear, personOf, wrapPlayer, wrappedPeople, type PlayerWrapped,
+  ALL_TIME_MIN, YEAR_MIN, groupGames, inYear, latestWrappedYear, mainVariant, personOf, wrapPlayer, wrappedPeople, type PlayerWrapped,
+  type Variant,
 } from './wrapped'
 
 /** Until the year is over its numbers still move. */
@@ -69,9 +72,12 @@ export function WrappedPlayerPage({ engine, matches }: { engine: Engine; matches
   if (!wrapped) return <Nothing year={year} />
 
   // The rank is today's, so an earlier year goes without it.
-  const rank = latestWrappedYear(matches) === year && engine.getPlayers().includes(name)
-    ? { place: 1 + engine.getPlayers().filter((other) => engine.getElo(other) > engine.getElo(name)).length, elo: engine.getElo(name) }
+  const rankOf = (player: PlayerName): Rank | null => latestWrappedYear(matches) === year && engine.getPlayers().includes(player)
+    ? { place: 1 + engine.getPlayers().filter((other) => engine.getElo(other) > engine.getElo(player)).length, elo: engine.getElo(player) }
     : null
+  const rank = rankOf(name)
+  const variant = mainVariant(matches, name, year)
+  const variantRank = variant && rankOf(variant.name)
   const group = groupGames(matches, year, name)
   const everything = matches.filter((match) => !match.played || match.played < `${year}-99`)
   return (
@@ -80,17 +86,18 @@ export function WrappedPlayerPage({ engine, matches }: { engine: Engine; matches
       label={`${name}, ${year}`}
       cards={entry.short
         ? shortCards(wrapped, wrapPlayer(everything, name)!, everything, group, year, rank)
-        : playerCards(wrapped, everything, group, year, rank)}
+        : playerCards(wrapped, everything, group, year, rank, variantRank && { ...variant, place: variantRank.place })}
     />
   )
 }
 
 const games = (n: number) => count(n, 'game', 'games')
 
-const start = ({ name, matches, days, left }: PlayerWrapped, year: string) => card('start', (
+/** `leftCard`: there is a card about their left-handed games, so this one need not mention them. */
+const start = ({ name, matches, days, left }: PlayerWrapped, year: string, leftCard = false) => card('start', (
   <Card label={`${name}, your ${soFar(year)}`} big={games(matches)}>
-    <p>Over {count(days, 'day', 'days')} of spikeball.</p>
-    {left > 0 && <p className="mt-2 text-base text-muted">You played {left} of the games left-handed.</p>}
+    {days > 1 ? <p>Over {days} days of spikeball.</p> : matches > 1 ? <p>All in one day.</p> : null}
+    {left > 0 && !leftCard && <p className="mt-2 text-base text-muted">You played {left} of the games left-handed.</p>}
   </Card>
 ))
 
@@ -109,10 +116,14 @@ const end = (wrapped: PlayerWrapped, all: PlayedMatch[], year: string, rank: Ran
   ))
 }
 
-function playerCards(wrapped: PlayerWrapped, all: PlayedMatch[], group: boolean[], year: string, rank: Rank | null): StoryCard[] {
+function playerCards(
+  wrapped: PlayerWrapped, all: PlayedMatch[], group: boolean[], year: string, rank: Rank | null,
+  variant: (Variant & { place: number }) | null,
+): StoryCard[] {
   const { name, ratings, partner, toughest, opponent, upset, streak } = wrapped
+  const compared = ratings.length > 0 ? variant : null
   return cards([
-    start(wrapped, year),
+    start(wrapped, year, compared?.how === 'left'),
     partner && card('partner', <Card label="You teamed up most with" big={partner.name}><p>{games(partner.matches)} together.</p></Card>),
     toughest ? card('against', <ToughestCard who={toughest} />)
       : opponent && card('against', (
@@ -121,6 +132,7 @@ function playerCards(wrapped: PlayerWrapped, all: PlayedMatch[], group: boolean[
     upset && card('upset', <UpsetCard name={name} upset={upset} />),
     streak.length >= 3 ? card('streak', <StreakCard label="Your longest winning streak" name={name} streak={streak} />) : null,
     ratings.length > 1 ? card('rating', <RatingCard ratings={ratings} year={year} place={rank && ordinal(rank.place)} />) : null,
+    compared && card('variant', <VariantCard usual={ratings} variant={compared} place={compared.place} />),
     card('group', <GroupCard games={group} />),
     end(wrapped, all, year, rank),
   ])
