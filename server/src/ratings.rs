@@ -6,7 +6,7 @@ use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::thread::{self, Thread};
 use std::time::Instant;
-use std::{fmt::Write, process};
+use std::{fmt::Write as _, io, io::Write as _, process};
 
 use axum::body::Bytes;
 use serde::{Serialize, Serializer};
@@ -121,7 +121,7 @@ impl Rater {
                 players: self.whr.players(),
                 chances: Numbers(self.rows.iter().map(|row| rounded(row.chance, 8))),
                 elos: Numbers(self.rows.iter().map(|row| Numbers(row.elos.iter().map(|x| rounded(*x, 6))))),
-                stdevs: Numbers(self.rows.iter().map(|row| Numbers(row.stdevs.iter().map(|x| rounded(*x, 3))))),
+                stdevs: Numbers(self.rows.iter().map(|row| Numbers(row.stdevs.iter().map(|x| rounded(*x, 6))))),
             },
         };
         let body = serde_json::to_vec(&history).expect("a table is always JSON");
@@ -203,6 +203,14 @@ pub fn die_on_panic() {
     }));
 }
 
+/// None if it panicked, which has then been printed.
+fn caught<T>(work: impl FnOnce() -> T) -> Option<T> {
+    CAUGHT.set(true);
+    let result = panic::catch_unwind(AssertUnwindSafe(work));
+    CAUGHT.set(false);
+    result.ok()
+}
+
 /// The ratings, for the rest of the server.
 pub struct Ratings {
     thread: Thread,
@@ -235,18 +243,17 @@ impl Ratings {
                     continue;
                 }
                 let start = Instant::now();
-                CAUGHT.set(true);
-                let rated = panic::catch_unwind(AssertUnwindSafe(|| rate(&state)));
-                CAUGHT.set(false);
+                let rated = caught(|| rate(&state));
                 done = Some(state.events);
                 let outcome = match rated {
-                    Ok(published) => {
-                        println!("rated version {} in {:.1?}", state.events, start.elapsed());
+                    Some(published) => {
+                        // Not println, which would end the server if nobody took its output.
+                        let _ = writeln!(io::stdout(), "rated version {} in {:.1?}", state.events, start.elapsed());
                         good = Some(Arc::new(published));
                         good.clone()
                     }
-                    Err(_) => {
-                        eprintln!("could not rate version {} (see the panic above): the games are safe", state.events);
+                    None => {
+                        let _ = writeln!(io::stderr(), "could not rate version {}, see the panic above; the games are safe", state.events);
                         good.as_ref().map(|good| Arc::new(good.marked(state.events)))
                     }
                 };
@@ -437,6 +444,8 @@ mod tests {
     #[ignore = "run by the test below, in a process of its own"]
     fn dies() {
         die_on_panic();
+        assert!(caught(|| panic!("in the ratings")).is_none());
+        println!("caught that");
         let _ = panic::catch_unwind(|| panic!("not in the ratings"));
         println!("still here");
     }
@@ -446,6 +455,7 @@ mod tests {
             .args(["--exact", "ratings::tests::dies", "--ignored", "--nocapture"])
             .output()
             .unwrap();
-        assert!(!run.status.success() && !String::from_utf8_lossy(&run.stdout).contains("still here"));
+        let said = String::from_utf8_lossy(&run.stdout);
+        assert!(!run.status.success() && said.contains("caught that") && !said.contains("still here"), "{said}");
     }
 }

@@ -435,6 +435,19 @@ pub mod tests {
         }
     }
 
+    /// Small leagues with other settings, saved from the same TypeScript: what the live games never come to, and the eval does.
+    #[test]
+    fn gives_the_same_numbers_with_other_settings() {
+        type Settings = (f64, f64, usize, bool, usize);
+        let saved: Vec<(Settings, Golden)> = serde_json::from_str(include_str!("../tests/settings.json")).unwrap();
+        for ((drift_elo_per_step, prior_elo_stdev, games_per_step, variance_shrink, max_sweeps), golden) in saved {
+            let config = Config { drift_elo_per_step, prior_elo_stdev, games_per_step, variance_shrink, max_sweeps };
+            for (i, (now, (_, chance, elos, stdevs))) in rate_as(config, &games(&golden)).1.iter().zip(&golden).enumerate() {
+                assert_eq!((now.chance, &now.elos, &now.stdevs), (*chance, elos, stdevs), "{config:?}, game {i}");
+            }
+        }
+    }
+
     #[test]
     fn a_row_never_changes_for_what_came_later() {
         let mut leagues: Vec<_> = (1..30).map(|seed| league(seed, 40)).collect();
