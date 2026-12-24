@@ -63,7 +63,8 @@ export function EndCard({ title, ending: { kind, headline, under, stats }, ratin
 /** The group's games in the order played, one dot each, with the player's own lit. */
 export function GroupCard({ games }: { games: boolean[] }) {
   const own = games.filter(Boolean).length
-  const perRow = 15
+  // No taller than two thirds of its width, however many games there are, so that the card never scrolls.
+  const perRow = Math.max(15, Math.ceil(Math.sqrt(games.length * 1.5)))
   return (
     <Card label="The group played" big={count(games.length, 'game', 'games')}>
       <p>You were in {own === games.length ? 'every one' : own}</p>
