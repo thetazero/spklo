@@ -44,6 +44,10 @@
 .streak-tall { --row: 3.5rem; }
 .streak-tall li { grid-template-columns: 1fr; }
 .streak-small { font-size: 0.875rem; }
+/* The smallest phones have no room to spare for the card to slide in. */
+@media (max-height: 600px) {
+  .streak-tall { --row: 3.25rem; }
+}
 .streak ol,
 .streak li {
   transition: transform 320ms cubic-bezier(0.2, 0, 0, 1), opacity 320ms;
