@@ -10,6 +10,8 @@
     transform: translateY(14px);
   }
 }
+/* The card is in after 560ms. */
+.upset-won { animation: wrapped-in 380ms 1360ms cubic-bezier(0.2, 0, 0, 1) backwards; }
 .wrapped-line {
   stroke-dasharray: 1;
   animation: wrapped-line 1100ms 200ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
@@ -159,6 +161,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .wrapped-in,
+  .upset-won,
   .wrapped-line,
   .poster-land,
   .poster-bar {

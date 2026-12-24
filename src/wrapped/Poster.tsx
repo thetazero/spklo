@@ -36,7 +36,7 @@ export function Poster({ ref, name, year, ending: { kind, big, words, detail }, 
   const lines = detail.map((line, i) => ({ line, y: base + 156 + i * 56 }))
   const bottom = lines.at(-1)?.y ?? (words ? base + 88 : base)
   const height = GROUND - bottom - 56
-  const said = [big, words, ...detail].filter((part) => part).join(' ')
+  const said = [[big, words], detail].map((parts) => parts.filter((part) => part).join(' ')).filter((part) => part).join('. ')
 
   return (
     <svg ref={ref} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="poster" role="img"

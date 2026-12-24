@@ -36,12 +36,14 @@ export function ToughestCard({ who: { name, matches, wins, expected } }: { who: 
 /** A name that is not broken over two lines. */
 const whole = (name: string) => name.replaceAll(' ', '\u00a0')
 
+/** One sentence down the card, and then how it went. */
 export function UpsetCard({ name, upset: { match, chance } }: { name: string; upset: Upset }) {
+  const percent = Math.max(1, Math.round(chance * 100))
+  const partner = [...match.winTeam].filter((one) => one !== name).map(whole).join()
   return (
-    <Card words label="Your biggest upset" big={`${Math.round(chance * 100)}% chance`}>
-      <p>
-        You and {[...match.winTeam].filter((one) => one !== name).map(whole)} beat {[...match.loseTeam].map(whole).join(' and ')}
-      </p>
+    <Card words label={`You and ${partner} had ${/^(8\d?|11|18)$/.test(`${percent}`) ? 'an' : 'a'}`} big={`${percent}% chance`}>
+      <p>of beating {[...match.loseTeam].map(whole).join(' and ')}.</p>
+      <p className="upset-won mt-3 font-semibold">You won.</p>
     </Card>
   )
 }
