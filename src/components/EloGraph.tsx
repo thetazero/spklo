@@ -1,19 +1,26 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
+import { capital, useVariants } from '../data/variants'
 import type { PlayerName } from '../engine/types'
 import type { MatchAnalysis } from '../engine/main'
 
 interface EloGraphProps {
   allMatches: MatchAnalysis[]
   selectedPlayers: PlayerName[]
+  /** Who else the one selected player plays as. Each gets a line, on one count of all their matches. */
+  otherSelves?: PlayerName[]
 }
 
-export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
+const NOBODY: PlayerName[] = []
+
+export function EloGraph({ allMatches, selectedPlayers, otherSelves = NOBODY }: EloGraphProps) {
+  const { how, label } = useVariants()
   /** Which match is read out; the latest one until someone points at another. */
   const [picked, setPicked] = useState<number | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(800)
 
-  const eloHistory = useMemo(() => {
+  /** Each match's rating, and whose line it is on: the selected players' is 0. */
+  const history = useMemo(() => {
     if (selectedPlayers.length === 0 || allMatches.length === 0) {
       return []
     }
@@ -31,20 +38,21 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
     const players = selectedPlayers.slice(0, 2)
     // One player: every match they played. Two: only the ones they played
     // together, charted as the team's combined rating.
-    const relevant = allMatches.filter(match =>
-      players.every(p => match.winTeam.has(p)) || players.every(p => match.loseTeam.has(p))
-    )
+    const lines = [players, ...otherSelves.map(p => [p])]
+    const relevant = allMatches.flatMap(match => {
+      const line = lines.findIndex(line => line.every(p => match.winTeam.has(p)) || line.every(p => match.loseTeam.has(p)))
+      return line < 0 ? [] : [{ match, line }]
+    })
     if (relevant.length === 0) return []
 
-    const history = relevant.map(match =>
-      players.reduce((sum, p) => sum + eloAt(match, p), 0)
-    )
+    const history = relevant.map(({ match, line }) => ({ line, elo: lines[line].reduce((sum, p) => sum + eloAt(match, p), 0) }))
     if (!smoothed) {
-      const last = relevant[relevant.length - 1]
-      history.push(players.reduce((sum, p) => sum + eloAfter(last, p), 0))
+      const { match, line } = relevant[relevant.length - 1]
+      history.push({ line, elo: lines[line].reduce((sum, p) => sum + eloAfter(match, p), 0) })
     }
     return history
-  }, [selectedPlayers, allMatches])
+  }, [selectedPlayers, otherSelves, allMatches])
+  const eloHistory = history.map(({ elo }) => elo)
 
   // Draw the chart at whatever width the container actually has, so it never
   // forces the page to scroll sideways on a phone.
@@ -92,15 +100,20 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   const chartHeight = height - marginTop - marginBottom
 
   // Calculate points for the line
-  const points = eloHistory.map((elo, index) => {
+  const points = history.map(({ elo, line }, index) => {
     // A single-match history has no span to spread over; pin it to the left edge.
     const x = marginLeft + (eloHistory.length > 1 ? index / (eloHistory.length - 1) : 0) * chartWidth
     const y = marginTop + chartHeight - ((elo - chartMin) / chartRange) * chartHeight
-    return { x, y, elo, matchIndex: index }
+    return { x, y, elo, line, matchIndex: index }
   })
 
-  // Create path for the line
-  const pathData = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
+  const lines = [selectedPlayers[0], ...otherSelves]
+    .map((name, line) => ({ name, line, points: points.filter(p => p.line === line) }))
+    .filter(({ points }) => points.length > 0)
+  const highest = [...lines].sort((a, b) => b.points.at(-1)!.elo - a.points.at(-1)!.elo)[0]
+
+  const pathOf = (points: { x: number; y: number }[]) =>
+    points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
 
   // Y-axis ticks
   const yTickCount = isNarrow ? 4 : 5
@@ -123,8 +136,11 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
   const showDots = eloHistory.length === 1 || chartWidth / (eloHistory.length - 1) >= pointRadius * 3
 
   const lastIndex = points.length - 1
-  const activeIndex = Math.min(picked ?? lastIndex, lastIndex)
+  // Until someone points at a match, the latest on the selected players' own line.
+  const activeIndex = Math.min(picked ?? history.map(({ line }) => line).lastIndexOf(0), lastIndex)
   const active = points[activeIndex]
+  const as = (line: number) => how(lines.find(l => l.line === line)!.name) ?? 'usual'
+  const activeAs = lines.length > 1 ? `, ${as(active.line)}` : ''
 
   // Pick by the nearest match, so a finger can slide along the line.
   const pickNearest = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -150,7 +166,7 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-lg font-semibold">ELO over time</h2>
         <p className="text-sm text-muted">
-          Match #{activeIndex + 1}: <span className="text-base font-semibold text-fg">{Math.round(active.elo)}</span>
+          Match #{activeIndex + 1}{activeAs}: <span className="text-base font-semibold text-fg">{Math.round(active.elo)}</span>
         </p>
       </div>
       <div ref={containerRef} className="w-full">
@@ -161,11 +177,11 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
           className="max-w-full cursor-crosshair touch-pan-y select-none"
           role="slider"
           tabIndex={0}
-          aria-label={`ELO over time for ${selectedPlayers.join(' and ')}, by match`}
+          aria-label={`ELO over time for ${lines.length > 1 ? lines.map(l => label(l.name)).join(' and ') : selectedPlayers.map(label).join(' and ')}, by match`}
           aria-valuemin={1}
           aria-valuemax={points.length}
           aria-valuenow={activeIndex + 1}
-          aria-valuetext={`Match ${activeIndex + 1}, ELO ${Math.round(active.elo)}`}
+          aria-valuetext={`Match ${activeIndex + 1}${activeAs}, ELO ${Math.round(active.elo)}`}
           onKeyDown={handleKeyDown}
           onPointerDown={pickNearest}
           onPointerMove={pickNearest}
@@ -219,18 +235,41 @@ export function EloGraph({ allMatches, selectedPlayers }: EloGraphProps) {
             strokeDasharray="3 3"
           />
 
-          <path
-            d={pathData}
-            fill="none"
-            className="stroke-fg"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          {showDots && points.map((point, i) => (
-            <circle key={i} cx={point.x} cy={point.y} r={pointRadius} className="fill-fg" />
+          {lines.map(({ name, line, points }) => (
+            <path
+              key={name}
+              d={pathOf(points)}
+              fill="none"
+              className={line === 0 ? 'stroke-fg' : 'stroke-muted'}
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           ))}
+
+          {points.map((point, i) => (showDots || lines.find(l => l.line === point.line)!.points.length === 1) && (
+            <circle key={i} cx={point.x} cy={point.y} r={pointRadius} className={point.line === 0 ? 'fill-fg' : 'fill-muted'} />
+          ))}
+
+          {/* Each line's name, at its end and clear of the other's. */}
+          {lines.length > 1 && lines.map(({ name, line, points }) => {
+            const { x, y } = points.at(-1)!
+            return (
+              <text
+                key={name}
+                x={x}
+                y={line === highest.line ? y - 12 : y + 22}
+                textAnchor={x > marginLeft + chartWidth - 50 ? 'end' : x < marginLeft + 50 ? 'start' : 'middle'}
+                className={`stroke-page ${line === 0 ? 'fill-fg' : 'fill-muted'}`}
+                strokeWidth="4"
+                paintOrder="stroke"
+                fontSize={tickFontSize}
+                fontWeight="600"
+              >
+                {capital(as(line))} {Math.round(points.at(-1)!.elo)}
+              </text>
+            )
+          })}
 
           {/* The match being read out. */}
           <circle cx={active.x} cy={active.y} r="6" className="fill-accent stroke-page" strokeWidth="2" />

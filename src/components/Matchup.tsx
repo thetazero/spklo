@@ -1,4 +1,5 @@
 import type { PlayerName } from '../engine/types'
+import { PlayerLabel } from './PlayerLabel'
 
 interface SidePlayer {
   name: PlayerName
@@ -22,7 +23,7 @@ function Side({ side }: { side: MatchupSide }) {
       <ul className="mt-1 space-y-1.5">
         {side.players.map(({ name, elo, matchCount }) => (
           <li key={name} className="leading-tight">
-            <div>{name}</div>
+            <div><PlayerLabel name={name} /></div>
             <div className="text-sm text-muted">
               {Math.round(elo)} · {matchCount} matches
             </div>

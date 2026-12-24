@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 interface PageProps {
-  title: string
+  title: ReactNode
   /** What is not obvious from the page itself. */
   intro?: string
   children?: ReactNode

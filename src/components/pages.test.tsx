@@ -4,10 +4,14 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createEngine, type Match, type MatchAnalysis } from '../engine/main'
+import { makeVariants, VariantsContext } from '../data/variants'
+import { DayPage } from '../day/DayPage'
 import { CalibrationCard } from './CalibrationCard'
 import { PlayerCalibrationCard } from './PlayerCalibrationCard'
+import { BalancedTeamPage } from '../pages/BalancedTeam'
 import { DetailsPage } from '../pages/Details'
 import { MatchesPage } from '../pages/Matches'
+import { PlayersPage } from '../pages/Players'
 
 let root: Root
 let page: HTMLElement
@@ -129,4 +133,102 @@ it('Stats: a player with no wins does not break sorting by difference', () => {
 it('Stats: a range where the favourite never won has no difference, not Infinity', () => {
   show(<CalibrationCard matches={analyzed('Ann', 'Bob', 0.25, 2)} numBuckets={5} />)
   expect(column(4)).toEqual(['—'])
+})
+
+const variants = makeVariants([
+  { name: 'AnnLeft', of: 'Ann', as: 'left-handed' },
+  { name: 'CrippleBob', of: 'Bob', as: 'injured' },
+])
+/** Ann plays both ways, and so does Bob. */
+const both = [
+  ...times(3, ['Ann', 'Bob'], ['Cat', 'Dan']),
+  ...times(2, ['AnnLeft', 'Cat'], ['Bob', 'Dan']),
+  ...times(1, ['CrippleBob', 'Eve'], ['Ann', 'Dan']),
+]
+const withVariants = (page: 'players' | 'matches' | 'details' | 'balanced' | 'day', path = '/') => {
+  const { engine, analyzedMatches } = createEngine(both)
+  const matches = analyzedMatches.map(match => ({ ...match, played: '2026-12-23' }))
+  show(
+    <VariantsContext value={variants}>
+      <MemoryRouter initialEntries={[path]}>
+        {page === 'players' && <PlayersPage engine={engine} matches={matches} />}
+        {page === 'matches' && <MatchesPage matches={matches} />}
+        {page === 'details' && <DetailsPage engine={engine} matches={matches} />}
+        {page === 'balanced' && <BalancedTeamPage engine={engine} />}
+        {page === 'day' && <DayPage matches={matches} />}
+      </MemoryRouter>
+    </VariantsContext>,
+  )
+}
+
+it('Variants: a name leads to the person, and says how they play', () => {
+  expect(['AnnLeft', 'Ann', 'Cat'].map(variants.person)).toEqual(['Ann', 'Ann', 'Cat'])
+  expect(['AnnLeft', 'Ann'].map(variants.label)).toEqual(['Ann (left-handed)', 'Ann'])
+  expect(variants.selves('AnnLeft')).toEqual(['Ann', 'AnnLeft'])
+  // Only the list says so: nothing is made of how a name is spelled.
+  expect([makeVariants([]).label('AnnLeft'), makeVariants([]).person('AnnLeft')]).toEqual(['AnnLeft', 'AnnLeft'])
+})
+
+it('Variants: every page shows the person and how they play, never the stored name', () => {
+  for (const name of ['players', 'matches', 'balanced', 'day', 'details'] as const) {
+    withVariants(name)
+    expect(page.textContent).toContain('left-handed')
+    expect(page.textContent).toContain('injured')
+    expect(page.textContent).not.toMatch(/AnnLeft|CrippleBob/)
+  }
+})
+
+it('Players: a variant has its own row, and its link is what it was', () => {
+  withVariants('players')
+  const links = [...page.querySelectorAll('tbody a')].map(a => [a.textContent, a.getAttribute('href')])
+  expect(links).toHaveLength(7)
+  expect(links).toContainEqual(['Ann (left-handed)', '/details?p=AnnLeft'])
+  expect(links).toContainEqual(['Ann', '/details?p=Ann'])
+})
+
+it('Details: someone who plays both ways can be switched, on one graph', () => {
+  withVariants('details', '/details?p=AnnLeft')
+  const now = () => page.querySelector('nav [aria-current]')!.textContent
+  expect([page.querySelector('h1')!.textContent, now()]).toEqual(['Ann (left-handed)', 'Left-handed'])
+  expect(page.querySelectorAll('main ol > li')).toHaveLength(2)
+  const slider = () => page.querySelector('[role=slider]')!
+  expect(slider().getAttribute('aria-valuetext')).toMatch(/^Match 5, left-handed, ELO/)
+  // Three as usual, two left-handed, then one as usual.
+  expect(slider().getAttribute('aria-valuemax')).toBe('6')
+  expect(slider().textContent).toMatch(/Left-handed \d+/)
+  click('nav a', 'Usual')
+  expect([page.querySelector('h1')!.textContent, now()]).toEqual(['Ann', 'Usual'])
+  expect(page.querySelectorAll('main ol > li')).toHaveLength(4)
+  expect(slider().getAttribute('aria-valuetext')).toMatch(/^Match 6, usual, ELO/)
+
+  // They cannot be their own teammate: picking the other way they play swaps it in.
+  click('button', 'Add a teammate')
+  expect(page.querySelector('nav')).not.toBeNull()
+  click('button', 'Ann (left-handed)')
+  expect(page.querySelector('h1')!.textContent).toBe('Ann (left-handed)')
+  click('button', 'Add a teammate')
+  click('button', 'Cat')
+  expect(page.querySelector('h1')!.textContent).toBe('Ann (left-handed) + Cat')
+  expect(page.querySelector('nav')).toBeNull()
+})
+
+it('Details: someone who plays one way has no switch', () => {
+  withVariants('details', '/details?p=Cat')
+  expect(page.querySelector('nav')).toBeNull()
+  expect(page.querySelector('[role=slider]')!.getAttribute('aria-valuetext')).toMatch(/^Match 5, ELO/)
+})
+
+it('Balanced: someone picked both ways plays only one of them', () => {
+  withVariants('balanced')
+  const status = () => page.querySelector('[role=status]')!.textContent
+  for (const name of ['AnnLeft', 'Ann', 'Cat', 'Dan']) act(() => page.querySelector<HTMLElement>(`[data-player=${name}]`)!.click())
+  expect(status()).toBe('3 people picked1 more needed')
+  expect(page.textContent).not.toContain('Most balanced')
+  act(() => page.querySelector<HTMLElement>('[data-player=Bob]')!.click())
+  expect(status()).toBe('4 people picked')
+  // Three ways to split four people, for each way Ann plays.
+  const matchups = [...page.querySelectorAll('ol > li')].map(li => li.textContent!)
+  expect(matchups).toHaveLength(6)
+  expect(matchups.filter(text => text.includes('left-handed'))).toHaveLength(3)
+  for (const text of matchups) expect(text.match(/Ann/g)).toHaveLength(1)
 })
