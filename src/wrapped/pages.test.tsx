@@ -6,12 +6,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { toMatch } from '../data/load'
 import { makeVariants, VariantsContext } from '../data/variants'
-import { createEngine } from '../engine/main'
+import { rate } from '../engine/main'
 import { WrappedPage, WrappedPlayerPage } from './pages'
 import { savedGames } from './saved'
 
 const { games, variants } = savedGames()
-const played = { games, analyses: createEngine(games.map(toMatch)).analyzedMatches }
+const { history } = rate(games.map(toMatch))
 const who = makeVariants(variants)
 
 let root: Root
@@ -36,8 +36,8 @@ const open = (path: string) => act(() => root.render(
   <VariantsContext value={who}><MemoryRouter key={path} initialEntries={[path]}>
     <Routes>
       <Route path="/" element={<p>Home</p>} />
-      <Route path="wrapped/:year" element={<WrappedPage {...played} />} />
-      <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage {...played} />} />
+      <Route path="wrapped/:year" element={<WrappedPage history={history} />} />
+      <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage history={history} />} />
     </Routes>
   </MemoryRouter></VariantsContext>,
 ))
@@ -109,13 +109,13 @@ it('has the number follow the line, and says the rest once the line is there', (
   const lines = () => [...page.querySelectorAll('svg[role=img] path')].map((line) => Number(line.getAttribute('stroke-dashoffset')))
   // Its name says from the start that a second line is coming.
   expect(page.querySelector('svg[role=img]')!.textContent).toContain('left-handed')
-  expect(number()).toBe('718')
-  expect(hidden()).toEqual(['785 Nov 29', '747', '', '609', 'Left-handed, you’re 8th overall.'])
+  expect(number()).toBe('646')
+  expect(hidden()).toEqual(['792 Nov 29', '747', '', '609', 'Left-handed, you’re 8th overall.'])
   const seen: number[] = []
   while (vi.getTimerCount()) {
     act(() => { vi.advanceTimersToNextFrame() })
     seen.push(Number(number()))
-    if (!hidden().includes('785 Nov 29')) expect(Math.max(...seen)).toBeGreaterThanOrEqual(784)
+    if (!hidden().includes('792 Nov 29')) expect(Math.max(...seen)).toBeGreaterThanOrEqual(785)
     if (lines()[0] > 0) expect(hidden()).toContain('747')
     expect(lines()[1]).toBe(lines()[0])
     if (lines()[1] > 0) expect(hidden()).toContain('Left-handed, you’re 8th overall.')
@@ -130,12 +130,12 @@ it('counts a gain from nothing, and has the finished sentence for a screen reade
   open('/wrapped/2026/player/August')
   goTo('Your rating')
   expect(number()).toBe('+0')
-  expect(heading()).toBe('Your rating over 2026 +12')
+  expect(heading()).toBe('Your rating over 2026 +84')
   while (vi.getTimerCount()) {
     act(() => { vi.advanceTimersToNextFrame() })
     expect(number()).toMatch(/^\+\d+$/)
   }
-  expect(number()).toBe('+12')
+  expect(number()).toBe('+84')
 })
 
 it('counts a streak up and then says how rare it is', () => {

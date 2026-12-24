@@ -1,9 +1,9 @@
 import { MatchTable } from '../components/MatchTable'
 import { Page } from '../components/Page'
-import type { PlayedMatch } from '../data/load'
+import type { Row } from '../engine/types'
 
 interface MatchesPageProps {
-  matches: PlayedMatch[]
+  matches: readonly Row[]
 }
 
 export function MatchesPage({ matches }: MatchesPageProps) {

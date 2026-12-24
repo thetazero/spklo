@@ -3,27 +3,20 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { PlayedMatch } from '../data/load'
+import { rowsOf, type Played } from '../engine/testRows'
 import { MatchesPage } from '../pages/Matches'
 import { DayPage } from './DayPage'
 import { LatestDay } from './RecapLink'
 
 const DAY = '2026-12-23'
-const match = (played: string | null, win: string[], lose: string[], chance = 0.6): PlayedMatch => ({
-  played,
-  winTeam: new Set(win),
-  loseTeam: new Set(lose),
-  expectedWinProbability: chance,
-  beforeElos: {},
-  eloChanges: new Map([...win.map((n) => [n, 10] as const), ...lose.map((n) => [n, -10] as const)]),
-})
-const matches = [
+const match = (played: string | null, win: string[], lose: string[], chance?: number): Played => ({ played, win, lose, chance })
+const matches = rowsOf([
   match(null, ['Ann', 'Bob'], ['Cat', 'Dan']),
   match('2026-12-20', ['Ann', 'Bob'], ['Cat', 'Dan']),
   match(DAY, ['Cat', 'Dan'], ['Ann', 'Bob'], 0.3),
   match(DAY, ['Cat', 'Ann'], ['Dan', 'Bob']),
   match(DAY, ['Cat', 'Dan'], ['Ann', 'Bob']),
-]
+])
 const FINAL = ['Cat3-0+30', 'Dan2-1+10', 'Ann1-2-10', 'Bob0-3-30']
 
 let root: Root

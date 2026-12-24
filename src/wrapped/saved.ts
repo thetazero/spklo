@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { toMatch, type Game } from '../data/load'
 import { makeVariants, type Variant } from '../data/variants'
-import { createEngine } from '../engine/main'
+import { rate } from '../engine/main'
 import { makeYear, type Year } from './year'
 
 /** For the tests: the games of the site as they were on 2026-12-23, kept so that the stories can be checked. */
@@ -17,5 +17,5 @@ export function savedGames(): { games: Game[]; variants: Variant[] } {
 }
 
 export function yearOfGames(games: Game[], variants: Variant[], year: number): Year {
-  return makeYear({ games, analyses: createEngine(games.map(toMatch)).analyzedMatches, variants: makeVariants(variants), year })
+  return makeYear({ history: rate(games.map(toMatch)).history, variants: makeVariants(variants), year })
 }

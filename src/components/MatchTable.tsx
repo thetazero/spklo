@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react'
 import { formatDay } from '../data/day'
-import type { PlayedMatch } from '../data/load'
+import type { Row } from '../engine/types'
 import { RecapLink } from '../day/RecapLink'
 import type { PlayerName } from '../engine/types'
 import { Button } from './Button'
 import { MatchResult } from './MatchResult'
 
 interface MatchTableProps {
-  matches: PlayedMatch[]
+  matches: readonly Row[]
   selectedPlayers?: PlayerName[]
 }
 
@@ -30,11 +30,11 @@ export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
   }
 
   // The winners go on the left, except that the selected players always do.
-  const selectedLost = (match: PlayedMatch): boolean =>
+  const selectedLost = (match: Row): boolean =>
     selectedPlayers.length > 0 && selectedPlayers.every(p => match.loseTeam.has(p))
 
   // Matches in a row from the same day share one heading.
-  const days: { played: string | null; matches: { key: number; match: PlayedMatch }[] }[] = []
+  const days: { played: string | null; matches: { key: number; match: Row }[] }[] = []
   currentMatches.forEach((match, idx) => {
     if (days.at(-1)?.played !== match.played) days.push({ played: match.played, matches: [] })
     days.at(-1)!.matches.push({ key: startIdx + idx, match })

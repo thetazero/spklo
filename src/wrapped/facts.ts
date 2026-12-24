@@ -9,7 +9,7 @@ import type { MyGame, Period, Person } from './year'
  * Facts that equally many people could say are told in the order of this list. docs/wrapped.md has an example.
  */
 
-const usualPlace = (person: Person) => person.places.find((place) => place.how === null)
+export const usualPlace = (person: Person) => person.places.find((place) => place.how === null)
 
 /** A rating up this much leads with that, for someone without a place to tell. */
 const GAIN = 5
@@ -128,6 +128,8 @@ const climb: Fact = {
       value: rise.gain,
       games: [],
       tell: ({ place, rank }) => {
+        // Within what the rating is uncertain by, it may be no climb at all. It still stops anyone else from claiming the biggest.
+        if (rise.gain <= person.uncertain) return null
         const top = usualPlace(person)
         // For those in the top 10 the place is the story, unless nobody climbed more.
         if (place > 1 && top) return null

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Game } from '../data/load'
 import { makeVariants, type Variant } from '../data/variants'
-import { createEngine } from '../engine/main'
+import { rate } from '../engine/main'
 import { toMatch } from '../data/load'
 import { different, moments, shared, type Fact, type Moment } from './pick'
 import { savedGames, yearOfGames } from './saved'
@@ -59,18 +59,45 @@ describe('the real games', () => {
 
   it('leads the biggest climb with the two ends of the line', () => {
     const { poster, cards } = story('Gaurav')
-    expect(poster.say).toEqual({ big: '532 → 701', after: 'The biggest climb of anyone in 2026' })
+    expect(poster.say).toEqual({ big: '460 → 701', after: 'The biggest climb of anyone in 2026' })
     expect(cards.find((card) => card.id === 'rating')!.say)
       .toEqual({ before: 'Your rating over 2026', big: '701', after: '7th overall', punchline: 'The biggest climb of anyone in 2026' })
   })
 
-  it('has a kind line for a year that went down', () => {
-    for (const name of ['Katie', 'Yonah', 'Sophia']) expect(said(story(name), 'rating')[0]).toMatch(/You’ll get them in 2027\.$/)
+  it('has a kind line under every rating line that ends lower, but for the top 10', () => {
+    for (const number of [2021, 2025, 2026]) {
+      for (const name of storyNames(yearOf(number))) {
+        const { cards } = story(name, number)
+        const { say, art } = cards.find((card) => card.id === 'rating')!
+        if (art?.kind !== 'line') throw new Error(`${name} has no line`)
+        const [first, last] = [art.points[0], art.points.at(-1)!].map((point) => Math.round(point.rating))
+        const top = yearOf(number).period(false).people.find((person) => person.name === name)!.places.some((place) => place.how === null)
+        expect(say.late === `You’ll get them in ${number + 1}.`, `${name} ${number}`).toBe(last < first && !top)
+      }
+    }
+    for (const name of ['Katie', 'Kenji', 'Alejandro']) expect(said(story(name), 'rating')[0]).toMatch(/You’ll get them in 2027\.$/)
   })
 
-  it('tells neither a climb nor a fall of a first year', () => {
-    // From 571 to 453, and from 532 to 330.
-    for (const name of ['Kenji', 'Alejandro']) expect(said(story(name), 'rating')[0]).toMatch(/^Your rating over 2026 \d+$/)
+  it('leads a poster only with a climb that is bigger than what the rating is uncertain by', () => {
+    const { people } = yearOf(2026).period(false)
+    const climbers = people.filter(({ climb }) => climb && climb.gain > 0)
+    expect(climbers.length).toBeGreaterThan(4)
+    for (const { name, climb, uncertain } of climbers) {
+      expect(story(name).ranking.some((m) => m.fact.id === 'climb') && climb!.gain <= uncertain, name).toBe(false)
+    }
+    // The same climb with a rating that is less, and then more certain.
+    const year = (stdev: number) => {
+      const { history } = rate(saved.games.map(toMatch))
+      history.getEloStdev = () => stdev
+      history.until = () => history
+      return makeStory(makeYear({ history, variants: makeVariants(saved.variants), year: 2026 }), 'Gaurav')!
+    }
+    expect(year(240).poster.say.big).toBe('460 → 701')
+    expect(year(241).poster.say.big).not.toContain('→')
+    expect(spoken(year(241).cards.find((card) => card.id === 'rating')!.say)).not.toContain('climb')
+  })
+
+  it('counts no first year as a climb', () => {
     expect(yearOf(2026).period(false).people.filter((person) => person.newcomer && person.climb)).toEqual([])
     expect(yearOf(2026).period(true).people.filter((person) => person.climb)).toEqual([])
   })
@@ -83,13 +110,18 @@ describe('the real games', () => {
   })
 
   it('has no hindsight: a game changes no rating from before it', () => {
-    const usual = (games: Game[], name: string) => yearOfGames(games, saved.variants, 2026).period(true).people.find((person) => person.name === name)!.usual
-    const [then, now] = [usual(saved.games.slice(0, -60), 'Losha'), usual(saved.games, 'Losha')]
-    // Someone new moves everybody by the same.
-    const shift = now[0].before - then[0].before
+    const usual = (games: Game[]) => yearOfGames(games, saved.variants, 2026).period(true).people.find((person) => person.name === 'Losha')!.usual
+    const [then, now] = [usual(saved.games.slice(0, -60)), usual(saved.games)]
     expect(then.length).toBeGreaterThan(250)
     // The last one is the rating with everything known by then.
-    then.slice(0, -1).forEach((game, i) => expect(now[i].rating - game.rating).toBeCloseTo(shift, 0))
+    expect(now.slice(0, then.length - 1)).toEqual(then.slice(0, -1))
+  })
+
+  it('ends on the rating of the players page', () => {
+    const { history } = rate(saved.games.map(toMatch))
+    for (const { name, rating } of yearOf(2026).period(false).people) {
+      if (rating !== null) expect(rating, name).toBe(Math.round(history.getElo(name)))
+    }
   })
 
   it('stays the same when later years are played', () => {
@@ -100,20 +132,6 @@ describe('the real games', () => {
       expect(b.cards.map((card) => card.say)).toEqual(a.cards.map((card) => card.say))
       expect(b.poster.say).toEqual(a.poster.say)
       expect(b.poster.small).toEqual(a.poster.small)
-    }
-  })
-
-  it('rates a past year as the site did when it ended', () => {
-    const known = saved.games.filter((g) => g.played! < '2026')
-    const alone = createEngine(known.map(toMatch)).analyzedMatches
-    const last = new Map(known.flatMap((g, i) => [...g.win, ...g.lose].map((name) => [name, i])))
-    for (const person of yearOf(2025).period(true).people) {
-      for (const { id, as, before, rating } of person.games) {
-        const i = known.findIndex((g) => g.id === id)
-        const was = alone[i].beforeElos[as]
-        expect(Math.abs(before - was)).toBeLessThan(0.05)
-        expect(Math.abs(rating - (last.get(as) === i ? alone[i].smoothedElos![as] : was + alone[i].eloChanges.get(as)!))).toBeLessThan(0.05)
-      }
     }
   })
 })
@@ -173,7 +191,7 @@ describe('the drawings', () => {
 
 describe('ranking', () => {
   const mine = (...ids: number[]) => ids.map((id) => ({ id }) as MyGame)
-  const people = ['A', 'B', 'C', 'D'].map((name) => ({ name, games: [], usual: [], places: [], rating: null, climb: null, newcomer: false }) as Person)
+  const people = ['A', 'B', 'C', 'D'].map((name) => ({ name, games: [], usual: [], places: [], rating: null, uncertain: 0, fell: false, climb: null, newcomer: false }) as Person)
   const period = { year: 2026, allTime: false, when: 'in 2026', people } as unknown as Period
   const year = { before: [], period: () => ({ ...period, allTime: true }) } as unknown as Year
   const fact = (id: string, values: Record<string, [number, MyGame[]]>, more: Partial<Fact> = {}): Fact => ({
@@ -354,9 +372,9 @@ describe('every sentence', () => {
       })
       // As the server has them: undated first, then by day.
       games.sort((a, b) => (a.played ?? '').localeCompare(b.played ?? ''))
-      const { analyzedMatches: analyses } = createEngine(games.map(toMatch))
+      const { history } = rate(games.map(toMatch))
       for (const number of [2025, 2026]) {
-        const year = makeYear({ games, analyses, variants: makeVariants(variants), year: number })
+        const year = makeYear({ history, variants: makeVariants(variants), year: number })
         for (const name of storyNames(year)) {
           check(makeStory(year, name)!, year)
           stories++

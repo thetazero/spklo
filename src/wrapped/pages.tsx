@@ -1,9 +1,8 @@
 import { useMemo } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { Page } from '../components/Page'
-import type { Game } from '../data/load'
 import { useVariants } from '../data/variants'
-import type { MatchAnalysis } from '../engine/types'
+import type { History } from '../engine/main'
 import { Card } from './Card'
 import { EndCard } from './EndCard'
 import { Deck } from './Deck'
@@ -11,24 +10,18 @@ import { makeStory, storyNames } from './story'
 import { count } from './words'
 import { makeYear, type Year } from './year'
 
-interface Played {
-  games: Game[]
-  /** Of the same games, in the same order. */
-  analyses: MatchAnalysis[]
-}
-
 const link = (year: number, name: string) => `/wrapped/${year}/player/${encodeURIComponent(name)}`
 
 /** The year in the address. */
-function useYear({ games, analyses }: Played): Year {
+function useYear(history: History): Year {
   const year = Number(useParams().year)
   const variants = useVariants()
-  return useMemo(() => makeYear({ games, analyses, variants, year }), [games, analyses, variants, year])
+  return useMemo(() => makeYear({ history, variants, year }), [history, variants, year])
 }
 
 /** Everyone who has a story of the year. */
-export function WrappedPage(played: Played) {
-  const year = useYear(played)
+export function WrappedPage({ history }: { history: History }) {
+  const year = useYear(history)
   const names = storyNames(year)
   if (names.length === 0) return <Nothing />
   const { people } = year.period(false)
@@ -48,9 +41,9 @@ export function WrappedPage(played: Played) {
   )
 }
 
-export function WrappedPlayerPage(played: Played) {
+export function WrappedPlayerPage({ history }: { history: History }) {
   const { name = '' } = useParams()
-  const year = useYear(played)
+  const year = useYear(history)
   const story = useMemo(() => makeStory(year, name), [year, name])
   if (!story) return <Nothing />
   // A variant's link leads to the person's.

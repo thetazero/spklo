@@ -1,5 +1,5 @@
 import { dotsOf, fewAs, gameBars, ratingLine, type Art, type PosterArt } from './drawings'
-import { expectedWins, FACTS, groupBy, leadsWithGain, longestStreak, ratingSay, underdogWins } from './facts'
+import { expectedWins, FACTS, groupBy, leadsWithGain, longestStreak, ratingSay, usualPlace, underdogWins } from './facts'
 import { different, moments, ranking, shared, type Fact, type Moment, type SmallId } from './pick'
 import { and, capital, count, nth, type Say } from './words'
 import { storyKind, type MyGame, type Period, type Person, type Year } from './year'
@@ -40,9 +40,6 @@ export interface Story {
   /** Everything that was remarkable, the coolest first, told or not. For the printed stories. */
   ranking: Moment[]
 }
-
-/** A fall this big gets a kind word and no number. */
-const FALL = -10
 
 /** The names that get a story, those with the most games first. */
 export const storyNames = (year: Year): string[] =>
@@ -182,14 +179,13 @@ function peopleCards(person: Person, period: Period, rival: Rival | null, told: 
 }
 
 function ratingCard(person: Person, period: Period, all: Moment[]): Card | null {
-  const { climb, rating } = person
   const best = all.find((moment) => moment.fact.home === 'rating')
   // Under ten games there is no line, but there may be a place.
-  if (rating === null) return best ? { id: 'rating', say: best.card, fact: idOf(best) } : null
-  const fell = !!climb && climb.gain <= FALL
+  if (person.rating === null) return best ? { id: 'rating', say: best.card, fact: idOf(best) } : null
+  const kind = person.fell && !usualPlace(person)
   return {
     id: 'rating',
-    say: best?.card ?? ratingSay(person, period, fell ? { late: `You’ll get them in ${period.year + 1}.` } : {}),
+    say: best?.card ?? ratingSay(person, period, kind ? { late: `You’ll get them in ${period.year + 1}.` } : {}),
     art: ratingLine(person, period, leadsWithGain(person) ? 'gain' : 'rating'),
     fact: best && idOf(best),
   }
@@ -197,7 +193,7 @@ function ratingCard(person: Person, period: Period, all: Moment[]): Card | null 
 
 function sinceCard(person: Person, year: Year): Card | null {
   const first = year.firstYear(person.name)
-  if (first === null || year.year - first < 2 || (person.climb && person.climb.gain <= FALL)) return null
+  if (first === null || year.year - first < 2 || person.fell) return null
   const period = year.period(true)
   const always = period.people.find((other) => other.name === person.name)!
   return {

@@ -105,7 +105,7 @@ export function DayCard({ day, summary, still }: DayCardProps) {
   )
 }
 
-function Team({ label, names, won = false }: { label: string; names: Set<PlayerName>; won?: boolean }) {
+function Team({ label, names, won = false }: { label: string; names: ReadonlySet<PlayerName>; won?: boolean }) {
   return (
     <div className={won ? 'min-w-0 font-semibold' : 'min-w-0 text-muted'}>
       <p className="text-xs font-normal text-muted">{label}</p>

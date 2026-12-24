@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import type { Engine } from '../engine/main'
+import type { Chance, History } from '../engine/main'
 import type { PlayerName } from '../engine/types'
 import { Button } from '../components/Button'
 import { Matchup, type MatchupSide } from '../components/Matchup'
@@ -9,7 +9,8 @@ import { PlayerSelector } from '../components/PlayerSelector'
 import { useVariants, type Variants } from '../data/variants'
 
 interface BalancedTeamPageProps {
-  engine: Engine
+  history: History
+  chance: Chance
 }
 
 const MIN_PLAYERS = 4
@@ -24,7 +25,9 @@ interface MatchupResult {
   team1WinProbability: number
 }
 
-function findAllMatchups(players: PlayerName[], engine: Engine, person: Variants['person']): MatchupResult[] {
+const combinedElo = (history: History, [a, b]: [PlayerName, PlayerName]) => history.getElo(a) + history.getElo(b)
+
+function findAllMatchups(players: PlayerName[], history: History, chance: Chance, person: Variants['person']): MatchupResult[] {
   const matchups: MatchupResult[] = []
 
   // Generate all possible pairs
@@ -43,15 +46,15 @@ function findAllMatchups(players: PlayerName[], engine: Engine, person: Variants
       // Skip if anyone is in it twice, themselves or playing left-handed
       if (new Set([...team1, ...team2].map(person)).size < 4) continue
 
-      const team1Elo = engine.getCombinedElo(new Set(team1))
-      const team2Elo = engine.getCombinedElo(new Set(team2))
+      const team1Elo = combinedElo(history, team1)
+      const team2Elo = combinedElo(history, team2)
       matchups.push({
         team1,
         team2,
         team1Elo,
         team2Elo,
         eloDifference: Math.abs(team1Elo - team2Elo),
-        team1WinProbability: engine.getWinProbability(new Set(team1), new Set(team2))
+        team1WinProbability: chance(new Set(team1), new Set(team2))
       })
     }
   }
@@ -59,18 +62,18 @@ function findAllMatchups(players: PlayerName[], engine: Engine, person: Variants
   return matchups.sort((a, b) => a.eloDifference - b.eloDifference)
 }
 
-function toSide(label: string, team: [PlayerName, PlayerName], winProbability: number, engine: Engine): MatchupSide {
-  const together = engine.getPairMatchCount(...team)
+function toSide(label: string, team: [PlayerName, PlayerName], winProbability: number, history: History): MatchupSide {
+  const together = history.getPairMatchCount(...team)
   return {
     label,
-    players: team.map(name => ({ name, elo: engine.getElo(name), matchCount: engine.getMatchCount(name) })),
-    totalElo: engine.getCombinedElo(new Set(team)),
+    players: team.map(name => ({ name, elo: history.getElo(name), matchCount: history.getMatchCount(name) })),
+    totalElo: combinedElo(history, team),
     winProbability,
     note: `${together} ${together === 1 ? 'match' : 'matches'} together`,
   }
 }
 
-export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
+export function BalancedTeamPage({ history, chance }: BalancedTeamPageProps) {
   const [selectedPlayers, setSelectedPlayers] = useState<PlayerName[]>([])
   const resultRef = useRef<HTMLElement>(null)
 
@@ -79,8 +82,8 @@ export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
 
   const matchups = useMemo(() => {
     if (selectedPlayers.length < MIN_PLAYERS) return []
-    return findAllMatchups(selectedPlayers, engine, person)
-  }, [selectedPlayers, engine, person])
+    return findAllMatchups(selectedPlayers, history, chance, person)
+  }, [selectedPlayers, history, chance, person])
 
   const handlePlayerSelect = (player: PlayerName, shiftKey: boolean) => {
     if (shiftKey) {
@@ -102,7 +105,7 @@ export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
     <Page title="Balanced" intro={`Pick four or more players to get the fairest teams.${any ? ' Pick someone both ways and the teams use whichever is fairer.' : ''}`}>
       <div className="px-4 pb-4 md:px-0">
         <PlayerSelector
-          engine={engine}
+          history={history}
           selectedPlayers={selectedPlayers}
           onPlayerSelect={handlePlayerSelect}
           maxPlayers={MAX_PLAYERS}
@@ -131,8 +134,8 @@ export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
           </p>
           <div className="px-4 md:px-0">
             <Matchup
-              left={toSide('Team 1', mostBalanced.team1, mostBalanced.team1WinProbability, engine)}
-              right={toSide('Team 2', mostBalanced.team2, 1 - mostBalanced.team1WinProbability, engine)}
+              left={toSide('Team 1', mostBalanced.team1, mostBalanced.team1WinProbability, history)}
+              right={toSide('Team 2', mostBalanced.team2, 1 - mostBalanced.team1WinProbability, history)}
             />
           </div>
         </section>

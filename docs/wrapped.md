@@ -8,7 +8,7 @@ The code is in `src/wrapped/`. Every story it tells, for every person and year, 
 
 **A story is data before it is pixels.** Everything up to the finished sentences is plain functions with no React, so we can print every story for every person and read them all before sending links.
 
-**A year sees only games up to its December 31.** The 2026 story is the same in 2030, and "place at the end of the year" stops being unknown: it is the ratings fitted to those games.
+**A year sees only games up to its December 31.** The 2026 story is the same in 2030, and "place at the end of the year" stops being unknown: it is in the last row of that year.
 
 ## The pieces
 
@@ -20,7 +20,7 @@ games ─▶ year.ts ─▶ facts.ts ─▶ pick.ts ─▶ story.ts ─▶ Deck.
 
 | File | Knows | Must not know |
 |---|---|---|
-| `year.ts` | dates, variants, the rating engine, who gets a story | what is remarkable |
+| `year.ts` | dates, variants, the table of ratings, who gets a story | what is remarkable |
 | `facts.ts` | the list of facts: how to measure each, how to say it | other people's results, its own rank, the other facts |
 | `drawings.ts` | what a drawing shows, as data: from games to dots, bars, a line, a list | how it looks |
 | `pick.ts` | how many could say it, ties, overlaps | wording, what any fact is about |
@@ -71,7 +71,7 @@ interface Fact {
 
 `MyGame` is what prevents the usual mistakes: no code asks "which team was I on" or "is this name a variant".
 
-**Speed.** The chance before each game never changes with later games, so the site's own numbers are reused. Only the ratings are fitted again, and only once there are games after the year: 0.07 s for 414 games.
+**Ratings** come from one place, the table in `src/engine/history.ts`, which has a row for each game with everyone's rating right after it. A year is `history.until('2026-12-31')`.
 
 ## Adding a fact
 
@@ -115,7 +115,7 @@ Then `npm run wrapped` writes `stories.txt` anew, and its diff shows what the fa
 
 - **Ties** go to a fact that is also an all-time record, then to the order of the list: *two places, streak, never lost, climb, upset, first year, busiest day, underdog, place*. That order is the only matter of taste. Argue with it there.
 - **`atBest: 3`** means a fact never counts as rarer than 3. It is for what comes with playing many games more than with playing well: the busiest day and wins as the underdog. Without it, Katie's headline would be 15 underdog wins, not the 18% win.
-- **What is worth telling at all:** 5 wins in a row; 10 games together without a loss; a win with a chance under 40%; 3 wins as the underdog; the most games in a day, from 8 up; a gain of 5 points; a place in the top 10.
+- **What is worth telling at all:** 5 wins in a row; 10 games together without a loss; a win with a chance under 40%; 3 wins as the underdog; the most games in a day, from 8 up; a climb bigger than the ± of the rating; a place in the top 10.
 - **Underdog wins** are not told to people in the top 10, unless every game they won was one. The expected number adds up the chances in the games won, so it always flatters. That is wanted.
 - **Overlap.** Two moments are the same story if they share at least a third of the games of the bigger one. Losha's streak and 14-0 share 7 of 14, so only the streak is told. For Thomas the two share 1 of 14, and both are told. An upset inside a long streak is 1 of 14, so both can be told. A third rather than a half, because Losha's case is exactly a half and one corrected game would undo it.
 - **Place and climb** are told by the rating card, never as moments, so they cannot be told twice. They still compete for the poster. In the top 10 the place is told rather than the climb, unless nobody climbed more.
@@ -144,6 +144,8 @@ An upset that holds a record has the record as its headline, on two lines, and o
 
 **The punchline comes last.** How rare something is ("That is the longest streak ever.") is a field of its own in `Say`, and every card shows it under everything else and 0.8 seconds after everything else has finished. Its room is there from the start. No card takes more than about 3.5 seconds. Two lines on one card are drawn at the same time, each over its whole length, and the second one's name is there from the start, so that nobody goes on before it.
 
+A climb is only a headline or a record if it is bigger than the ± of the rating on the players page.
+
 ## Edge cases
 
 | Case | What happens |
@@ -155,10 +157,10 @@ An upset that holds a record has the record as its headline, on two lines, and o
 | Toughest opponent | The one they fell furthest short of the ratings against: at least 5 games and one win short. Nobody like that: the most faced. If they never beat that person, no opponent card at all. |
 | Won less than a third against the most faced | No "You faced most" card, and not on the poster: it would only say how often they lost. The toughest opponent stays, since the ratings expected more there. |
 | No moments (Kenji) | No moment cards. The poster uses the climb, else the number of games. |
-| First year, or all the years together | No climb and no fall, on no card and no poster: the line begins with their very first game, so it shows how the ratings got to know them. |
+| First year, or all the years together | No climb, on no card and no poster: the line begins with their very first game, so it shows how the ratings got to know them. |
 | Fewer than 10 games as the usual self | No rating line or climb. A place in the top 10 is still told. |
 | Few players (6 in 2021) | A place is told only in the top 10 *and* the top half, so nobody is "6th" of 6. |
-| Fell 10 or more | The rating, then "You’ll get them in 2027." after the line, and no "since" card. In the top 10 the place is told instead. |
+| The line ends lower than it starts | "You’ll get them in 2027." after it, for everyone outside the top 10, and no "since" card. |
 | Climb of someone outside the top 10 | The poster gives the gain and not the two ratings. |
 | Year not over | Told as a finished one all the same. The links go out on January 1. |
 | Missing date | In no year, but counted in all-time facts. That person gets no "first year". |

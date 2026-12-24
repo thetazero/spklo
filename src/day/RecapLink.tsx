@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { formatDay } from '../data/day'
-import type { PlayedMatch } from '../data/load'
+import type { Row } from '../engine/types'
 import { playedDays } from './summary'
 
 /** The way to a day's card. `quiet` is for beside a heading that repeats for every day. */
@@ -17,7 +17,7 @@ export function RecapLink({ day, quiet = false }: { day: string; quiet?: boolean
 }
 
 /** The last day played, for the first page. */
-export function LatestDay({ matches }: { matches: PlayedMatch[] }) {
+export function LatestDay({ matches }: { matches: readonly Row[] }) {
   const day = playedDays(matches).at(-1)
   if (!day) return null
   const count = matches.filter((match) => match.played === day).length

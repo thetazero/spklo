@@ -72,7 +72,7 @@ moment: You won / **6 games** / in a row.
 moment: You and August had a / **24% chance** / of beating Kenji and Losha. / You won.
 rating: Your rating over 2026 / **701** / 7th overall / The biggest climb of anyone in 2026
 since: Since 2021 / **130 games** / 61 wins
-poster: **532 → 701** / The biggest climb of anyone in 2026
+poster: **460 → 701** / The biggest climb of anyone in 2026
   Games: 30 | Most with: Losha | Longest streak: 6 wins | Days: 6
 how many could say it: climb 1, streak 5, place 6, upset 8
 
@@ -81,7 +81,7 @@ year: Sophia, your 2026 / **29 games** / Over 3 days
 partner and opponent: You and Losha played / **19 games** / 7 on the same team, 12 against each other.
 moment: You played / **18 games** / on January 25. / That is the most games in one day of anyone in 2026.
 moment: You were the underdog in / **5 games** / that you won. / Going by the ratings, you should have won 2 of them.
-rating: Your rating over 2026 / **476** / You’ll get them in 2027.
+rating: Your rating over 2026 / **+26**
 poster: **18** / games in one day / The most of anyone in 2026
   Games: 29 | Most with: Losha | Underdog wins: 5 | Longest streak: 4 wins
 how many could say it: busiest day 3, underdog 3, upset 6
@@ -91,9 +91,9 @@ year: August, your 2026 / **17 games** / Over 3 days
 partner: You teamed up most with / **Losha** / 8 games together.
 moment: You and Peter Applovin had a / **22% chance** / of beating Thomas Damiani and Patrick Applovin. / You won.
 moment: You were the underdog in / **4 games** / that you won. / Going by the ratings, you should have won 1 of them.
-rating: Your rating over 2026 / **+12**
+rating: Your rating over 2026 / **+84**
 since: Since 2021 / **175 games** / 54 wins
-poster: **+12** / rating in 2026
+poster: **+84** / rating in 2026
   Games: 17 | Most with: Losha | Underdog wins: 4 | Longest streak: 5 wins
 how many could say it: climb 5, upset 5, underdog 5, streak 7
 
@@ -102,11 +102,11 @@ year: Simon, your 2026 / **15 games** / Over 3 days
 partner: You teamed up most with / **Losha and Gaurav** / 4 games with each.
 opponent: Your toughest opponent / **Gaurav** / You won 2 of 7. / Going by the ratings, it should have been 3.
 moment: You were the underdog in / **3 games** / that you won. / Going by the ratings, you should have won 1 of them.
-rating: Your rating over 2026 / **+35**
+rating: Your rating over 2026 / **+107**
 since: Since 2021 / **174 games** / 62 wins
-poster: **+35** / rating in 2026
+poster: **+107** / rating in 2026
   Games: 15 | Most with: Losha and Gaurav | Toughest opponent: Gaurav | Underdog wins: 3
-how many could say it: climb 3, underdog 6, upset 17
+how many could say it: climb 2, underdog 6, upset 17
 
 ## Madeleine
 year: Madeleine, your 2026 / **14 games** / Over 3 days
@@ -124,7 +124,7 @@ year: Alejandro, your 2026 / **11 games** / All in one day
 partner: You teamed up most with / **Losha** / 4 games together.
 opponent: Your toughest opponent / **Sophia** / You won 2 of 8. / Going by the ratings, it should have been 4.
 moment: You and Losha had a / **38% chance** / of beating Rajun and Madeleine. / You won.
-rating: Your rating over 2026 / **330**
+rating: Your rating over 2026 / **330** / You’ll get them in 2027.
 poster: **38%** / chance of winning / Alejandro and Losha beat Rajun and Madeleine
   Games: 11 | Most with: Losha | Toughest opponent: Sophia | Teammates: 5
 how many could say it: upset 19
@@ -133,7 +133,7 @@ how many could say it: upset 19
 year: Kenji, your 2026 / **10 games** / Over 2 days
 partner: You teamed up most with / **Losha** / 5 games together.
 opponent: You faced most / **Thomas Damiani** / You won 3 of 6.
-rating: Your rating over 2026 / **453**
+rating: Your rating over 2026 / **453** / You’ll get them in 2027.
 poster: **10** / games in 2026
   Most with: Losha | Faced most: Thomas Damiani | Days: 2 | Teammates: 4
 how many could say it: nothing remarkable
@@ -152,7 +152,7 @@ how many could say it: upset 3, first year 3, underdog 5, place 8
 year: Mathew Short, your 2026 / **10 games** / Over 2 days
 partner: You teamed up most with / **Losha** / 4 games together.
 moment: You and Shawshank had a / **30% chance** / of beating Tanay and Thomas Damiani. / You won.
-rating: Your rating over 2026 / **497**
+rating: Your rating over 2026 / **497** / You’ll get them in 2027.
 poster: **30%** / chance of winning / Mathew Short and Shawshank beat Tanay and Thomas Damiani
   Games: 10 | Most with: Losha | Days: 2 | Teammates: 5
 how many could say it: upset 14
@@ -178,7 +178,7 @@ moment: You and Gaurav had a / **9% chance** / of beating Axel and Neel. / You w
 moment: You played / **11 games** / on December 14. / That is tied for the most games in one day of anyone in 2025.
 rating: Your rating over 2025 / **646** / 3rd overall / The biggest climb of anyone in 2025
 since: Since 2021 / **228 games** / 133 wins
-poster: **614 → 646** / The biggest climb of anyone in 2025
+poster: **580 → 646** / The biggest climb of anyone in 2025
   Games: 22 | Most with: Katie | Faced most: Yonah | Longest streak: 4 wins
 how many could say it: climb 1, upset 2, place 3, busiest day 4
 
@@ -187,7 +187,7 @@ year: Katie, your 2025 / **17 games** / Over 2 days / The 2nd most of anyone in 
 partner and opponent: You and Losha played / **16 games** / 8 on the same team, 8 against each other.
 moment: You were the underdog in all / **4 games** / that you won. / Going by the ratings, you should have won 1 of them.
 moment: You played / **11 games** / on December 14. / That is tied for the most games in one day of anyone in 2025.
-rating: Your rating over 2025 / **303**
+rating: Your rating over 2025 / **303** / You’ll get them in 2026.
 poster: **4** / wins, all as the underdog / Going by the ratings, it should have been 1
   Games: 17 | Most with: Losha | Days: 2 | Teammates: 5
 how many could say it: underdog 3, busiest day 4, upset 5
@@ -240,7 +240,7 @@ partner: Since 2021, you teamed up most with / **Losha** / 30 games together.
 opponent: Since 2021, your toughest opponent / **Simon** / You won 19 of 37. / Going by the ratings, it should have been 21.
 moment: Since 2021, you and Simon had a / **3% chance** / of beating Losha and Neel. / You won. / That is the biggest upset ever.
 moment: Since 2021, you were the underdog in / **14 games** / that you won. / Going by the ratings, you should have won 4 of them.
-rating: Your rating since 2021 / **460**
+rating: Your rating since 2021 / **460** / You’ll get them in 2026.
 poster: **Biggest upset ever** / Gaurav and Simon had a 3% chance against Losha and Neel
   Games since 2021: 100 | Most with: Losha | Toughest opponent: Simon | Underdog wins: 14
 how many could say it: upset 2, underdog 3
@@ -250,7 +250,7 @@ year: August, your 2025 / **1 game**
 partner and opponent: Since 2021, you and Losha played / **127 games** / 50 on the same team, 77 against each other.
 moment: Since 2021, you were the underdog in / **32 games** / that you won. / Going by the ratings, you should have won 11 of them.
 moment: Since 2021, you and Simon had a / **7% chance** / of beating Gaurav and Neel. / You won.
-rating: Your rating since 2021 / **336**
+rating: Your rating since 2021 / **336** / You’ll get them in 2026.
 poster: **32** / wins as the underdog / Going by the ratings, it should have been 11
   Games since 2021: 158 | Most with: Losha | Longest streak: 3 wins | Days: 20
 how many could say it: underdog 3, upset 3
@@ -294,7 +294,7 @@ year: Simon, your 2021 / **159 games** / Over 21 days / The 4th most of anyone i
 partner and opponent: You and Axel played / **110 games** / 48 on the same team, 62 against each other.
 moment: You and Gaurav had a / **3% chance** / of beating Losha and Neel. / You won. / That is the biggest upset ever.
 moment: You were the underdog in / **27 games** / that you won. / Going by the ratings, you should have won 9 of them.
-rating: Your rating over 2021 / **354**
+rating: Your rating over 2021 / **354** / You’ll get them in 2022.
 poster: **Biggest upset ever** / Simon and Gaurav had a 3% chance against Losha and Neel
   Games: 159 | Most with: Axel | Underdog wins: 27 | Longest streak: 5 wins
 how many could say it: upset 2, underdog 3, streak 4
@@ -304,7 +304,7 @@ year: August, your 2021 / **157 games** / Over 19 days / The 5th most of anyone 
 partner and opponent: You and Losha played / **126 games** / 50 on the same team, 76 against each other.
 moment: You were the underdog in / **32 games** / that you won. / Going by the ratings, you should have won 11 of them.
 moment: You and Simon had a / **7% chance** / of beating Gaurav and Neel. / You won.
-rating: Your rating over 2021 / **289**
+rating: Your rating over 2021 / **289** / You’ll get them in 2022.
 poster: **32** / wins as the underdog / Going by the ratings, it should have been 11
   Games: 157 | Most with: Losha | Longest streak: 3 wins | Days: 19
 how many could say it: underdog 3, upset 3
@@ -315,7 +315,7 @@ partner: You teamed up most with / **Losha** / 29 games together.
 opponent: Your toughest opponent / **Axel** / You won 7 of 34. / Going by the ratings, it should have been 9.
 moment: You and Simon had a / **3% chance** / of beating Losha and Neel. / You won. / That is the biggest upset ever.
 moment: You were the underdog in / **12 games** / that you won. / Going by the ratings, you should have won 3 of them.
-rating: Your rating over 2021 / **388**
+rating: Your rating over 2021 / **388** / You’ll get them in 2022.
 poster: **Biggest upset ever** / Gaurav and Simon had a 3% chance against Losha and Neel
   Games: 97 | Most with: Losha | Toughest opponent: Axel | Underdog wins: 12
 how many could say it: upset 2, underdog 3
