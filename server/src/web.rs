@@ -213,7 +213,7 @@ pub fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::whr::tests::{games, golden, log_with};
+    use crate::whr::tests::{games, golden, log_with, rate};
     use axum::body::to_bytes;
     use serde_json::Value;
 
@@ -253,10 +253,10 @@ mod tests {
         let (headers, body) = caught_up(&app).await;
         let table = &body["table"];
         assert_eq!((&body["failed"], table["newcomer"].as_f64()), (&Value::Null, Some(500.0)));
-        for (i, row) in golden().iter().enumerate() {
+        for (i, row) in rate(&games(&golden())).1.iter().enumerate() {
             let near = |given: &Value, real: f64, by: f64| (given.as_f64().unwrap() - real).abs() <= by;
-            assert!(near(&table["chances"][i], row.1, 5.1e-9));
-            for (given, real) in [(&table["elos"][i], &row.2), (&table["stdevs"][i], &row.3)] {
+            assert!(near(&table["chances"][i], row.chance, 5.1e-9));
+            for (given, real) in [(&table["elos"][i], &row.elos), (&table["stdevs"][i], &row.stdevs)] {
                 assert_eq!(given.as_array().unwrap().len(), real.len());
                 assert!(real.iter().enumerate().all(|(k, real)| near(&given[k], *real, 5.1e-7)));
                 // And as pages show them.

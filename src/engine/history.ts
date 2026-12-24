@@ -16,13 +16,16 @@ export const playedIn = (row: Row, player: PlayerName): boolean => row.winTeam.h
  */
 export class History {
     readonly rows: readonly Row[];
+    /** Which version of the games it is of: a later one has a higher number. */
+    readonly version: number;
     private readonly start: Table;
     private readonly now: Table;
     private readonly book = new MatchBook();
 
     /** `start`: how things stood before the first row. */
-    constructor(rows: readonly Row[], start: Table) {
+    constructor(rows: readonly Row[], start: Table, version: number) {
         this.rows = rows;
+        this.version = version;
         this.start = start;
         this.now = rows.at(-1)?.after ?? start;
         for (const row of rows) this.book.record(row);
@@ -31,7 +34,7 @@ export class History {
     /** The rows up to the end of a day. Matches without a date came before all those with one. */
     until(day: string): History {
         const after = this.rows.findIndex((row) => row.played !== null && row.played > day);
-        return after < 0 ? this : new History(this.rows.slice(0, after), this.start);
+        return after < 0 ? this : new History(this.rows.slice(0, after), this.start, this.version);
     }
 
     getPlayers(): PlayerName[] {

@@ -50,7 +50,7 @@ export function readHistory({ failed, table }: HistoryAnswer): Data {
     before = after;
     return row;
   });
-  return { history: new History(rows, start), variants, behind: failed !== null };
+  return { history: new History(rows, start, table.version), variants, behind: failed !== null };
 }
 
 /** Every match in the order played with the ratings after it, and which names are someone playing another way. */

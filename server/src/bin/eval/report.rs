@@ -37,7 +37,7 @@ fn view(out: &mut String, title: &str, view: &View) {
     let _ = writeln!(out, "  calibration err ..... {}   ({} buckets)", percent(s.calibration_error, 2), bucket_count(n));
     let _ = writeln!(out, "\n  — calibration —\n  range      predicted  observed   diff     n");
     for b in view.buckets() {
-        let range = format!("{:.0}-{:.0}%", b.from * 100.0, b.to * 100.0);
+        let range = format!("{}-{}%", (b.from * 100.0).round(), (b.to * 100.0).round());
         let (predicted, observed) = (percent(b.predicted, 1), percent(b.observed, 1));
         let _ = writeln!(out, "  {range:<9}  {predicted:>8}  {observed:>8}  {:>7}  {:>4}", difference(b.predicted, b.observed), b.count);
     }

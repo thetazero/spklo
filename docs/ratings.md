@@ -35,7 +35,8 @@ worked out from the games up to it, so later games never change it. The table is
 - `GET /api/balanced?players=A&players=B…`: the ten fairest matchups of 4 to 20 names, with everything the page shows about
   them, so that one answer comes from one table.
 - Graphs, day recaps and Wrapped stay in the browser and only read the table (`src/engine/history.ts`). If `failed` is set, every
-  page says that the latest matches are missing.
+  page but an open Wrapped story says that the latest changes are missing. After a 503 there is only an error. Balanced has
+  the history loaded again when its answer is from a newer version.
 
 Ratings and ± go out with six decimals, chances with eight: pages show one at most, and it nearly halves the size. The
 server does not compress; Caddy in front of it does.

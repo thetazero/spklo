@@ -433,6 +433,9 @@ pub mod tests {
         let rows = games.iter().map(|(win, lose)| whr.add(win, lose)).collect();
         (whr, rows)
     }
+    /// For what is true of the formula whatever the site has as `PRODUCTION`, which can then be tuned.
+    const TRIED: Config = Config { drift_elo_per_step: 6.0, prior_elo_stdev: 200.0, games_per_step: 1, variance_shrink: true, max_sweeps: 100 };
+
     fn elo(whr: &Whr, player: u32) -> f64 {
         let curve = &whr.curves[whr.players.iter().position(|name| *name == player.to_string()).unwrap()];
         curve.ratings.last().unwrap() * ELO_PER_NAT
@@ -508,18 +511,18 @@ pub mod tests {
 
     #[test]
     fn who_wins_goes_up_and_who_carries_goes_up_most() {
-        let (whr, _) = rate(&times(20, [0, 1, 2, 3]));
+        let (whr, _) = rate_as(TRIED, &times(20, [0, 1, 2, 3]));
         assert!(elo(&whr, 0) > elo(&whr, 2) + 50.0);
         assert!((elo(&whr, 0) - elo(&whr, 1)).abs() < 0.1 && (elo(&whr, 2) - elo(&whr, 3)).abs() < 0.1);
         // 0 wins with everyone, 1 only with 0.
-        let (whr, _) = rate(&[times(10, [0, 1, 2, 3]), times(10, [0, 2, 1, 3])].concat());
+        let (whr, _) = rate_as(TRIED, &[times(10, [0, 1, 2, 3]), times(10, [0, 2, 1, 3])].concat());
         assert!(elo(&whr, 0) > elo(&whr, 1) && elo(&whr, 0) > elo(&whr, 2));
     }
 
     #[test]
     fn a_win_always_widens_the_margin_between_the_teams() {
         // A winner's own rating can fall, when the fit decides their partner carried them. The margin cannot.
-        let mut whr = Whr::new(PRODUCTION);
+        let mut whr = Whr::new(TRIED);
         for i in 0..60 {
             let [a, b, c, d] = [0, 1, 2, 3].map(|k| (i + k) % 6);
             let four = if i % 2 == 0 { [a, b, c, d] } else { [a, c, b, d] };
@@ -536,17 +539,17 @@ pub mod tests {
 
     #[test]
     fn it_is_less_sure_of_who_has_played_less() {
-        let (_, rows) = rate(&[times(20, [0, 1, 2, 3]), times(1, [0, 1, 2, 4])].concat());
+        let (_, rows) = rate_as(TRIED, &[times(20, [0, 1, 2, 3]), times(1, [0, 1, 2, 4])].concat());
         let stdevs = &rows.last().unwrap().stdevs;
         assert!(stdevs[4] > stdevs[0] && stdevs[0] > 0.0);
         let games = times(7, [0, 1, 2, 3]);
-        let chance = |variance_shrink| rate_as(Config { variance_shrink, ..PRODUCTION }, &games).1[6].chance;
+        let chance = |variance_shrink| rate_as(Config { variance_shrink, ..TRIED }, &games).1[6].chance;
         assert!(0.5 < chance(true) && chance(true) < chance(false));
     }
 
     #[test]
     fn games_can_share_a_step() {
-        let points = |games_per_step| rate_as(Config { games_per_step, ..PRODUCTION }, &times(12, [0, 1, 2, 3])).0.curves[0].steps.clone();
+        let points = |games_per_step| rate_as(Config { games_per_step, ..TRIED }, &times(12, [0, 1, 2, 3])).0.curves[0].steps.clone();
         assert_eq!((points(4), points(1).len()), (vec![0, 1, 2], 12));
     }
 
@@ -555,7 +558,14 @@ pub mod tests {
     #[test]
     fn the_fit_is_the_best_there_is() {
         let order = [[0, 1, 2, 3], [0, 2, 1, 3], [1, 3, 0, 2], [0, 3, 1, 2], [2, 3, 0, 1], [0, 1, 2, 3], [1, 2, 0, 3], [0, 2, 1, 3]];
-        let (mut whr, _) = rate(&order.map(teams));
+        for (drift_elo_per_step, prior_elo_stdev) in [(6.0, 200.0), (12.0, 100.0), (3.0, 400.0), (40.0, 150.0)] {
+            best_at(Config { drift_elo_per_step, prior_elo_stdev, ..TRIED }, &order.map(teams));
+        }
+    }
+    fn best_at(config: Config, games: &[Teams]) {
+        let (mut whr, _) = rate_as(config, games);
+        // To the end: after a game the fit stops a little short of it.
+        while whr.sweep() > 1e-12 {}
         let posterior = |whr: &Whr| {
             let mut total = 0.0;
             for Game { players, points } in &whr.games {
@@ -564,9 +574,9 @@ pub mod tests {
             }
             let variance = |elo: f64| (elo / ELO_PER_NAT).powi(2);
             for Curve { steps, ratings, .. } in &whr.curves {
-                total -= ratings[0].powi(2) / (2.0 * variance(200.0));
+                total -= ratings[0].powi(2) / (2.0 * variance(config.prior_elo_stdev));
                 for i in 1..steps.len() {
-                    total -= (ratings[i] - ratings[i - 1]).powi(2) / (2.0 * variance(6.0) * (steps[i] - steps[i - 1]) as f64);
+                    total -= (ratings[i] - ratings[i - 1]).powi(2) / (2.0 * variance(config.drift_elo_per_step) * (steps[i] - steps[i - 1]) as f64);
                 }
             }
             total
@@ -577,7 +587,7 @@ pub mod tests {
                 for nudge in [1e-3, -1e-3] {
                     let fitted = whr.curves[player].ratings[point];
                     whr.curves[player].ratings[point] += nudge;
-                    assert!(posterior(&whr) < best + 1e-8, "player {player} point {point}");
+                    assert!(posterior(&whr) < best, "{config:?}: player {player} point {point}");
                     whr.curves[player].ratings[point] = fitted;
                 }
             }
