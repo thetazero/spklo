@@ -1,14 +1,15 @@
 import { MatchTable } from '../components/MatchTable'
-import type { MatchAnalysis } from '../engine/main'
+import { Page } from '../components/Page'
+import type { PlayedMatch } from '../data/load'
 
 interface MatchesPageProps {
-  matches: MatchAnalysis[]
+  matches: PlayedMatch[]
 }
 
 export function MatchesPage({ matches }: MatchesPageProps) {
   return (
-    <div className="bg-gray-800 rounded-lg shadow-md p-6">
+    <Page title="Matches">
       <MatchTable matches={matches} />
-    </div>
+    </Page>
   )
 }

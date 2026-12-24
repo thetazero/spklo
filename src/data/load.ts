@@ -1,4 +1,4 @@
-import type { Match, PlayerName } from "../engine/types.js";
+import type { Match, MatchAnalysis, PlayerName } from "../engine/types.js";
 
 type Team = [PlayerName, PlayerName];
 
@@ -16,6 +16,9 @@ export interface Game {
 export function toMatch(game: Game): Match {
   return { winner: new Set(game.win), loser: new Set(game.lose) };
 }
+
+/** A game as the pages show it: what the ratings made of it, and the day it was played. */
+export type PlayedMatch = MatchAnalysis & Pick<Game, "played">;
 
 /** Every game, in the order played. */
 export async function fetchGames(origin: string = ""): Promise<Game[]> {

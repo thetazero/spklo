@@ -1,12 +1,17 @@
-import { useState, useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Engine } from '../engine/main'
 import type { PlayerName } from '../engine/types'
+import { Button } from '../components/Button'
+import { Matchup, type MatchupSide } from '../components/Matchup'
+import { Page } from '../components/Page'
 import { PlayerSelector } from '../components/PlayerSelector'
-import { TeamCard } from '../components/TeamCard'
 
 interface BalancedTeamPageProps {
   engine: Engine
 }
+
+const MIN_PLAYERS = 4
+const MAX_PLAYERS = 20
 
 interface MatchupResult {
   team1: [PlayerName, PlayerName]
@@ -52,23 +57,23 @@ function findAllMatchups(players: PlayerName[], engine: Engine): MatchupResult[]
   return matchups.sort((a, b) => a.eloDifference - b.eloDifference)
 }
 
-function buildTeamCardProps(team: [PlayerName, PlayerName], engine: Engine) {
-  const [p1, p2] = team
+function toSide(label: string, team: [PlayerName, PlayerName], winProbability: number, engine: Engine): MatchupSide {
+  const together = engine.getPairMatchCount(...team)
   return {
-    player1: { name: p1, elo: engine.getElo(p1), matchCount: engine.getMatchCount(p1) },
-    player2: { name: p2, elo: engine.getElo(p2), matchCount: engine.getMatchCount(p2) },
-    pairMatchCount: engine.getPairMatchCount(p1, p2),
-    totalElo: engine.getCombinedElo(new Set(team))
+    label,
+    players: team.map(name => ({ name, elo: engine.getElo(name), matchCount: engine.getMatchCount(name) })),
+    totalElo: engine.getCombinedElo(new Set(team)),
+    winProbability,
+    note: `${together} ${together === 1 ? 'match' : 'matches'} together`,
   }
 }
 
 export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
   const [selectedPlayers, setSelectedPlayers] = useState<PlayerName[]>([])
-
-  const availablePlayers = engine.getPlayers().sort()
+  const resultRef = useRef<HTMLElement>(null)
 
   const matchups = useMemo(() => {
-    if (selectedPlayers.length < 4) return []
+    if (selectedPlayers.length < MIN_PLAYERS) return []
     return findAllMatchups(selectedPlayers, engine)
   }, [selectedPlayers, engine])
 
@@ -84,107 +89,84 @@ export function BalancedTeamPage({ engine }: BalancedTeamPageProps) {
     }
   }
 
-  const handleClear = () => {
-    setSelectedPlayers([])
-  }
-
   const mostBalanced = matchups[0]
   const topMatchups = matchups.slice(0, 10)
+  const missing = MIN_PLAYERS - selectedPlayers.length
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="bg-gray-800 rounded-lg shadow-md p-6 mb-8">
+    <Page title="Balanced" intro="Pick four or more players to get the fairest teams.">
+      <div className="px-4 pb-4 md:px-0">
         <PlayerSelector
-          availablePlayers={availablePlayers}
+          engine={engine}
           selectedPlayers={selectedPlayers}
           onPlayerSelect={handlePlayerSelect}
-          onClear={handleClear}
-          maxPlayers={20}
+          maxPlayers={MAX_PLAYERS}
         />
-
-        {selectedPlayers.length > 0 && selectedPlayers.length < 4 && (
-          <div className="text-yellow-400 text-center py-4">
-            Select at least 4 players to find balanced matchups ({4 - selectedPlayers.length} more needed)
-          </div>
-        )}
       </div>
 
-      {mostBalanced && (
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-gray-100 mb-4">Most Balanced Matchup</h2>
-          <div className="bg-gray-800 rounded-lg shadow-md p-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-300 mb-2">Team 1</h3>
-                <TeamCard {...buildTeamCardProps(mostBalanced.team1, engine)} />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-gray-300 mb-2">Team 2</h3>
-                <TeamCard {...buildTeamCardProps(mostBalanced.team2, engine)} />
-              </div>
-            </div>
-            <div className="text-center mt-4 space-x-6">
-              <span>
-                <span className="text-gray-400">ELO Difference: </span>
-                <span className="text-green-400 font-bold">{mostBalanced.eloDifference.toFixed(1)}</span>
-              </span>
-              <span>
-                <span className="text-gray-400">Win Probability: </span>
-                <span className="text-blue-400 font-bold">
-                  {(Math.max(mostBalanced.team1WinProbability, 1 - mostBalanced.team1WinProbability) * 100).toFixed(1)}%
-                </span>
-              </span>
-            </div>
-          </div>
+      {/* Stays in view while picking, so the teams are always one tap away. */}
+      {selectedPlayers.length > 0 && (
+        <div className="sticky bottom-bar z-10 flex items-center gap-2 border-y border-line bg-page px-4 py-2 md:bottom-0 md:px-0">
+          <p className="mr-auto leading-tight font-medium" role="status">
+            {selectedPlayers.length} picked
+            {missing > 0 && <span className="block text-sm font-normal text-muted">{missing} more needed</span>}
+          </p>
+          <Button onClick={() => setSelectedPlayers([])}>Clear</Button>
+          {mostBalanced && (
+            <Button primary onClick={() => resultRef.current?.scrollIntoView()}>See teams</Button>
+          )}
         </div>
+      )}
+
+      {mostBalanced && (
+        <section ref={resultRef} className="pt-6 md:scroll-mt-14">
+          <h2 className="px-4 text-lg font-semibold md:px-0">Most balanced matchup</h2>
+          <p className="px-4 pb-3 text-sm text-muted md:px-0">
+            ELO difference <span className="font-medium text-fg">{mostBalanced.eloDifference.toFixed(1)}</span>
+          </p>
+          <div className="px-4 md:px-0">
+            <Matchup
+              left={toSide('Team 1', mostBalanced.team1, mostBalanced.team1WinProbability, engine)}
+              right={toSide('Team 2', mostBalanced.team2, 1 - mostBalanced.team1WinProbability, engine)}
+            />
+          </div>
+        </section>
       )}
 
       {topMatchups.length > 1 && (
-        <div>
-          <h2 className="text-2xl font-bold text-gray-100 mb-4">
-            Top 10 Most Balanced Matchups
-          </h2>
-          <div className="space-y-4">
+        <section className="pt-8 pb-4">
+          <h2 className="px-4 pb-2 text-lg font-semibold md:px-0">Top {topMatchups.length} matchups</h2>
+          <ol className="mx-4 border-t border-line md:mx-0">
             {topMatchups.map((matchup, index) => (
-              <div key={index} className="bg-gray-800 rounded-lg shadow-md p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-gray-400 text-sm">#{index + 1}</span>
-                  <div className="text-gray-400 text-sm space-x-4">
-                    <span>
-                      ELO Diff: <span className={index === 0 ? 'text-green-400' : 'text-gray-300'}>
-                        {matchup.eloDifference.toFixed(1)}
-                      </span>
+              <li key={index} className="border-b border-line py-3 last:border-0">
+                <div className="flex justify-between gap-2 text-sm text-muted">
+                  <span>#{index + 1}</span>
+                  <span>
+                    ELO diff <span className="font-medium text-fg">{matchup.eloDifference.toFixed(1)}</span>
+                    {' · '}
+                    Win <span className="font-medium text-fg">
+                      {(Math.max(matchup.team1WinProbability, 1 - matchup.team1WinProbability) * 100).toFixed(0)}%
                     </span>
-                    <span>
-                      Win: <span className="text-blue-300">
-                        {(Math.max(matchup.team1WinProbability, 1 - matchup.team1WinProbability) * 100).toFixed(0)}%
-                      </span>
-                    </span>
-                  </div>
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-4 text-center">
-                  <div>
-                    <div className="text-gray-300">
-                      {matchup.team1[0]} + {matchup.team1[1]}
-                    </div>
-                    <div className="text-blue-400 font-semibold">
-                      {Math.round(matchup.team1Elo)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-gray-300">
-                      {matchup.team2[0]} + {matchup.team2[1]}
-                    </div>
-                    <div className="text-blue-400 font-semibold">
-                      {Math.round(matchup.team2Elo)}
-                    </div>
-                  </div>
+                <div className="mt-1 grid grid-cols-2 gap-4 leading-tight">
+                  <MatchupTeam team={matchup.team1} elo={matchup.team1Elo} />
+                  <MatchupTeam team={matchup.team2} elo={matchup.team2Elo} />
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
-        </div>
+          </ol>
+        </section>
       )}
+    </Page>
+  )
+}
+
+function MatchupTeam({ team, elo }: { team: [PlayerName, PlayerName]; elo: number }) {
+  return (
+    <div className="min-w-0">
+      {team.map(name => <div key={name}>{name}</div>)}
+      <div className="mt-1 text-sm text-muted">{Math.round(elo)}</div>
     </div>
   )
 }

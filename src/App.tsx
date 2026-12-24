@@ -1,81 +1,79 @@
 import { useState, useEffect } from 'react'
-import { HashRouter, Routes, Route, Link, Navigate } from 'react-router-dom'
-import { fetchGames, toMatch } from './data/load'
-import { createEngine, type EngineAndMatches } from './engine/main'
+import { HashRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
+import { fetchGames, toMatch, type PlayedMatch } from './data/load'
+import { createEngine, type Engine } from './engine/main'
+import { Button } from './components/Button'
+import { Nav } from './components/Nav'
+import { Page } from './components/Page'
 import { MatchesPage } from './pages/Matches'
 import { PlayersPage } from './pages/Players'
 import { StatsPage } from './pages/Stats'
 import { DetailsPage } from './pages/Details'
 import { BalancedTeamPage } from './pages/BalancedTeam'
 
+/** A page opened from a link starts at its top; going back is left to the browser. */
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  const navigationType = useNavigationType()
+
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0)
+  }, [pathname, navigationType])
+
+  return null
+}
+
 function App() {
-  const [engineData, setEngineData] = useState<EngineAndMatches | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState<{ engine: Engine; matches: PlayedMatch[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const loadData = async () => {
       try {
         const games = await fetchGames()
-        const data = createEngine(games.map(toMatch))
-        setEngineData(data)
-        setLoading(false)
+        const { engine, analyzedMatches } = createEngine(games.map(toMatch))
+        const matches = analyzedMatches.map((match, i) => ({ ...match, played: games[i].played }))
+        setData({ engine, matches })
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load matches')
-        setLoading(false)
       }
     }
     loadData()
   }, [])
 
-  if (loading) return <div className="min-h-screen bg-gray-900 text-gray-100 p-8">Loading matches...</div>
-  if (error) return <div className="min-h-screen bg-gray-900 text-red-400 p-8">Error: {error}</div>
-  if (!engineData) return <div className="min-h-screen bg-gray-900 text-gray-100 p-8">No data</div>
+  if (error) {
+    return (
+      <Page title="spklo">
+        <div className="px-4 md:px-0" role="alert">
+          <p className="mb-4 text-down">Error: {error}</p>
+          <Button onClick={() => window.location.reload()}>Try again</Button>
+        </div>
+      </Page>
+    )
+  }
+  if (!data) {
+    return (
+      <Page title="spklo">
+        <p className="px-4 text-muted md:px-0" role="status">Loading matches...</p>
+      </Page>
+    )
+  }
 
+  const { engine, matches } = data
   return (
     <HashRouter>
-      <div className="min-h-screen bg-gray-900 text-gray-100">
-        <div className="container mx-auto px-4 py-8">
-          <nav className="mb-8">
-            <ul className="flex flex-wrap gap-2 sm:gap-4 justify-center">
-              <li>
-                <Link to="players" className="inline-block px-3 py-2 sm:px-4 bg-gray-800 hover:bg-gray-700 rounded text-gray-100 text-sm sm:text-base">
-                  Players
-                </Link>
-              </li>
-              <li>
-                <Link to="matches" className="inline-block px-3 py-2 sm:px-4 bg-gray-800 hover:bg-gray-700 rounded text-gray-100 text-sm sm:text-base">
-                  Matches
-                </Link>
-              </li>
-              <li>
-                <Link to="details" className="inline-block px-3 py-2 sm:px-4 bg-gray-800 hover:bg-gray-700 rounded text-gray-100 text-sm sm:text-base">
-                  Details
-                </Link>
-              </li>
-              <li>
-                <Link to="balanced" className="inline-block px-3 py-2 sm:px-4 bg-gray-800 hover:bg-gray-700 rounded text-gray-100 text-sm sm:text-base">
-                  Balanced
-                </Link>
-              </li>
-              <li>
-                <Link to="stats" className="inline-block px-3 py-2 sm:px-4 bg-gray-800 hover:bg-gray-700 rounded text-gray-100 text-sm sm:text-base">
-                  Stats
-                </Link>
-              </li>
-            </ul>
-          </nav>
-
-          <Routes>
-            <Route path="details" element={<DetailsPage engine={engineData.engine} matches={engineData.analyzedMatches} />} />
-            <Route path="players" element={<PlayersPage engine={engineData.engine} />} />
-            <Route path="matches" element={<MatchesPage matches={engineData.analyzedMatches} />} />
-            <Route path="balanced" element={<BalancedTeamPage engine={engineData.engine} />} />
-            <Route path="stats" element={<StatsPage matches={engineData.analyzedMatches} />} />
-            {/* Also #/teams, which was the first page until 2026-12-23. */}
-            <Route path="*" element={<Navigate to="/players" replace />} />
-          </Routes>
-        </div>
+      <ScrollToTop />
+      <div className="min-h-dvh pb-bar md:pb-8">
+        <Nav />
+        <Routes>
+          <Route path="details" element={<DetailsPage engine={engine} matches={matches} />} />
+          <Route path="players" element={<PlayersPage engine={engine} />} />
+          <Route path="matches" element={<MatchesPage matches={matches} />} />
+          <Route path="balanced" element={<BalancedTeamPage engine={engine} />} />
+          <Route path="stats" element={<StatsPage matches={matches} />} />
+          {/* Also #/teams, which was the first page until 2026-12-23. */}
+          <Route path="*" element={<Navigate to="/players" replace />} />
+        </Routes>
       </div>
     </HashRouter>
   )
