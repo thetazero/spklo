@@ -24,17 +24,17 @@ const at = (place: number, elo = 600) => ({ place, elo })
 const everything = { upset: upset(0.18), streak: wins(6) }
 
 it('leads with a place in the top 3, then a climb, a streak, an upset, any rise, and the games', () => {
-  expect(ending(year(500, 560, everything), at(3))).toEqual({ kind: 'place', big: '3rd', words: 'overall', detail: null })
-  expect(ending(year(500, 530, everything), at(4))).toEqual({ kind: 'climb', big: '500 → 530', words: '4th overall', detail: null })
+  expect(ending(year(500, 560, everything), at(3))).toEqual({ kind: 'place', big: '3rd', words: 'overall', detail: [] })
+  expect(ending(year(500, 530, everything), at(4))).toEqual({ kind: 'climb', big: '500 → 530', words: '4th overall', detail: [] })
   expect(ending(year(500, 529, everything), at(4))).toEqual({
-    kind: 'streak', big: '6', words: 'wins in a row', detail: null, lit: everything.streak,
+    kind: 'streak', big: '6', words: 'wins in a row', detail: [], lit: everything.streak,
   })
   const least = upset(0.24)
   expect(ending(year(500, 529, { upset: least, streak: wins(4) }), at(4))).toEqual({
-    kind: 'upset', big: '24%', words: 'chance, and won', detail: 'with Bob, against Cat + Dan', lit: [least.match],
+    kind: 'upset', big: '24%', words: 'chance, and won', detail: ['with Bob,', 'against Cat + Dan'], lit: [least.match],
   })
   expect(ending(year(500, 501), at(4))).toMatchObject({ kind: 'rise', big: '500 → 501', words: '4th overall' })
-  expect(ending(year(500.1, 500.4), at(4))).toEqual({ kind: 'games', big: '12', words: 'games', detail: null })
+  expect(ending(year(500.1, 500.4), at(4))).toEqual({ kind: 'games', big: '12', words: 'games', detail: [] })
 })
 
 it('never says that a rating fell, or a place past 10th', () => {

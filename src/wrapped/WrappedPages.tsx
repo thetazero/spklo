@@ -107,7 +107,7 @@ const end = (wrapped: PlayerWrapped, all: PlayedMatch[], year: string, rank: Ran
   const title = `${name}'s ${year} in spikeball`
   const best = ending(wrapped, rank)
   const bars = barsOf(ever ? all : inYear(all, year), all, name, best.lit)
-  const line = ever ? `${games(ever.matches)} all-time, ${wrapped.matches} of them in ${year}`
+  const line = ever ? `${games(ever.matches)} all-time, ${wrapped.matches} in ${year}`
     : [best.kind === 'games' ? null : games(wrapped.matches), company(bars)].filter((part) => part).join(', ')
   return card('end', (
     <EndCard title={title} ending={best} bars={bars} line={line}>

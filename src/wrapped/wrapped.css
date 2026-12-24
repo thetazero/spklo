@@ -67,8 +67,10 @@
 .end-big span {
   display: block;
   margin-left: -0.04em;
-  padding: 0.14em 0 0.16em;
-  font-size: min(12rem, 26dvh, 100cqw / var(--ems));
+  padding: 0.12em 0 0.14em;
+  /* What the height has room for, on a phone and then on the wide screen's card. */
+  --room: min(12rem, (100dvh - 28rem) * 0.75);
+  font-size: min(max(4rem, var(--room)), 100cqw / var(--ems));
 }
 /* The year fills in, and then the number lands and its matches light up. */
 .end-land {
@@ -78,7 +80,7 @@
 @keyframes end-land {
   from {
     opacity: 0;
-    transform: scale(1.12);
+    transform: scale(0.9);
   }
 }
 .end-bar {
@@ -87,6 +89,19 @@
 }
 @keyframes end-bar {
   from { transform: scaleY(0); }
+}
+@media (min-width: 48rem) {
+  .end-big span { --room: min(8.25rem, (100dvh - 33rem) * 0.6); }
+}
+.end-year {
+  width: 100%;
+  aspect-ratio: 350 / var(--height);
+}
+@media (min-width: 48rem) {
+  .end-year {
+    height: calc(var(--height) * 0.95px);
+    aspect-ratio: auto;
+  }
 }
 .end-won {
   fill: var(--color-fg);

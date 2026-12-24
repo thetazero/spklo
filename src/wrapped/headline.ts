@@ -23,7 +23,8 @@ export interface Ending {
   big: string
   /** What the number is of. */
   words: string | null
-  detail: string | null
+  /** Broken between its parts, if at all. */
+  detail: string[]
   /** The matches the number is about, if not the year as a whole. */
   lit?: PlayedMatch[]
 }
@@ -34,18 +35,18 @@ const others = (team: Set<PlayerName>, name: PlayerName) => [...team].filter((on
 export function ending({ name, matches, ratings, streak, upset }: PlayerWrapped, rank: Rank | null): Ending {
   const from = Math.round(ratings[0]?.elo ?? 0), to = Math.round(ratings.at(-1)?.elo ?? 0)
   const place = rank && rank.place <= PLACE_MAX ? `${ordinal(rank.place)} overall` : null
-  const climb = { big: `${from} → ${to}`, words: place, detail: null }
+  const climb = { big: `${from} → ${to}`, words: place, detail: [] }
 
-  if (rank && rank.place <= TOP) return { kind: 'place', big: ordinal(rank.place), words: 'overall', detail: null }
+  if (rank && rank.place <= TOP) return { kind: 'place', big: ordinal(rank.place), words: 'overall', detail: [] }
   if (to - from >= CLIMB) return { kind: 'climb', ...climb }
-  if (streak.length >= STREAK) return { kind: 'streak', big: `${streak.length}`, words: 'wins in a row', detail: null, lit: streak }
+  if (streak.length >= STREAK) return { kind: 'streak', big: `${streak.length}`, words: 'wins in a row', detail: [], lit: streak }
   if (upset) return {
     kind: 'upset',
     big: `${Math.max(1, Math.round(upset.chance * 100))}%`,
     words: 'chance, and won',
-    detail: `with ${others(upset.match.winTeam, name)}, against ${others(upset.match.loseTeam, name)}`,
+    detail: [`with ${others(upset.match.winTeam, name)},`, `against ${others(upset.match.loseTeam, name)}`],
     lit: [upset.match],
   }
   if (to > from) return { kind: 'rise', ...climb }
-  return { kind: 'games', big: `${matches}`, words: matches === 1 ? 'game' : 'games', detail: null }
+  return { kind: 'games', big: `${matches}`, words: matches === 1 ? 'game' : 'games', detail: [] }
 }

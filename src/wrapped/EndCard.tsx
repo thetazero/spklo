@@ -19,11 +19,15 @@ export function EndCard({ title, ending: { big, words, detail }, bars, line, chi
       <div className="end-land">
         <p className="end-big" style={{ '--ems': ems(big) } as CSSProperties}><span>{big}</span></p>
         {words && <p className="text-2xl font-bold">{words}</p>}
-        {detail && <p className="mt-0.5 text-lg">{detail}</p>}
+        {detail.length > 0 && (
+          <p className="mt-0.5 text-lg max-[22rem]:text-base">
+            {detail.map((part) => <span key={part} className="mr-[0.25em] inline-block">{part}</span>)}
+          </p>
+        )}
       </div>
       <Year bars={bars} />
-      <p className="wrapped-in mt-4 text-base text-muted md:text-lg">{line}</p>
-      <div className="wrapped-in mt-5">{children}</div>
+      <p className="wrapped-in mt-3 [@media(max-height:43rem)]:mt-2 text-base text-balance text-muted">{line}</p>
+      <div className="wrapped-in mt-4 [@media(max-height:43rem)]:mt-3">{children}</div>
     </>
   )
 }
@@ -42,17 +46,18 @@ function Year({ bars }: { bars: Bar[] }) {
   const width = Math.min(12, (WIDTH / perRow) * 0.64)
   const pitch = perRow > 1 ? (WIDTH - width) / (perRow - 1) : 0
   // The wins are drawn larger than the losses.
-  const [up, down] = rows === 1 ? [72, 44] : rows === 2 ? [46, 26] : [32, 18]
+  const [up, down] = rows === 1 ? [72, 44] : rows === 2 ? [46, 26] : [28, 15]
   const row = up + down + 6
+  const height = rows * row - 6
   const wins = bars.filter((bar) => bar.won).length
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${rows * row - 6}`} className="mt-6 w-full" role="img"
+    <svg viewBox={`0 0 ${WIDTH} ${height}`} preserveAspectRatio="none" className="end-year mt-5 [@media(max-height:43rem)]:mt-3" style={{ '--height': height } as CSSProperties} role="img"
       aria-label={`${bars.length} games in the order played, ${wins} of them won`}>
       {bars.map((bar, i) => {
-        const height = Math.max(width, (bar.won ? up : down) * length(bar))
+        const size = Math.max(width, (bar.won ? up : down) * length(bar))
         const zero = Math.floor(i / perRow) * row + up
         return (
-          <rect key={i} x={(i % perRow) * pitch} y={bar.won ? zero - height : zero + 2} width={width} height={height} rx={width / 2}
+          <rect key={i} x={(i % perRow) * pitch} y={bar.won ? zero - size : zero + 2} width={width} height={size} rx={width / 2}
             className={`end-bar ${bar.won ? 'end-won' : 'end-lost'} ${bar.lit ? 'end-lit' : ''}`} style={{ '--at': i / bars.length } as CSSProperties} />
         )
       })}
