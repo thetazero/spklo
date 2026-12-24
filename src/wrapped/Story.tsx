@@ -35,7 +35,8 @@ export function Story({ label, cards, closeTo }: { label: string; cards: StoryCa
 
   const tap = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest('a, button')) return
-    const { left, width } = e.currentTarget.getBoundingClientRect()
+    // Beside the card counts too, where the screen is wider than it.
+    const { left, width } = e.currentTarget.firstElementChild!.getBoundingClientRect()
     const back = e.clientX - left < width / 3
     setAt((i) => Math.max(0, Math.min(last, i + (back ? -1 : 1))))
   }
@@ -47,9 +48,11 @@ export function Story({ label, cards, closeTo }: { label: string; cards: StoryCa
       aria-modal="true"
       aria-label={label}
       tabIndex={-1}
-      className="fixed inset-0 z-30 flex justify-center bg-page outline-none"
+      onClick={tap}
+      className="fixed inset-0 z-30 flex cursor-pointer justify-center select-none bg-page outline-none md:items-center md:bg-fill"
     >
-      <div className="flex w-full max-w-md flex-col px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      {/* The whole screen of a phone; on anything wider, a card about that shape. */}
+      <div className="flex w-full max-w-md flex-col px-5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:h-[min(42rem,calc(100dvh-3rem))] md:max-w-lg md:rounded-2xl md:border md:border-line md:bg-page md:px-10 md:pt-8 md:pb-8 md:shadow-xl">
         <div className="flex gap-1" aria-hidden="true">
           {cards.map((card, i) => (
             <span key={card.id} className={`h-1 flex-1 rounded-full ${i <= at ? 'bg-fg' : 'bg-line'}`} />
@@ -59,7 +62,7 @@ export function Story({ label, cards, closeTo }: { label: string; cards: StoryCa
           <p className="text-sm text-muted">{label}</p>
           <button className="-mr-2 min-h-11 px-2 font-medium text-accent" onClick={() => navigate(closeTo)}>Close</button>
         </div>
-        <div className="flex min-h-0 flex-1 cursor-pointer flex-col overflow-y-auto select-none" onClick={tap}>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {/* The key plays each card in afresh. */}
           <div key={cards[at].id} className="my-auto py-4" aria-live="polite">{cards[at].content}</div>
         </div>

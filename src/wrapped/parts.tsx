@@ -9,8 +9,8 @@ export function Card({ label, big, children }: { label: string; big: ReactNode; 
   return (
     <>
       <p className="wrapped-in text-lg text-muted">{label}</p>
-      <p className="wrapped-in mt-1 text-5xl leading-tight font-bold break-words">{big}</p>
-      {children && <div className="wrapped-in mt-4 text-lg">{children}</div>}
+      <p className="wrapped-in mt-1 text-5xl leading-tight font-bold break-words md:text-6xl">{big}</p>
+      {children && <div className="wrapped-in mt-4 text-lg md:text-xl">{children}</div>}
     </>
   )
 }

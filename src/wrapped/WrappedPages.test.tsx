@@ -65,6 +65,14 @@ it('goes through a year, and left-handed leads to the same one', () => {
   expect(seen.some((t) => t.includes('You faced mostCat6 games, and you won 6.'))).toBe(true)
   expect(seen.at(-2)).toContain('All of us12 games6 people over 3 days.You played in 11 of the games.')
   expect(seen.at(-1)).toContain('Share')
+  // Beside the card: to its left goes back, to its right goes on.
+  const story = page.querySelector<HTMLElement>('[role=dialog]')!
+  story.firstElementChild!.getBoundingClientRect = () => ({ left: 300, width: 300 }) as DOMRect
+  const click = (clientX: number) => act(() => { story.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX })) })
+  click(100)
+  expect(text()).toBe(seen.at(-2))
+  click(800)
+  expect(text()).toBe(seen.at(-1))
   press('ArrowLeft')
   expect(text()).toBe(seen.at(-2))
   press('Escape')
