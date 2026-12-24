@@ -191,6 +191,13 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
   }
 }
 
+/** A rating down this much over the year makes it a rough one. */
+const FELL_MIN = 10
+
+/** Whether the rating fell over these matches, by the numbers as shown. */
+export const fell = (ratings: PlayerWrapped['ratings']) =>
+  ratings.length > 0 && Math.round(ratings[0].elo) - Math.round(ratings.at(-1)!.elo) >= FELL_MIN
+
 /** Everything up to the end of the year, for someone who first played at least two years before it. Only in the latest year. */
 export function allTime(all: PlayedMatch[], name: PlayerName, year: string): AllTime | null {
   if (latestWrappedYear(all) !== year) return null
