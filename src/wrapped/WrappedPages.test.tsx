@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { PlayedMatch } from '../data/load'
 import { createEngine } from '../engine/main'
 import { UpsetCard } from './parts'
+import { Poster } from './Poster'
 import { WrappedPage, WrappedPlayerPage } from './WrappedPages'
 
 const games: [string, string[], string[]][] = [
@@ -182,6 +183,13 @@ it('says an upset as a sentence, in order, with the win last', () => {
   const upset = createEngine([...strong, { winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) }])
   open('/wrapped/2026/player/Ann', upset.engine, upset.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
   expect(through().find((t) => t.includes('You won.'))).toMatch(/You and Bob had an?\d+% chanceof beating Cat and Dan\.You won\.$/)
+})
+
+it('reads the poster of an upset out as sentences', () => {
+  const ending = { kind: 'upset' as const, big: '18%', words: 'chance of winning', detail: ['Ann and Bob', 'beat Cat and Dan'] }
+  act(() => root.render(<Poster name="Ann" year="2026" ending={ending} bars={[]} elos={[]} facts={[{ label: 'Games', value: '12' }]} />))
+  expect(page.querySelector('.poster')!.getAttribute('aria-label'))
+    .toBe('Ann, spikeball 2026: 18% chance of winning. Ann and Bob beat Cat and Dan. Games: 12.')
 })
 
 it('says "an" before a number that is read with a vowel', () => {
