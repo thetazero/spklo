@@ -29,7 +29,7 @@ it('is for 10 matches in the year, or 30 all-time and one in the year', () => {
   expect(latestWrappedYear([...matches, match('2027-01-01', ['Old', 'a'], ['b', 'c'])])).toBe('2026')
 })
 
-it('counts left-handed matches as the same person, and keeps them out of the rest', () => {
+it('counts left-handed matches as the same person, and keeps them out of the ratings and streak', () => {
   const matches = [
     ...times(6, () => match('2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan'])),
     ...times(4, () => match('2026-01-02', ['Cat', 'Dan'], ['AnnLeft', 'Bob'], 0.75)),
@@ -43,6 +43,27 @@ it('counts left-handed matches as the same person, and keeps them out of the res
   expect(ann.streak).toHaveLength(6)
   expect(ann.played).toHaveLength(6)
   expect(groupGames(matches, '2026', 'Ann')).toEqual([...times(10, () => true), false])
+})
+
+it('counts someone as one person to those they played, and leaves the names in a match as they were', () => {
+  const matches = [
+    ...times(2, () => match('2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan'])),
+    ...times(3, () => match('2026-01-02', ['Ann', 'Eve'], ['CrippleCat', 'Fay'], 0.4)),
+    ...times(2, () => match('2026-01-03', ['CrippleCat', 'Gus'], ['AnnLeft', 'BobLeft'], 0.2)),
+    match('2026-01-04', ['CrippleHal', 'Ivy'], ['Jon', 'Kim']),
+  ]
+  expect(personOf(matches, 'CrippleCat')).toBe('Cat')
+  expect(personOf(matches, 'CrippleHal')).toBe('CrippleHal')
+  const ann = wrapPlayer(matches, 'Ann', '2026')!
+  // 2 with Bob and 2 left-handed with BobLeft, against 3 with Eve.
+  expect(ann.partner).toMatchObject({ name: 'Bob', matches: 4, wins: 2 })
+  expect(ann.opponent).toMatchObject({ name: 'Cat', matches: 7, wins: 5 })
+  expect(ann.opponent!.expected).toBeCloseTo(2 * 0.5 + 3 * 0.4 + 2 * 0.8)
+  expect([...ann.upset!.match.loseTeam]).toEqual(['CrippleCat', 'Fay'])
+  // Won as CrippleCat, which is no streak of Cat's, and not left-handed either.
+  expect(wrapPlayer(matches, 'Cat', '2026')).toMatchObject({ matches: 7, days: 3, left: 0, streak: [], upset: null })
+  expect(wrapPlayer(matches, 'Cat', '2026')!.ratings).toHaveLength(2)
+  expect(groupGames(matches, '2026', 'Cat')).toEqual([...times(7, () => true), false])
 })
 
 it('names who they played with most, and the opponent who beat the odds', () => {

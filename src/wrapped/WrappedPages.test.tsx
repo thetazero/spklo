@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { PlayedMatch } from '../data/load'
 import { createEngine } from '../engine/main'
 import { WrappedPage, WrappedPlayerPage } from './WrappedPages'
 
@@ -28,13 +29,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const open = (path: string) => act(() => root.render(
+const open = (path: string, rated = engine, played: PlayedMatch[] = matches) => act(() => root.render(
   <MemoryRouter initialEntries={[path]}>
     <main>
       <Routes>
         <Route path="/" element={<p>Home</p>} />
-        <Route path="wrapped/:year" element={<WrappedPage matches={matches} />} />
-        <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={engine} matches={matches} />} />
+        <Route path="wrapped/:year" element={<WrappedPage matches={played} />} />
+        <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={rated} matches={played} />} />
       </Routes>
     </main>
   </MemoryRouter>,
@@ -62,8 +63,8 @@ it('goes through a year, and left-handed leads to the same one', () => {
   open('/wrapped/2026/player/AnnLeft')
   const seen = through()
   expect(seen[0]).toContain('11 gamesOver 2 days of spikeball.You played 5 of the games left-handed.')
-  expect(seen[1]).toContain('You teamed up most withBob6 games together.')
-  expect(seen.some((t) => t.includes('You faced mostCat6 games, and you won 6.'))).toBe(true)
+  expect(seen[1]).toContain('You teamed up most withBob11 games together.')
+  expect(seen.some((t) => t.includes('Your toughest opponentCatBeat you 5 times out of 11.'))).toBe(true)
   expect(seen.at(-2)).toContain('The group played12 gamesYou were in 11')
   expect(seen.at(-1)).toContain('Share')
   // Beside the card: to its left goes back, to its right goes on.
@@ -114,9 +115,18 @@ it('counts a winning streak up, and ends on its last five wins', () => {
 it('is shorter for someone there on their all-time matches', () => {
   open('/wrapped/2026/player/Old')
   const seen = through()
+  expect(seen[0]).not.toContain('day')
   expect(seen.some((t) => t.includes('Won with Eveagainst Cat and Dan'))).toBe(true)
   expect(seen.some((t) => t.includes('All-time31 games'))).toBe(true)
   expect(seen.some((t) => t.includes('toughest'))).toBe(false)
+})
+
+it('says so when it was all in one day, and who they faced most when nobody was tough', () => {
+  const day = createEngine(Array.from({ length: 10 }, () => ({ winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) })))
+  open('/wrapped/2026/player/Ann', day.engine, day.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
+  const seen = through()
+  expect(seen[0]).toContain('10 gamesAll in one day.')
+  expect(seen.some((t) => t.includes('You faced mostCat10 games, and you won 10.'))).toBe(true)
 })
 
 it('says when someone has none', () => {

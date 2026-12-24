@@ -26,10 +26,10 @@ export interface Upset {
 
 export interface PlayerWrapped {
   name: PlayerName
-  /** All their matches of the year, left-handed ones too. */
+  /** All their matches of the year, however they were playing. So are the people they played with and against. */
   matches: number
   days: number
-  /** The matches in the order played: right-handed only, as is everything below but `left`. */
+  /** The matches played as `name` itself, in order: the ratings, the upset and the streak are of these alone. */
   played: PlayedMatch[]
   /** Their rating at each of those matches, as judged now. */
   ratings: { day: string; elo: number }[]
@@ -51,9 +51,11 @@ const over = (tally: Tally) => tally.wins - tally.expected
 const everyone = (matches: PlayedMatch[]) =>
   new Set(matches.flatMap((match) => [...match.winTeam, ...match.loseTeam]))
 
-/** `LoshaLeft` is Losha playing left-handed: a player of their own to the ratings, but the same person. */
-const person = (name: PlayerName, known: Set<PlayerName>): PlayerName =>
-  name.endsWith('Left') && known.has(name.slice(0, -4)) ? name.slice(0, -4) : name
+/** `LoshaLeft` and `CrippleNeel` are players of their own to the ratings, but the same people as Losha and Neel. */
+const person = (name: PlayerName, known: Set<PlayerName>): PlayerName => {
+  const usual = name.replace(/^Cripple|Left$/, '')
+  return known.has(usual) ? usual : name
+}
 
 export const personOf = (matches: PlayedMatch[], name: PlayerName) => person(name, everyone(matches))
 
@@ -127,19 +129,20 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
   const played: PlayedMatch[] = [], wins: PlayedMatch[] = []
   const ratings: PlayerWrapped['ratings'] = []
   const days = new Set<string>()
-  let run: PlayedMatch[] = [], streak: PlayedMatch[] = [], left = 0
+  let run: PlayedMatch[] = [], streak: PlayedMatch[] = [], count = 0, left = 0
 
   for (const match of matches) {
     for (const { team, others, won, chance } of teams(match)) {
       for (const player of team) {
         if (person(player, known) !== name) continue
+        count += 1
         if (match.played) days.add(match.played)
+        for (const partner of team) if (partner !== player) partners.add(person(partner, known), won, chance)
+        for (const opponent of others) opponents.add(person(opponent, known), won, chance)
         if (player !== name) {
-          left += 1
+          if (player.endsWith('Left')) left += 1
           continue
         }
-        for (const partner of team) if (partner !== name) partners.add(partner, won, chance)
-        for (const opponent of others) opponents.add(opponent, won, chance)
         played.push(match)
         if (won) wins.push(match)
         run = won ? [...run, match] : []
@@ -149,11 +152,11 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
     }
   }
 
-  if (played.length + left === 0) return null
+  if (count === 0) return null
   const toughest = opponents.first(over, RIVAL_MIN)
   return {
     name,
-    matches: played.length + left,
+    matches: count,
     days: days.size,
     played,
     ratings,

@@ -87,7 +87,7 @@ const games = (n: number) => count(n, 'game', 'games')
 
 const start = ({ name, matches, days, left }: PlayerWrapped, year: string) => card('start', (
   <Card label={`${name}, your ${soFar(year)}`} big={games(matches)}>
-    <p>Over {count(days, 'day', 'days')} of spikeball.</p>
+    {days > 1 ? <p>Over {days} days of spikeball.</p> : matches > 1 ? <p>All in one day.</p> : null}
     {left > 0 && <p className="mt-2 text-base text-muted">You played {left} of the games left-handed.</p>}
   </Card>
 ))
