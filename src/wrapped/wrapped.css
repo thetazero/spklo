@@ -17,6 +17,11 @@
 @keyframes wrapped-line {
   from { stroke-dashoffset: 1; }
 }
+/* What the rating's line has passed comes in a moment after it. */
+.rating-late {
+  transition: opacity 200ms 80ms;
+}
+.rating-hidden { opacity: 0; }
 /* Every row is as high as the others, so the list moves up by whole ones. */
 .streak {
   --row: 2.25rem;
@@ -76,6 +81,8 @@
   --room: min(12rem, (100dvh - 28rem) * 0.75);
   font-size: min(max(4rem, var(--room)), 100cqw / var(--ems));
 }
+/* The names of an upset take a line or two of that room. */
+.end-big.end-names span { font-size: min(max(4rem, var(--room) - 1.75rem), 100cqw / var(--ems)); }
 /* The year fills in, and then the number lands and its matches light up. */
 .end-land {
   transform-origin: 0 100%;
@@ -96,6 +103,7 @@
 }
 @media (min-width: 48rem) {
   .end-big span { --room: min(8.25rem, (100dvh - 33rem) * 0.6); }
+  .end-big.end-names span { font-size: min(max(4rem, var(--room) - 1.25rem), 100cqw / var(--ems)); }
 }
 .end-year {
   width: 100%;

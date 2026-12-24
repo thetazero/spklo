@@ -5,12 +5,13 @@ import { ShareButton } from '../components/ShareButton'
 import type { PlayedMatch } from '../data/load'
 import type { Engine } from '../engine/main'
 import type { PlayerName } from '../engine/types'
-import { barsOf, company } from './bars'
+import { barsOf, company, partnersOf } from './bars'
 import { count, ordinal } from './count'
 import { EndCard } from './EndCard'
 import { ending, type Rank } from './headline'
 import { playerLink } from './links'
-import { Card, GroupCard, RatingCard, ToughestCard, UpsetCard } from './parts'
+import { Card, GroupCard, ToughestCard, UpsetCard } from './parts'
+import { RatingCard } from './RatingCard'
 import { StreakCard } from './StreakCard'
 import { VariantCard } from './VariantCard'
 import { Story, type StoryCard } from './Story'
@@ -96,7 +97,7 @@ const games = (n: number) => count(n, 'game', 'games')
 /** `leftCard`: there is a card about their left-handed games, so this one need not mention them. */
 const start = ({ name, matches, days, left }: PlayerWrapped, year: string, leftCard = false) => card('start', (
   <Card label={`${name}, your ${soFar(year)}`} big={games(matches)}>
-    {days > 1 ? <p>Over {days} days of spikeball.</p> : matches > 1 ? <p>All in one day.</p> : null}
+    {days > 1 ? <p>Over {days} days</p> : matches > 1 ? <p>All in one day</p> : null}
     {left > 0 && !leftCard && <p className="mt-2 text-base text-muted">You played {left} of the games left-handed.</p>}
   </Card>
 ))
@@ -106,11 +107,11 @@ const end = (wrapped: PlayerWrapped, all: PlayedMatch[], year: string, rank: Ran
   const { name } = wrapped
   const title = `${name}'s ${year} in spikeball`
   const best = ending(wrapped, rank)
-  const bars = barsOf(ever ? all : inYear(all, year), all, name, best.lit)
+  const matches = ever ? all : inYear(all, year)
   const line = ever ? `${games(ever.matches)} all-time, ${wrapped.matches} in ${year}`
-    : [best.kind === 'games' ? null : games(wrapped.matches), company(bars)].filter((part) => part).join(', ')
+    : [best.kind === 'games' ? null : games(wrapped.matches), company(partnersOf(matches, all, name))].filter((part) => part).join(', ')
   return card('end', (
-    <EndCard title={title} ending={best} bars={bars} line={line}>
+    <EndCard title={title} ending={best} bars={barsOf(matches, name, best.lit)} line={line}>
       <ShareButton primary path={playerLink(year, name)} title={title} />
     </EndCard>
   ))
@@ -124,10 +125,10 @@ function playerCards(
   const compared = ratings.length > 0 ? variant : null
   return cards([
     start(wrapped, year, compared?.how === 'left'),
-    partner && card('partner', <Card label="You teamed up most with" big={partner.name}><p>{games(partner.matches)} together.</p></Card>),
+    partner && card('partner', <Card label="You teamed up most with" big={partner.name}><p>{games(partner.matches)}</p></Card>),
     toughest ? card('against', <ToughestCard who={toughest} />)
       : opponent && card('against', (
-        <Card label="You faced most" big={opponent.name}><p>{games(opponent.matches)}, and you won {opponent.wins}.</p></Card>
+        <Card label="You faced most" big={opponent.name}><p>You won {opponent.wins || 'none'} of {opponent.matches}</p></Card>
       )),
     upset && card('upset', <UpsetCard name={name} upset={upset} />),
     streak.length >= 3 ? card('streak', <StreakCard label="Your longest winning streak" name={name} streak={streak} />) : null,
@@ -162,7 +163,7 @@ function shortCards(wrapped: PlayerWrapped, ever: PlayerWrapped, all: PlayedMatc
     )) : null,
     card('ever', <Card label="All-time" big={games(ever.matches)} />),
     ever.partner && card('partner', (
-      <Card label="All-time, you teamed up most with" big={ever.partner.name}><p>{games(ever.partner.matches)} together.</p></Card>
+      <Card label="All-time, you teamed up most with" big={ever.partner.name}><p>{games(ever.partner.matches)}</p></Card>
     )),
     ever.streak.length >= 3 ? card('streak', <StreakCard label="Your all-time longest winning streak" name={name} streak={ever.streak} />) : null,
     rank && card('rank', <Card label="Your rank now" big={ordinal(rank.place)}><p>Rated {Math.round(rank.elo)}.</p></Card>),
