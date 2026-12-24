@@ -46,24 +46,13 @@ export function Bars({ bars, width, ground, up, down, gap: usual, cut = false }:
 }
 
 const WIDTH = 312, UP = 130, DOWN = 40
-/** With more bars than this, only the lit ones have room for their label. */
-const LABELS = 6
 
-/** On a card, with the labels under the bars. */
+/** On a card. */
 export function CardBars({ bars }: { bars: Bar[] }) {
   const down = bars.some((bar) => !bar.up) ? DOWN : 0
-  const labels = bars.map((bar, i) => ({ ...bar, i })).filter((bar) => bar.label && (bar.lit || bars.length <= LABELS))
-  const pitch = WIDTH / bars.length
   return (
-    <svg viewBox={`0 0 ${WIDTH} ${UP + down + (labels.length ? 24 : 0)}`} className="w-full overflow-visible" aria-hidden="true">
+    <svg viewBox={`0 0 ${WIDTH} ${UP + down}`} className="w-full" aria-hidden="true">
       <Bars bars={bars} width={WIDTH} ground={UP} up={UP} down={down} gap={2} />
-      {labels.map(({ i, lit, label }) => {
-        const x = (i + 0.5) * pitch
-        return (
-          <text key={i} x={x < 30 ? 0 : x > WIDTH - 30 ? WIDTH : x} y={UP + 19} fontSize="13" textAnchor={x < 30 ? 'start' : x > WIDTH - 30 ? 'end' : 'middle'}
-            fill={lit ? 'var(--color-accent)' : 'var(--color-muted)'} fontWeight={lit ? 600 : 400}>{label}</text>
-        )
-      })}
     </svg>
   )
 }

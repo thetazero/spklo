@@ -19,6 +19,7 @@ export interface Standing {
 
 export interface Told {
   card: Say
+  /** With the record that the card tells, if there is one. */
   poster: Say
   /** Under the words of the card. None: they have it to themselves. */
   art?: Art

@@ -16,7 +16,6 @@ export function savedGames(): { games: Game[]; variants: Variant[] } {
   }
 }
 
-/** As if opened on January 1 of the next year, unless `today` says otherwise. */
-export function yearOfGames(games: Game[], variants: Variant[], year: number, today = `${year + 1}-01-01`): Year {
-  return makeYear({ games, analyses: createEngine(games.map(toMatch)).analyzedMatches, variants: makeVariants(variants), year, today })
+export function yearOfGames(games: Game[], variants: Variant[], year: number): Year {
+  return makeYear({ games, analyses: createEngine(games.map(toMatch)).analyzedMatches, variants: makeVariants(variants), year })
 }

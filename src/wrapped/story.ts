@@ -33,8 +33,6 @@ export interface Poster {
 export interface Story {
   name: string
   year: number
-  /** False until the year has ended: the cards then say "so far". */
-  over: boolean
   /** Few games this year, so all but the first card are about all their years. */
   short: boolean
   cards: Card[]
@@ -77,7 +75,6 @@ export function makeStory(year: Year, anyName: string, facts: Fact[] = FACTS): S
   return {
     name,
     year: year.year,
-    over: year.over,
     short,
     cards,
     poster: makePoster(person, period, rival, all),
@@ -97,14 +94,15 @@ function yearCard(year: Year, name: string): Card {
   const rank = ranking(period, place, others.includes(games.length), false, 5)('most')
   const days = daysOf(games)
   const few = fewAs(person).map((as) => `You played ${as.length} of them ${as[0].how}.`)
-  const under = [
-    rank && capital(rank),
-    games.length > 1 && (days > 1 ? `Over ${days} days` : 'All in one day'),
-    ...few,
-  ].filter((line) => typeof line === 'string')
   return {
     id: 'year',
-    say: { before: `${name}, your ${year.year}${year.over ? '' : ' so far'}`, big: count(games.length, 'game'), after: under[0], end: under.slice(1).join('. ') || undefined },
+    say: {
+      before: `${name}, your ${year.year}`,
+      big: count(games.length, 'game'),
+      after: games.length === 1 ? undefined : days > 1 ? `Over ${days} days` : 'All in one day',
+      end: few.join(' ') || undefined,
+      punchline: rank ? capital(rank) : undefined,
+    },
     art: dotsOf(period, games),
   }
 }
@@ -115,14 +113,21 @@ interface Rival {
   toughest: boolean
 }
 
-/** Who they did worse against than the ratings expected, else who they faced most. Never someone they never beat. */
+/**
+ * Who they did worse against than the ratings expected, else who they faced most. Never someone they never beat, and for
+ * who they faced most, no one they beat in less than a third of the games: the card would only say how often they lost.
+ */
 function opponentOf(person: Person): Rival | null {
   const faced = groupBy(person.games, (game) => game.against)
   const short = (games: MyGame[]) => expectedWins(games) - winsOf(games)
   const [toughest] = faced.filter(([, games]) => games.length >= 5 && short(games) >= 1).sort((a, b) => short(b[1]) - short(a[1]))
   if (toughest) return winsOf(toughest[1]) > 0 ? { names: [toughest[0]], games: toughest[1], toughest: true } : null
   const most = biggest(faced)
-  return most && winsOf(most.games) > 0 ? { ...most, toughest: false } : null
+  const beaten = most?.names.every((name) => {
+    const games = person.games.filter((game) => game.against.includes(name))
+    return winsOf(games) > 0 && winsOf(games) >= games.length / 3
+  })
+  return most && beaten ? { ...most, toughest: false } : null
 }
 
 const winsOf = (games: MyGame[]) => games.filter((game) => game.won).length
@@ -177,11 +182,11 @@ function peopleCards(person: Person, period: Period, rival: Rival | null, told: 
 }
 
 function ratingCard(person: Person, period: Period, all: Moment[]): Card | null {
-  const { climb } = person
+  const { climb, rating } = person
   const best = all.find((moment) => moment.fact.home === 'rating')
   // Under ten games there is no line, but there may be a place.
-  if (!climb) return best ? { id: 'rating', say: best.card, art: best.posterArt, fact: idOf(best) } : null
-  const fell = climb.gain <= FALL && period.over
+  if (rating === null) return best ? { id: 'rating', say: best.card, fact: idOf(best) } : null
+  const fell = !!climb && climb.gain <= FALL
   return {
     id: 'rating',
     say: best?.card ?? ratingSay(person, period, fell ? { late: `You’ll get them in ${period.year + 1}.` } : {}),
@@ -224,7 +229,7 @@ function makePoster(person: Person, period: Period, rival: Rival | null, all: Mo
   const told = small.filter((fact) => fact !== false && fact !== null).filter((fact) => !said.includes(fact.id))
   return {
     say: coolest?.poster ?? { big: String(games.length), after: `games ${period.when}` },
-    art: coolest?.posterArt ?? gameBars(person, coolest?.games ?? games),
+    art: coolest?.posterArt ?? gameBars(person, coolest?.games ?? games.filter((game) => game.won)),
     // In two columns, so four or two.
     small: told.slice(0, told.length < 4 ? 2 : 4),
   }

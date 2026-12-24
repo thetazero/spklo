@@ -1,4 +1,4 @@
-import { dayBars, gameBars, listOf, placeBars, ratingLine } from './drawings'
+import { daysChart, gameBars, listOf, placeArt, ratingLine } from './drawings'
 import type { Fact } from './pick'
 import { and, article, capital, count, dayName, nth, percent, type Say } from './words'
 import type { MyGame, Period, Person } from './year'
@@ -18,12 +18,12 @@ const GAIN = 5
  * The card of the rating: its number, which goes along with the line, and what there is to say about it under that. The
  * number is the rating, or the gain for someone outside the top 10. Under ten games there is no line, only a place.
  */
-export function ratingSay(person: Person, period: Period, under: Pick<Say, 'after' | 'end' | 'late'> = {}): Say {
-  const { climb: rise, places } = person
-  if (!rise) return { before: period.over ? `You finished ${period.year}` : 'You are', big: and(places.map(({ place }) => nth(place))), after: 'in the ratings.' }
+export function ratingSay(person: Person, period: Period, under: Pick<Say, 'after' | 'late' | 'punchline'> = {}): Say {
+  const { climb: rise, places, rating } = person
+  if (rating === null) return { before: `You finished ${period.year}`, big: and(places.map(({ place }) => nth(place))), after: 'in the ratings.' }
   return {
     before: `Your rating ${period.allTime ? period.when : `over ${period.year}`}`,
-    big: leadsWithGain(person) ? `+${rise.gain}` : String(rise.to),
+    big: leadsWithGain(person) ? `+${rise!.gain}` : String(rating),
     ...under,
   }
 }
@@ -67,8 +67,8 @@ const twoPlaces: Fact = {
       games: [],
       tell: () => ({
         card: ratingSay(person, period, { after: `${nth(usual.place)} overall`, late: `${capital(other.how!)}, you’re ${nth(other.place)} overall.` }),
-        poster: { big, after: 'in the ratings', end: `${nth(other.place)} is ${other.label}` },
-        posterArt: placeBars(period.ratings, both.map(({ place }) => place)),
+        poster: { big, after: 'in the ratings' },
+        posterArt: placeArt(period, both),
       }),
     }
   },
@@ -87,7 +87,7 @@ const streak: Fact = {
       tell: ({ rank }) => {
         const best = rank('longest streak')
         return {
-          card: { before: period.open('You won'), big: count(games.length, 'game'), after: 'in a row.', end: best ? `That is ${best}.` : undefined },
+          card: { before: period.open('You won'), big: count(games.length, 'game'), after: 'in a row.', punchline: best ? `That is ${best}.` : undefined },
           poster: { big: String(games.length), after: 'wins in a row', end: best ? capital(best) : undefined },
           art: listOf(games),
         }
@@ -133,7 +133,7 @@ const climb: Fact = {
         if (place > 1 && top) return null
         const best = place === 1 ? rank('biggest climb') : null
         return {
-          card: ratingSay(person, period, { after: top ? `${nth(top.place)} overall` : undefined, end: best ? capital(best) : undefined }),
+          card: ratingSay(person, period, { after: top ? `${nth(top.place)} overall` : undefined, punchline: best ? capital(best) : undefined }),
           // A rating outside the top 10 is not for others to see.
           poster: { big: best && top ? `${rise.from} → ${rise.to}` : `+${rise.gain}`, after: best ? capital(best) : `rating ${period.when}` },
           posterArt: ratingLine(person, period),
@@ -157,15 +157,20 @@ const upset: Fact = {
     return {
       value: -game.chance,
       games: [game],
-      tell: ({ place, rank }) => ({
-        card: {
-          before: period.open(`${game.how ? `Playing ${game.how}, you` : 'You'} and ${partner} had ${article(chance)}`),
-          big: `${chance} chance`,
-          after: `of beating ${and(against)}.`,
-          late: place === 1 ? `You won. That is ${rank('biggest upset')}.` : 'You won.',
-        },
-        poster: { big: chance, after: 'chance of winning', end: `${me} and ${partner} beat ${and(against)}` },
-      }),
+      tell: ({ place, rank }) => {
+        const best = place === 1 ? rank('biggest upset') : null
+        const end = `${me} and ${partner} beat ${and(against)}`
+        return {
+          card: {
+            before: period.open(`${game.how ? `Playing ${game.how}, you` : 'You'} and ${partner} had ${article(chance)}`),
+            big: `${chance} chance`,
+            after: `of beating ${and(against)}.`,
+            late: 'You won.',
+            punchline: best ? `That is ${best}.` : undefined,
+          },
+          poster: best ? { big: `${chance} chance`, after: capital(best.replace('of anyone in', 'of')), end } : { big: chance, after: 'chance of winning', end },
+        }
+      },
     }
   },
 }
@@ -176,14 +181,14 @@ const firstYear: Fact = {
   says: ['rating'],
   measure: (person, period) => {
     const top = usualPlace(person)
-    if (!top || !person.newcomer || period.allTime || !person.climb) return null
+    if (!top || !person.newcomer || period.allTime || person.rating === null) return null
     return {
       value: -top.place,
       games: [],
       tell: () => ({
         card: ratingSay(person, period, { after: `${nth(top.place)} overall, in your first year` }),
         poster: { big: nth(top.place), after: 'in the ratings', end: `First year: ${period.year}` },
-        posterArt: placeBars(period.ratings, [top.place]),
+        posterArt: placeArt(period, [top]),
       }),
     }
   },
@@ -233,7 +238,7 @@ const place: Fact = {
       tell: () => ({
         card: ratingSay(person, period, { after: `${nth(top.place)} overall` }),
         poster: { big: nth(top.place), after: 'in the ratings' },
-        posterArt: placeBars(period.ratings, [top.place]),
+        posterArt: placeArt(period, [top]),
       }),
     }
   },
@@ -254,13 +259,13 @@ const busiestDay: Fact = {
       tell: ({ place, rank }) => {
         // Some days of 2021 are guesses. They still count against anyone else's record.
         if (place > 1 || day.startsWith('2021')) return null
-        const art = dayBars(days, day, (one) => dayName(one, 'short'))
+        const art = daysChart(days, day)
         return {
           card: {
             before: 'You played',
             big: count(games.length, 'game'),
             after: `on ${dayName(day, 'long')}${period.allTime ? `, ${day.slice(0, 4)}` : ''}.`,
-            end: `That is ${rank('most games in one day')}.`,
+            punchline: `That is ${rank('most games in one day')}.`,
           },
           poster: { big: String(games.length), after: 'games in one day', end: capital(rank('most')!) },
           art,
