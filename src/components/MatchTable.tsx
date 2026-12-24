@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { formatDay } from '../data/day'
 import type { PlayedMatch } from '../data/load'
+import { RecapLink } from '../day/RecapLink'
 import type { PlayerName } from '../engine/types'
 import { Button } from './Button'
 import { Matchup, type MatchupSide } from './Matchup'
@@ -61,9 +62,12 @@ export function MatchTable({ matches, selectedPlayers = [] }: MatchTableProps) {
     <div ref={topRef} className="md:scroll-mt-14">
       {days.map((day) => (
         <section key={day.matches[0].key}>
-          <h3 className="px-4 pt-5 pb-1 text-sm font-semibold md:px-0">
-            {day.played ? <time dateTime={day.played}>{formatDay(day.played)}</time> : 'Date not recorded'}
-          </h3>
+          <div className="flex min-h-11 items-center justify-between gap-3 px-4 pt-5 pb-1 text-sm font-semibold md:px-0">
+            <h3>
+              {day.played ? <time dateTime={day.played}>{formatDay(day.played)}</time> : 'Date not recorded'}
+            </h3>
+            {day.played && <RecapLink day={day.played} />}
+          </div>
           <ol className="md:grid md:grid-cols-2 md:gap-x-10">
             {day.matches.map(({ key, match }) => {
               const winners = toSide(match, true)

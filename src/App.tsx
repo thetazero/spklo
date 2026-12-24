@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { HashRouter, Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
 import { fetchGames, toMatch, type PlayedMatch } from './data/load'
+import { DayPage } from './day/DayPage'
 import { createEngine, type Engine } from './engine/main'
 import { Button } from './components/Button'
 import { Nav } from './components/Nav'
@@ -67,8 +68,9 @@ function App() {
         <Nav />
         <Routes>
           <Route path="details" element={<DetailsPage engine={engine} matches={matches} />} />
-          <Route path="players" element={<PlayersPage engine={engine} />} />
+          <Route path="players" element={<PlayersPage engine={engine} matches={matches} />} />
           <Route path="matches" element={<MatchesPage matches={matches} />} />
+          <Route path="day/:day?" element={<DayPage matches={matches} />} />
           <Route path="balanced" element={<BalancedTeamPage engine={engine} />} />
           <Route path="stats" element={<StatsPage matches={matches} />} />
           {/* Also #/teams, which was the first page until 2026-12-23. */}

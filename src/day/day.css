@@ -1,0 +1,33 @@
+/* Every row is placed by its rank alone, so a new rank is a slide and never a new layout. */
+.day-row {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--day-row);
+  transform: translateY(calc(var(--rank) * var(--day-row)));
+  background: var(--color-page);
+  transition: transform var(--day-move) cubic-bezier(0.3, 0, 0.1, 1);
+}
+.day-row > * {
+  transition: opacity 200ms;
+}
+.day-row[data-out] > * {
+  opacity: 0.45;
+}
+.day-in {
+  animation: day-in 260ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+@keyframes day-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .day-row,
+  .day-row > * {
+    transition: none;
+  }
+  .day-in {
+    animation: none;
+  }
+}
