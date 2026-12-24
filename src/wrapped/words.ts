@@ -5,11 +5,13 @@ export interface Say {
   after?: string
   /** A sentence of its own, on a new line. */
   end?: string
-  /** What comes a moment after the rest, under everything else. */
+  /** What comes a moment after the rest, under the drawing: "You won." */
   late?: string
+  /** How rare it is: "That is the longest streak ever." The last thing to read, and to appear, together with `late`. */
+  punchline?: string
 }
 
-export const spoken = ({ before, big, after, end, late }: Say) => [before, big, after, end, late].filter(Boolean).join(' ')
+export const spoken = ({ before, big, after, end, late, punchline }: Say) => [before, big, after, end, late, punchline].filter(Boolean).join(' ')
 
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 

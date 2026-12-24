@@ -28,7 +28,7 @@ games ─▶ year.ts ─▶ facts.ts ─▶ pick.ts ─▶ story.ts ─▶ Deck.
 | `pages.tsx` | the addresses, and who gets a plain page | anything about a card |
 | `Deck.tsx` | taps, keys, segments, focus | spikeball |
 | `Card.tsx` | a sentence with its drawing, and what moves along with it | whose story it is |
-| `art.tsx`, `bars.tsx`, `RatingLine.tsx` | the dots and the list, all bars, the rating line | whose story it is |
+| `art.tsx`, `bars.tsx`, `Chart.tsx`, `RatingLine.tsx` | the dots and the list, games as bars, bars with labels, the rating line | whose story it is |
 | `Poster.tsx`, `picture.ts` | the layout of one SVG, and turning it into a PNG | how the headline was chosen |
 | `motion.ts`, `trace.ts`, `text.ts` | the clock, where a line goes, text that fits | everything else |
 
@@ -46,6 +46,7 @@ interface Say {               // the sentence of a card, from top to bottom
   after?: string
   end?: string                // a sentence of its own, on a new line
   late?: string               // comes a moment after the rest: "You won."
+  punchline?: string          // how rare it is: always last, in one step with `late`
 }
 
 interface Fact {
@@ -60,7 +61,7 @@ interface Fact {
     tell: (standing: Standing) => {
       card: Say; poster: Say
       art?: Art               // under the words of the card; none: words only
-      posterArt?: Bars | Line // none: the person's games, with the ones that prove it lit
+      posterArt?: PosterArt   // none: the person's games, with the ones that prove it lit
     } | null
   } | null
 }
@@ -89,7 +90,7 @@ const manyPartners: Fact = {
       value: games.length,
       games,
       tell: ({ place, rank }) => place > 1 ? null : {
-        card: { before: period.open('You teamed up with'), big: `${games.length} people`, after: `That is ${rank('most')}.` },
+        card: { before: period.open('You teamed up with'), big: `${games.length} people`, punchline: `That is ${rank('most')}.` },
         poster: { big: String(games.length), after: 'teammates', end: capital(rank('most')!) },
         art: gameBars(person, games),
       },
@@ -106,7 +107,7 @@ The author writes no rank, no overlap rule and no drawing of their own: `art` is
 
 Then `npm run wrapped` writes `stories.txt` anew, and its diff shows what the fact did to everyone.
 
-**A new kind of drawing** is a new member of `Art` in `drawings.ts`, and the compiler then asks for it in `Card.tsx`. Look first whether bars can say it: they are the games of a person, the days, and everyone's ratings already.
+**A new kind of drawing** is a new member of `Art` in `drawings.ts`, and the compiler then asks for it in `Card.tsx`. Look first whether the bars can say it, one for each game.
 
 ## Coolness
 
@@ -129,13 +130,17 @@ Under the headline are **four small facts**: the first four of games, most with,
 |---|---|
 | Year | the group's games as dots, theirs lit |
 | Partner, opponent, upset, underdog | nothing: the words fill the card |
-| Streak | the wins one after another, the number counting along |
+| Streak | the wins one after another, the number counting along. Up to six are all there; of more, the first five and then "and 9 more" |
 | Never lost together | all their games as bars, up for a win and down for a loss: the ones together are blue, and all go up |
-| Busiest day | the days, each as high as its games |
-| Rating | the line. The big number goes along with it, and is the rating, or the gain for someone outside the top 10. Everything else goes under it: "5th overall", "The biggest climb of anyone in 2026", and after the line "Left-handed, you’re 8th overall." |
-| Since | the line since the first game, this year's part in blue |
+| Busiest day | a chart of the days, with the number of games and the date by each bar |
+| Rating | the line. The big number goes along with it, and is the rating, or the gain for someone outside the top 10. Under it "5th overall", and after the line "Left-handed, you’re 8th overall." |
+| Since | the line since the first game, this year's part in blue. Playing left-handed or injured is a thin grey line of its own |
 
-**On a poster** the drawing stands on the block with the facts: every game, the longest bars for the least expected results, with the ones the headline is about in blue. Losses are cut out of the block, and neighbours are one cut. A place is told by everyone's ratings side by side, without names; a climb by the line, filled; the busiest day by the days.
+**On a poster** the drawing stands on the block with the facts: every game, the longest bars for the least expected results, with the ones the headline is about in blue. Losses are cut out of the block, and neighbours are one cut. A climb is told by the line, filled. One of the first three places is told by a podium, with the person's own steps in blue. A lower place is told by everyone's ratings, best to worst, where only the person's own bar has its number.
+
+**Bars without labels are always games; a bar that is something else says so with labels.** The busiest day has the number and the date by its bars, or where not all of them have room, by the record. These bars stand clear of the block, and a poster has no captions that explain them. Someone who has seen one poster takes the bars on the next for games: with ratings as bars, all going up, it looked as if Neel never lost.
+
+**The punchline comes last.** How rare something is ("That is the longest streak ever.") is a field of its own in `Say`, and every card shows it under everything else and 0.8 seconds after everything else has finished. Its room is there from the start. No card takes more than about 3.5 seconds. Two lines on one card are drawn at the same time, each over its whole length, and the second one's name is there from the start, so that nobody goes on before it.
 
 ## Edge cases
 
@@ -146,12 +151,14 @@ Under the headline are **four small facts**: the first four of games, most with,
 | Most frequent partner is also the opponent | One card: "You and Losha played / 27 games / 8 on the same team, 19 against each other." |
 | 14 games with a partner, then "never lost" in the same 14 | The partner card is dropped. |
 | Toughest opponent | The one they fell furthest short of the ratings against: at least 5 games and one win short. Nobody like that: the most faced. If they never beat that person, no opponent card at all. |
+| Won less than a third against the most faced | No "You faced most" card, and not on the poster: it would only say how often they lost. The toughest opponent stays, since the ratings expected more there. |
 | No moments (Kenji) | No moment cards. The poster uses the climb, else the number of games. |
+| First year, or all the years together | No climb and no fall, on no card and no poster: the line begins with their very first game, so it shows how the ratings got to know them. |
 | Fewer than 10 games as the usual self | No rating line or climb. A place in the top 10 is still told. |
 | Few players (6 in 2021) | A place is told only in the top 10 *and* the top half, so nobody is "6th" of 6. |
 | Fell 10 or more | The rating, then "You’ll get them in 2027." after the line, and no "since" card. In the top 10 the place is told instead. |
 | Climb of someone outside the top 10 | The poster gives the gain and not the two ratings. |
-| Year not over | "your 2026 so far", "of anyone in 2026 so far", and no kind line yet. It is over after Dec 31 in California. |
+| Year not over | Told as a finished one all the same. The links go out on January 1. |
 | Missing date | In no year, but counted in all-time facts. That person gets no "first year". |
 | Days of 2021 | Some are guesses, so nobody is told a busiest day in 2021. Those days still stop anyone else from claiming "ever". |
 | Old game corrected after links went out | The story is worked out again and can change. Pictures already shared do not. |
@@ -160,6 +167,8 @@ Under the headline are **four small facts**: the first four of games, most with,
 | Link to a variant | Leads to the person's own. Someone without a story, or an unknown year, gets a plain page. |
 | Renamed player | **Not handled:** the link with the old name finds nobody. |
 | New facts in later years | **Not handled:** they would also change the stories of earlier years. |
+
+**A rating line has no hindsight.** Each point is the rating as it was right after that game, and later games do not change it. Only the last point is the rating at the end of the year, from all the games up to then, so it agrees with the big number, the place and the players page.
 
 **Screen.** Each card has its finished sentence as a heading for screen readers, which read it out when the card changes; the words on the screen, and the number that moves, are hidden from them. The focus stays on the button that was pressed, and goes to the story if that button is gone. Reduced motion shows the end state. Nothing advances by itself. **PNG:** the poster is one SVG using system fonts, drawn to a canvas, so there is no dependency. It is made when the poster appears, since phones allow sharing only straight after a tap. Where files cannot be shared, the button downloads it.
 

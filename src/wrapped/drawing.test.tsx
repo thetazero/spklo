@@ -2,8 +2,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Bars } from './bars'
-import { wrap } from './text'
-import { reached, traces, valueAt } from './trace'
+import { Chart } from './Chart'
+import { headline, wrap } from './text'
+import { boxesOf, place, reached, traces, valueAt } from './trace'
 
 beforeEach(() => { vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null) })
 
@@ -16,10 +17,18 @@ it('goes by the length of the line, not by how far across it is', () => {
 
 it('has two lines on one scale, and the first goes on to the last game', () => {
   const point = (at: number, rating: number) => ({ at, rating, day: null })
-  const { first, second } = traces({ kind: 'line', games: 4, points: [point(0, 520), point(1, 540)], second: { how: 'injured', points: [point(2, 400), point(3, 410)] } })
+  const { first, second } = traces({ kind: 'line', games: 3, points: [point(0, 520), point(1, 540)], second: { how: 'injured', points: [point(2, 400), point(3, 410)] } })
   expect(first.values).toEqual([520, 540, 540])
   expect(first.points.at(-1)).toEqual([306, 32])
   expect(second!.points[0]).toEqual([206, 138])
+})
+
+it('writes a number at the nearest place that no line runs through', () => {
+  const line = boxesOf([[0, 100], [50, 50], [100, 100]])
+  expect(place(line, 100, 0, 20, true)!.y).toBe(121)
+  expect(place(line, 50, 40, 60, true)!.y).toBe(38)
+  expect(place([...line, { left: 0, right: 100, top: 20, bottom: 40 }], 50, 40, 60, true)!.y).toBeGreaterThan(70)
+  expect(place([{ left: 0, right: 100, top: 0, bottom: 200 }], 100, 0, 20, true)).toBeNull()
 })
 
 it('cuts neighbouring losses out as one piece, to the very edge', () => {
@@ -28,6 +37,24 @@ it('cuts neighbouring losses out as one piece, to the very edge', () => {
   const cuts = [...html.matchAll(/<path d="([^"]*)"/g)].map((found) => found[1])
   expect(html.match(/<rect/g)).toHaveLength(2)
   expect(cuts).toEqual(['M0.0 98V110.0H9.0V98Z', 'M21.0 98V110.0H30.0V110.0H40.0V110.0H49.0V98Z', 'M61.0 98V110.0H70.0V110.0H80.0V98Z'])
+})
+
+it('keeps a number with what it counts, and breaks a name between its words', () => {
+  expect(['5 games', '18% chance', '125 games'].map(headline)).toEqual([['5 games'], ['18% chance'], ['125 games']])
+  expect(headline('Sophia and Alejandro')).toEqual(['Sophia', 'and', 'Alejandro'])
+})
+
+it('writes the number and the day by each bar, or only by the record where there is no room', () => {
+  const said = (n: number) => {
+    const days = Array.from({ length: n }, (_, i) => ({ under: `May ${i + 1}`, over: i === 1 ? '18' : '6', size: i === 1 ? 1 : 1 / 3, lit: i === 1 }))
+    const html = renderToStaticMarkup(<svg><Chart bars={days} from={0} width={300} base={100} up={90} font={13} /></svg>)
+    expect(html.match(/<rect/g)).toHaveLength(n)
+    expect(html).toContain('height="90"')
+    expect(html).toContain('height="30"')
+    return [...html.matchAll(/<text[^>]*>([^<]*)</g)].map((found) => found[1])
+  }
+  expect(said(3)).toEqual(['6', 'May 1', '18', 'May 2', '6', 'May 3'])
+  expect(said(14)).toEqual(['18', 'May 2'])
 })
 
 it('puts a text that has no room on two lines of about the same width', () => {

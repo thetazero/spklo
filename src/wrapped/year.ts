@@ -24,7 +24,8 @@ export interface MyGame {
   labels: { me: string; partner: string; against: string[] }
   /** Their own chance before the game. */
   chance: number
-  /** The rating of `as` at this game, knowing everything up to the end of the year. */
+  /** What `as` was rated right before the game and right after it, without anything that came later. */
+  before: number
   rating: number
 }
 
@@ -45,7 +46,12 @@ export interface Person {
   usual: MyGame[]
   /** Best first, and only the ones worth telling, so that no rule can tell anyone a low place. */
   places: Place[]
-  /** From the first rating of the period to the last, as shown. Null under 10 games. */
+  /** At the end of the year, as shown. Null under 10 games. */
+  rating: number | null
+  /**
+   * From before the first game of the year to the end. Null without a rating, and for a line that begins with their very
+   * first game: that shows how the ratings got to know them, and not how they changed.
+   */
   climb: { from: number; to: number; gain: number } | null
   /** Their very first game was this year. */
   newcomer: boolean
@@ -53,24 +59,24 @@ export interface Person {
 
 export interface Period {
   year: number
-  /** Whether the year has ended. */
-  over: boolean
   /** All years up to this one: for people with a long past and few games this year. */
   allTime: boolean
-  /** "in 2026", "in 2026 so far", "since 2021". */
+  /** "in 2026", "since 2021". */
   when: string
   /** Puts "Since 2021, " before a sentence that is about more than the year. */
   open: (sentence: string) => string
   /** Every game of the group in the period, in the order played. */
   ids: number[]
-  /** Every name's rating at the end, the best first. Without the names, so that no rule can tell anyone a low place. */
+  /** The first three in the ratings at the end, the best first, as shown: "Neel (injured)". */
+  podium: string[]
+  /** Every name's rating at the end, the best first. Without the names, so that nothing can tell who is last. */
   ratings: number[]
   people: Person[]
 }
 
+/** Always told as a finished one. The links go out on January 1. */
 export interface Year {
   year: number
-  over: boolean
   variants: Variants
   period: (allTime: boolean) => Period
   /** Everyone as they stood before the year, to know what is a record. */
@@ -85,22 +91,17 @@ export interface YearInput {
   analyses: MatchAnalysis[]
   variants: Variants
   year: number
-  /** Like 2026-12-23, in California. */
-  today?: string
 }
 
 export const MIN_GAMES = 10
 const LOWEST_PLACE = 10
 
-export const pacificToday = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
-
 const yearOf = (day: string | null) => (day === null ? null : Number(day.slice(0, 4)))
 
-export function makeYear({ games, analyses, variants, year, today = pacificToday() }: YearInput): Year {
-  const over = today > `${year}-12-31`
+export function makeYear({ games, analyses, variants, year }: YearInput): Year {
   // The server sorts by day, undated first, so this is a stretch from the start.
   const known = games.filter((game) => game.played === null || yearOf(game.played)! <= year)
-  const ratings = ratingsAt(known, analyses, games.length)
+  const { before, after } = ratingsOf(known, analyses, games.length)
 
   const last = new Map<PlayerName, number>()
   const played = new Map<string, MyGame[]>()
@@ -111,7 +112,7 @@ export function makeYear({ games, analyses, variants, year, today = pacificToday
       team.forEach((as, seat) => {
         const partner = team[1 - seat]
         const name = variants.person(as)
-        last.set(as, ratings[i][as])
+        last.set(as, after[i][as])
         if (!played.has(name)) played.set(name, [])
         played.get(name)!.push({
           id: game.id,
@@ -123,7 +124,8 @@ export function makeYear({ games, analyses, variants, year, today = pacificToday
           against: others.map(variants.person),
           labels: { me: variants.label(as), partner: variants.label(partner), against: others.map(variants.label) },
           chance: won ? winChance : 1 - winChance,
-          rating: ratings[i][as],
+          before: before[i][as],
+          rating: after[i][as],
         })
       })
     }
@@ -139,7 +141,7 @@ export function makeYear({ games, analyses, variants, year, today = pacificToday
     return mine && mine.every((game) => game.day !== null) ? yearOf(mine[0].day) : null
   }
 
-  const people = (counts: (game: { day: string | null }) => boolean): Person[] =>
+  const people = (counts: (game: { day: string | null }) => boolean, allTime = false): Person[] =>
     [...played].flatMap(([name, all]) => {
       const mine = all.filter(counts)
       if (mine.length === 0) return []
@@ -149,7 +151,8 @@ export function makeYear({ games, analyses, variants, year, today = pacificToday
         games: mine,
         usual,
         places: places.filter((p) => variants.person(p.as) === name && mine.some((game) => game.as === p.as)),
-        climb: climbOf(usual),
+        rating: usual.length < MIN_GAMES ? null : Math.round(usual.at(-1)!.rating),
+        climb: allTime || firstYear(name) === year ? null : climbOf(usual),
         newcomer: firstYear(name) === year,
       }
     })
@@ -158,22 +161,21 @@ export function makeYear({ games, analyses, variants, year, today = pacificToday
   const start = yearOf(known.find((game) => game.played !== null)?.played ?? null)
   const undated = known.some((game) => game.played === null)
   const periods = [false, true].map((allTime): Period => {
-    const when = allTime ? (undated ? 'in all these years' : `since ${start}`) : `in ${year}${over ? '' : ' so far'}`
+    const when = allTime ? (undated ? 'in all these years' : `since ${start}`) : `in ${year}`
     return {
       year,
-      over,
       allTime,
       when,
       open: (sentence) => (allTime ? `${when[0].toUpperCase()}${when.slice(1)}, ${sentence[0].toLowerCase()}${sentence.slice(1)}` : sentence),
       ids: known.filter((game) => allTime || yearOf(game.played) === year).map((game) => game.id),
       ratings: table.map(([, rating]) => rating),
-      people: people((game) => allTime || inYear(game)),
+      podium: table.slice(0, 3).map(([as]) => variants.label(as)),
+      people: people((game) => allTime || inYear(game), allTime),
     }
   })
 
   return {
     year,
-    over,
     variants,
     period: (allTime) => periods[Number(allTime)],
     before: people((game) => !inYear(game)),
@@ -183,21 +185,37 @@ export function makeYear({ games, analyses, variants, year, today = pacificToday
 
 function climbOf(usual: MyGame[]): Person['climb'] {
   if (usual.length < MIN_GAMES) return null
-  const from = Math.round(usual[0].rating)
+  const from = Math.round(usual[0].before)
   const to = Math.round(usual.at(-1)!.rating)
   return { from, to, gain: to - from }
 }
 
 /**
- * Everyone's rating at each game, knowing no more than these games. The chances before a game never depend on later
- * ones, but ratings do, so once a later year has begun they are fitted again. All at once, not game by game, which is
- * some ten times faster and ends in the same place.
+ * What the players of each game were rated right before and right after it. No later game counts, as the engine worked
+ * these out game by game. Only the last of each name is their rating at the end of the year, from all the games up to
+ * then, which is also what the players page would have shown on that day.
  */
-function ratingsAt(known: Game[], analyses: MatchAnalysis[], total: number): Record<PlayerName, number>[] {
+function ratingsOf(known: Game[], analyses: MatchAnalysis[], total: number) {
+  // Once a later year has begun, the end of this one is fitted again: all at once, not game by game, which is some ten
+  // times faster and ends in the same place.
   const fitted = known.length === total
     ? analyses
     : createEngine(known.map(toMatch), { ...DEFAULT_WHR_CONFIG, incrementalSweeps: 0, finalSweeps: 2000 }).analyzedMatches
-  return fitted.map((analysis) => analysis.smoothedElos ?? analysis.beforeElos)
+  const end = (i: number, name: PlayerName) => fitted[i].smoothedElos?.[name] ?? analyses[i].beforeElos[name]
+  const right = (i: number, name: PlayerName) => analyses[i].beforeElos[name] + (analyses[i].eloChanges.get(name) ?? 0)
+
+  // Later newcomers move the whole scale. After the last game the two are the same but for that.
+  const final = known.length - 1
+  const names = final < 0 ? [] : [...known[final].win, ...known[final].lose]
+  const shift = names.reduce((sum, name) => sum + end(final, name) - right(final, name), 0) / (names.length || 1)
+
+  const last = new Map(known.flatMap((game, i) => [...game.win, ...game.lose].map((name) => [name, i])))
+  const each = (of: (i: number, name: PlayerName) => number) =>
+    known.map((game, i): Record<PlayerName, number> => Object.fromEntries([...game.win, ...game.lose].map((name) => [name, of(i, name)])))
+  return {
+    before: each((i, name) => analyses[i].beforeElos[name] + shift),
+    after: each((i, name) => (last.get(name) === i ? end(i, name) : right(i, name) + shift)),
+  }
 }
 
 /** Who gets a story, and whether it is the short one that tells of all their years. */

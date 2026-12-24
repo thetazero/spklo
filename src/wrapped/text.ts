@@ -14,6 +14,9 @@ export function ems(text: string, weight: number): number {
 /** The size at which a text is as large as fits in `width`, up to `max`. */
 export const fit = (text: string, max: number, width: number, weight: number) => Math.min(max, width / ems(text, weight))
 
+/** The lines of a headline that has a card to itself: each word on its own, but a number stays with what it counts. */
+export const headline = (text: string) => (/\d/.test(text) ? [text] : text.split(' '))
+
 /** The text on one line, or on two of about the same width if it has no room at the size `max`; and the size at which they fit. */
 export function wrap(text: string, max: number, width: number, weight: number): { lines: string[]; size: number } {
   if (ems(text, weight) * max <= width) return { lines: [text], size: max }

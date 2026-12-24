@@ -33,7 +33,7 @@ export function WrappedPage(played: Played) {
   if (names.length === 0) return <Nothing />
   const { people } = year.period(false)
   return (
-    <Page title={`${year.year} wrapped`} intro={year.over ? undefined : 'So far: it changes with every game until the year ends.'}>
+    <Page title={`${year.year} wrapped`}>
       <ul className="border-t border-line">
         {names.map((name) => (
           <li key={name} className="border-b border-line">

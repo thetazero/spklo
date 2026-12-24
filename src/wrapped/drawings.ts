@@ -1,13 +1,13 @@
-import { count } from './words'
-import type { MyGame, Period, Person } from './year'
+import { count, dayName } from './words'
+import type { MyGame, Period, Person, Place } from './year'
 
 /*
  * What a drawing shows, as data. art.tsx draws each kind on a card and Poster.tsx the ones a poster can have, and
  * neither needs to know whose story it is.
  */
-export type Art = Dots | Bars | Line | List
+export type Art = Dots | Bars | Chart | Line | List
 /** What a poster can have, from edge to edge above its facts. */
-export type PosterArt = Bars | Line
+export type PosterArt = Bars | Chart | Line | Podium
 
 /** One dot for each game of the group. */
 export interface Dots {
@@ -16,22 +16,27 @@ export interface Dots {
   note: string
 }
 
-/** Side by side on one ground. */
+/** Side by side on one ground, one for each game. Bars without labels are always games. */
 export interface Bars {
   kind: 'bars'
   bars: Bar[]
 }
 export interface Bar {
-  /** From 0 to 1. */
+  /** From 0 to 1: the less the result was expected. */
   size: number
-  /** Or down into the ground. */
+  /** For a win, or else down into the ground. */
   up: boolean
   lit: boolean
-  /** Under the bar, on a card. */
-  label?: string
 }
 
-/** A rating from game to game. */
+/** Bars that are not games, so they have labels: over a bar what it comes to, and under it what it is. */
+export interface Chart {
+  kind: 'chart'
+  /** `size` is from 0 to 1, in proportion. */
+  bars: { size: number; lit: boolean; over?: string; under?: string }[]
+}
+
+/** A rating from game to game, each as it was at the time. */
 export interface Line {
   kind: 'line'
   points: LinePoint[]
@@ -45,10 +50,16 @@ export interface Line {
   counts?: 'rating' | 'gain'
 }
 export interface LinePoint {
-  /** Which of the games, from 0. */
+  /** How many of the games were played by then. */
   at: number
   rating: number
   day: string | null
+}
+
+/** The first three places, the best first. */
+export interface Podium {
+  kind: 'podium'
+  steps: { label: string; lit: boolean }[]
 }
 
 /** Games won, one after another. */
@@ -84,30 +95,39 @@ export function gameBars(person: Person, lit: MyGame[]): Bars {
   }
 }
 
-/** The days, each as high as its number of games, with one of them lit. */
-export function dayBars(days: [day: string, games: MyGame[]][], lit: string, label: (day: string) => string): Bars {
-  const most = Math.max(...days.map(([, games]) => games.length))
+/** Places in the first three are steps of the podium. A lower one is shown among everyone's ratings, with the number on their own bar only. */
+export function placeArt(period: Period, places: Place[]): Podium | Chart {
+  const mine = (i: number) => places.find(({ place }) => place === i + 1)
+  if (places.some(({ place }) => place <= period.podium.length))
+    return { kind: 'podium', steps: period.podium.map((label, i) => ({ label, lit: !!mine(i) })) }
   return {
-    kind: 'bars',
-    bars: [...days].sort(([a], [b]) => a.localeCompare(b))
-      .map(([day, games]) => ({ size: games.length / most, up: true, lit: day === lit, label: label(day) })),
+    kind: 'chart',
+    bars: period.ratings.map((rating, i) => ({ size: Math.max(0, rating / period.ratings[0]), lit: !!mine(i), over: mine(i) && `${Math.round(rating)}` })),
   }
 }
 
-/** Everyone's rating, the best first and without names, with some places lit. */
-export function placeBars(ratings: number[], places: number[]): Bars {
-  const low = ratings.at(-1)!
-  const span = Math.max(ratings[0] - low, 1)
-  return { kind: 'bars', bars: ratings.map((rating, i) => ({ size: 0.1 + 0.9 * ((rating - low) / span), up: true, lit: places.includes(i + 1) })) }
+/** How many games on each day, in the order played, with one of them lit. */
+export function daysChart(days: [day: string, games: MyGame[]][], lit: string): Chart {
+  const most = Math.max(...days.map(([, games]) => games.length))
+  return {
+    kind: 'chart',
+    bars: [...days].sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, { length }]) => ({ size: length / most, lit: day === lit, over: `${length}`, under: dayName(day, 'short') })),
+  }
 }
 
 export function listOf(games: MyGame[]): List {
   return { kind: 'list', wins: games.map(({ labels }, i) => ({ partner: labels.partner, beat: labels.against, so: count(i + 1, 'game') })) }
 }
 
+/** From before the first of `games` to after each of them, where `all` are the games of the whole drawing. */
 const pointsOf = (all: MyGame[], games: MyGame[]): LinePoint[] => {
   const at = new Map(all.map((game, i) => [game.id, i]))
-  return games.map(({ id, rating, day }) => ({ at: at.get(id)!, rating, day }))
+  const [first] = games
+  return [
+    { at: at.get(first.id)!, rating: first.before, day: null },
+    ...games.map(({ id, rating, day }) => ({ at: at.get(id)! + 1, rating, day })),
+  ]
 }
 
 /** The games of each way they played besides the usual one, the most played first. */
@@ -121,8 +141,7 @@ export const fewAs = (person: Person) => otherWays(person).filter((games) => gam
 
 /** The rating of a person's usual self, and with it that of the way they played most besides. */
 export function ratingLine(person: Person, period: Period, counts?: Line['counts']): Line {
-  // Over all the years, the line is about those and not about how they played.
-  const second = period.allTime ? undefined : otherWays(person).find((games) => games.length >= SECOND_LINE)
+  const second = otherWays(person).find((games) => games.length >= SECOND_LINE)
   const games = second ? person.games : person.usual
   return {
     kind: 'line',

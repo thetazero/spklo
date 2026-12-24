@@ -17,9 +17,10 @@ export function DotsDrawing({ lit, note }: Dots) {
   )
 }
 
-const ROWS = 5
+/** A longer list has the first five, and says how many more there are. Up to six, that would take as much room as the last. */
+const ALL = 6, FIRST = 5
 
-/** `shown` of the wins so far: each slides in under the one before, and the last few stay. */
+/** `shown` of the wins so far, from the first: each slides in under the one before. */
 export function ListDrawing({ wins, shown }: Pick<List, 'wins'> & { shown: number }) {
   // Each win is one line; where a name is too long for that all of them are two, and then smaller.
   const box = useRef<HTMLDivElement>(null)
@@ -35,17 +36,19 @@ export function ListDrawing({ wins, shown }: Pick<List, 'wins'> & { shown: numbe
     return () => window.removeEventListener('resize', fit)
   }, [])
 
-  const gone = Math.max(0, shown - ROWS)
+  const rows = wins.length > ALL ? wins.slice(0, FIRST) : wins
+  const more = shown - rows.length
   return (
-    <div ref={box} className="list" style={{ height: `calc(${Math.min(wins.length, ROWS)} * var(--row))` }}>
-      <ol style={{ transform: `translateY(calc(${-gone} * var(--row)))` }}>
-        {wins.map(({ partner, beat }, i) => (
-          <li key={i} className={i >= shown ? 'list-next' : i < gone ? 'list-gone' : undefined}>
+    <div ref={box} className="list">
+      <ol>
+        {rows.map(({ partner, beat }, i) => (
+          <li key={i} className={i >= shown ? 'list-next' : undefined}>
             <span className="text-muted">with {partner}</span>{' '}
             <span>beat {beat.join(' + ')}</span>
           </li>
         ))}
       </ol>
+      {wins.length > rows.length && <p className={`mt-1 text-muted ${more > 1 ? '' : 'list-wait'}`}>and {more} more</p>}
     </div>
   )
 }
