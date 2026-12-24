@@ -4,7 +4,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { PlayedMatch } from '../data/load'
+import { MatchesPage } from '../pages/Matches'
 import { DayPage } from './DayPage'
+import { LatestDay } from './RecapLink'
 
 const DAY = '2026-12-23'
 const match = (played: string | null, win: string[], lose: string[], chance = 0.6): PlayedMatch => ({
@@ -89,4 +91,13 @@ it('says when a day has no matches', () => {
   open('/day/2026-12-21')
   expect(page.textContent).toContain('No matches recorded for that day.')
   expect([...page.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/day/2026-12-20', '/day/2026-12-23'])
+})
+
+it('is reached from the first page and from every day in Matches', () => {
+  const links = () => [...page.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+  act(() => root.render(<MemoryRouter><LatestDay matches={matches} /></MemoryRouter>))
+  expect(links()).toEqual([`/day/${DAY}`])
+  expect(page.textContent).toContain('3 matches')
+  act(() => root.render(<MemoryRouter><MatchesPage matches={matches} /></MemoryRouter>))
+  expect(links()).toEqual([`/day/${DAY}`, '/day/2026-12-20'])
 })

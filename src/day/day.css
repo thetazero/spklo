@@ -1,33 +1,10 @@
-/* The card's own colours, so it sits on any page. Swap them for the site's if it has its own light and dark. */
-.day {
-  --day-surface: #ffffff;
-  --day-ink: #18181b;
-  --day-soft: #62626b;
-  --day-line: #e4e4e7;
-  --day-up: #17693a;
-  --day-down: #b42318;
-  background: var(--day-surface);
-  color: var(--day-ink);
-  font-variant-numeric: tabular-nums;
-}
-@media (prefers-color-scheme: dark) {
-  .day {
-    --day-surface: #1b1b1f;
-    --day-ink: #f4f4f5;
-    --day-soft: #a3a3ad;
-    --day-line: #34343a;
-    --day-up: #7cc596;
-    --day-down: #f0968c;
-  }
-}
-
 /* Every row is placed by its rank alone, so a new rank is a slide and never a new layout. */
 .day-row {
   position: absolute;
   inset: 0 0 auto;
   height: var(--day-row);
   transform: translateY(calc(var(--rank) * var(--day-row)));
-  background: var(--day-surface);
+  background: var(--color-page);
   transition: transform var(--day-move) cubic-bezier(0.3, 0, 0.1, 1);
 }
 .day-row > * {

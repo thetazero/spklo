@@ -28,6 +28,6 @@ export function Change({ value, ms }: { value: number; ms: number }) {
     return () => cancelAnimationFrame(frame)
   }, [value, ms])
 
-  const color = Math.round(value) > 0 ? 'var(--day-up)' : Math.round(value) < 0 ? 'var(--day-down)' : 'var(--day-soft)'
-  return <span ref={ref} style={{ color }}>{format(value)}</span>
+  const color = Math.round(value) > 0 ? 'text-up' : Math.round(value) < 0 ? 'text-down' : 'text-muted'
+  return <span ref={ref} className={color}>{format(value)}</span>
 }

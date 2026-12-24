@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { Page } from '../components/Page'
 import { formatDay } from '../data/day'
 import type { PlayedMatch } from '../data/load'
 import { DayCard } from './DayCard'
@@ -14,18 +15,18 @@ export function DayPage({ matches }: { matches: PlayedMatch[] }) {
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
   return (
-    <div>
+    <Page title={day ? formatDay(day) : 'Days'} intro={summary ? `${summary.matches.length} ${summary.matches.length === 1 ? 'match' : 'matches'}` : undefined}>
       {day && summary
         ? <DayCard key={day} day={day} summary={summary} still={still} />
-        : <p className="py-8 text-center">No matches {day ? 'recorded for that day' : 'have a date yet'}.</p>}
-      <nav aria-label="Other days" className="mx-auto flex max-w-md justify-between px-4 text-sm">
+        : <p className="px-4 text-muted md:px-0">No matches {day ? 'recorded for that day' : 'have a date yet'}.</p>}
+      <nav aria-label="Other days" className="mt-2 flex max-w-md justify-between px-4 text-sm md:px-0">
         {earlier ? <DayLink day={earlier} /> : <span />}
         {later && <DayLink day={later} />}
       </nav>
-    </div>
+    </Page>
   )
 }
 
 function DayLink({ day }: { day: string }) {
-  return <Link to={`/day/${day}`} className="flex min-h-11 items-center underline underline-offset-4">{formatDay(day)}</Link>
+  return <Link to={`/day/${day}`} className="flex min-h-11 items-center font-medium text-accent">{formatDay(day)}</Link>
 }

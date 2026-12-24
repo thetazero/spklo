@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button } from '../components/Button'
 import { formatDay } from '../data/day'
 
 export function ShareButton({ day }: { day: string }) {
@@ -24,8 +25,8 @@ export function ShareButton({ day }: { day: string }) {
 
   return (
     <span className="flex items-center gap-3">
-      <span role="status" className="text-sm text-(--day-soft)">{said}</span>
-      <button className="min-h-11 pl-4 font-medium" onClick={share}>Share</button>
+      <span role="status" className="text-sm text-muted">{said}</span>
+      <Button onClick={share}>Share</Button>
     </span>
   )
 }

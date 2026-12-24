@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { formatDay } from '../data/day'
+import { Button } from '../components/Button'
 import type { PlayerName } from '../engine/types'
 import { Change } from './Change'
 import { ShareButton } from './ShareButton'
@@ -8,7 +8,6 @@ import './day.css'
 
 const OPENING_MS = 900
 const both = (names: Iterable<PlayerName>) => [...names].join(' + ')
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** About nine seconds of matches: a short day isn't dragged out, and a long one stays readable. */
 const matchMs = (matches: number) => Math.min(1300, Math.max(500, 9000 / matches))
@@ -43,21 +42,16 @@ export function DayCard({ day, summary, still }: DayCardProps) {
 
   return (
     <article
-      className="day mx-auto max-w-md rounded-xl px-4 pt-4 pb-2"
+      className="max-w-md px-4 md:px-0"
       style={{ '--day-move': `${move}ms`, '--day-row': `${rowHeight}px` } as CSSProperties}
     >
-      <header className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold"><time dateTime={day}>{formatDay(day)}</time></h2>
-        <p className="shrink-0 text-sm text-(--day-soft)">{count(matches.length, 'match', 'matches')}</p>
-      </header>
-
       {/* What stood out is laid out from the start, unseen, so the table never moves. */}
-      <div className="mt-3 grid min-h-24 items-center">
+      <div className="grid min-h-24 items-center">
         <div className="col-start-1 row-start-1" aria-hidden={over}>
           {step === 0 && <p className="day-in">{table.map((row) => row.name).join(', ')}</p>}
           {match && (
             <div key={step} className="day-in">
-              <p className="text-xs text-(--day-soft)">Match {step} of {matches.length}</p>
+              <p className="text-xs text-muted">Match {step} of {matches.length}</p>
               <div className="mt-1 grid grid-cols-2 gap-3">
                 <Team label="Won" names={match.winTeam} won />
                 <Team label="Lost" names={match.loseTeam} />
@@ -68,7 +62,7 @@ export function DayCard({ day, summary, still }: DayCardProps) {
         <Highlights summary={summary} shown={over} still={still} />
       </div>
 
-      <div className="mt-3 flex items-baseline border-b border-(--day-line) pb-1 text-xs text-(--day-soft)">
+      <div className="mt-3 flex items-baseline border-b border-line pb-1 text-xs text-muted">
         <span className="flex-1">Player</span>
         <span className="w-14 text-right">Won-lost</span>
         <span className="w-18 text-right">Rating +/-</span>
@@ -82,7 +76,7 @@ export function DayCard({ day, summary, still }: DayCardProps) {
           return (
             <li
               key={name}
-              className="day-row flex items-center border-b border-(--day-line)"
+              className="day-row flex items-center border-b border-line"
               style={{ '--rank': rank, zIndex: match?.winTeam.has(name) ? 1 : 0 } as CSSProperties}
               data-out={out || undefined}
             >
@@ -94,10 +88,10 @@ export function DayCard({ day, summary, still }: DayCardProps) {
         })}
       </ol>
 
-      <footer className="mt-1 flex justify-between">
+      <footer className="mt-3 flex justify-between">
         {over
-          ? still ? <span /> : <button className="min-h-11 pr-4 font-medium" onClick={() => setStep(0)}>Replay</button>
-          : <button className="min-h-11 pr-4 font-medium" onClick={() => setStep(end)}>Skip to the end</button>}
+          ? still ? <span /> : <Button onClick={() => setStep(0)}>Replay</Button>
+          : <Button onClick={() => setStep(end)}>Skip to the end</Button>}
         <ShareButton day={day} />
       </footer>
     </article>
@@ -106,8 +100,8 @@ export function DayCard({ day, summary, still }: DayCardProps) {
 
 function Team({ label, names, won = false }: { label: string; names: Set<PlayerName>; won?: boolean }) {
   return (
-    <div className={won ? 'min-w-0 font-semibold' : 'min-w-0 text-(--day-soft)'}>
-      <p className="text-xs font-normal text-(--day-soft)">{label}</p>
+    <div className={won ? 'min-w-0 font-semibold' : 'min-w-0 text-muted'}>
+      <p className="text-xs font-normal text-muted">{label}</p>
       {[...names].map((name) => <p key={name} className="text-lg leading-6 break-words">{name}</p>)}
     </div>
   )
@@ -129,7 +123,7 @@ function Highlights({ summary, shown, still }: { summary: DaySummary; shown: boo
           className={shown && !still ? 'day-in grid grid-cols-[6.5rem_1fr]' : 'grid grid-cols-[6.5rem_1fr]'}
           style={{ animationDelay: `${i * 120}ms` }}
         >
-          <dt className="text-(--day-soft)">{label}</dt>
+          <dt className="text-muted">{label}</dt>
           <dd className="font-medium">{text}</dd>
         </div>
       ))}
