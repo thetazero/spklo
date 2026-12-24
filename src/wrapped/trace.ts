@@ -1,11 +1,20 @@
 export type Point = [x: number, y: number]
 
+/** Where two lines share a plot: all the ratings in it, and which match each of these was, out of how many. */
+export interface Shared {
+  elos: number[]
+  at: number[]
+  matches: number
+}
+
 /** A rating at each match, spaced by match, in a plot 312 wide. */
-export function ratingPoints(elos: number[]): Point[] {
-  const low = Math.min(...elos)
+export function ratingPoints(elos: number[], shared?: Shared): Point[] {
+  const all = shared?.elos ?? elos
+  const low = Math.min(...all)
   // A rating that hardly moved is drawn nearly flat.
-  const span = Math.max(Math.max(...elos) - low, 25)
-  return elos.map((elo, i) => [6 + (i / Math.max(elos.length - 1, 1)) * 300, 138 - ((elo - low) / span) * 106])
+  const span = Math.max(Math.max(...all) - low, 25)
+  const last = Math.max((shared?.matches ?? elos.length) - 1, 1)
+  return elos.map((elo, i) => [6 + ((shared?.at[i] ?? i) / last) * 300, 138 - ((elo - low) / span) * 106])
 }
 
 /** How much of the line through `points` is drawn when it reaches each of them, from 0 to 1. */

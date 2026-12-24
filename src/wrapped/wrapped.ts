@@ -5,7 +5,7 @@ import type { PlayerName } from '../engine/types'
 export const YEAR_MIN = 10
 /** Or enough up to the end of it, with at least one this year, for a shorter one. */
 export const ALL_TIME_MIN = 30
-/** Matches left-handed or injured in a year before there is a card about them. */
+/** Matches left-handed or injured in a year before their rating is worth a line. */
 const VARIANT_MIN = 5
 /** Years since their first before there is a card about all of them. */
 const ALL_TIME_YEARS = 2
@@ -45,6 +45,8 @@ export interface PlayerWrapped {
   /** Who they faced most. */
   opponent: Named | null
   upset: Upset | null
+  /** Wins in which they were the less likely side. */
+  underdogWins: number
   /** Their longest run of wins, the latest if there are several. */
   streak: PlayedMatch[]
   /** Matches played left-handed. */
@@ -58,9 +60,10 @@ export type AllTime = Pick<PlayerWrapped, 'matches' | 'wins' | 'ratings'> & { si
 export interface Variant {
   name: PlayerName
   how: 'left' | 'injured'
-  matches: number
-  wins: number
   ratings: PlayerWrapped['ratings']
+  /** Which of all their matches of the year each of these was, and each of those the usual way: the first is 0. */
+  at: number[]
+  usualAt: number[]
 }
 
 const over = (tally: Tally) => tally.wins - tally.expected
@@ -186,6 +189,7 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
     toughest: toughest && over(toughest) <= -RIVAL_GAP ? toughest : null,
     opponent: opponents.first((tally) => -tally.matches),
     upset: biggestUpset(wins),
+    underdogWins: wins.filter((match) => match.expectedWinProbability < 0.5).length,
     streak,
     left,
   }
@@ -216,24 +220,32 @@ export function allTime(all: PlayedMatch[], name: PlayerName, year: string): All
   return ratings.length > 1 ? { since, matches, wins, ratings } : null
 }
 
+/** Where someone is by matches played in the year, however they were playing. */
+export function placeByGames(all: PlayedMatch[], name: PlayerName, year: string): number {
+  const counts = countPeople(inYear(all, year), everyone(all))
+  return 1 + [...counts.values()].filter((matches) => matches > (counts.get(name) ?? 0)).length
+}
+
 /** The other way they played most in the year, if that was often enough to say how good they are at it. */
 export function mainVariant(all: PlayedMatch[], name: PlayerName, year: string): Variant | null {
   const known = everyone(all)
-  const matches = inYear(all, year)
+  const played = inYear(all, year).map((match) => ({ match, as: [...match.winTeam, ...match.loseTeam] }))
+    .filter(({ as }) => as.some((player) => person(player, known) === name))
+  const numbersAs = (one: PlayerName) => played.flatMap(({ as }, i) => (as.includes(one) ? i : []))
   return [...known]
     .filter((other) => other !== name && person(other, known) === name)
     .map((other): Variant => {
-      const played = matches.filter((match) => match.winTeam.has(other) || match.loseTeam.has(other))
+      const at = numbersAs(other)
       return {
         name: other,
         how: other.endsWith('Left') ? 'left' : 'injured',
-        matches: played.length,
-        wins: played.filter((match) => match.winTeam.has(other)).length,
-        ratings: played.map((match) => ratingIn(match, other)),
+        ratings: at.map((i) => ratingIn(played[i].match, other)),
+        at,
+        usualAt: numbersAs(name),
       }
     })
-    .filter((variant) => variant.matches >= VARIANT_MIN)
-    .sort((a, b) => b.matches - a.matches)[0] ?? null
+    .filter((variant) => variant.at.length >= VARIANT_MIN)
+    .sort((a, b) => b.at.length - a.at.length)[0] ?? null
 }
 
 /** Every game of the group's year, in the order played: whether this person was in it. */

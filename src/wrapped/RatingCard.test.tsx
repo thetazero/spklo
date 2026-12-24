@@ -108,3 +108,40 @@ it('is finished from the start with reduced motion', () => {
   expect(vi.getTimerCount()).toBe(0)
   act(() => root.unmount())
 })
+
+const lefty = {
+  name: 'AnnLeft', how: 'left' as const, place: '8th', ratings: [400, 410].map((elo) => ({ day: '2026-01-02', elo })), at: [2, 3], usualAt: [0, 1],
+}
+const folded = <RatingCard year="2026" place="5th" ratings={[520, 540].map((elo) => ({ day: '2026-01-01', elo }))} variant={lefty} />
+
+it('draws the left-handed line once the usual one is there, and the number stays with the usual one', () => {
+  act(() => root.render(folded))
+  const lines = () => [...page.querySelectorAll('path')].map((line) => Number(line.getAttribute('stroke-dashoffset')))
+  let both = 0
+  for (let i = 0; i < 400 && vi.getTimerCount(); i++) {
+    act(() => { vi.advanceTimersToNextFrame() })
+    if (lines().length < 2) continue
+    both += 1
+    expect(lines()[0]).toBe(0)
+    expect(number()).toBe(540)
+    if (lines()[1] > 0) expect(hidden()).toEqual(['410 left-handed', "Left-handed, you're 8th overall."])
+  }
+  expect(both).toBeGreaterThan(20)
+  expect(lines()).toEqual([0, 0])
+  expect(hidden()).toEqual([])
+  // The usual line holds to the last match, which was left-handed.
+  const [usual, left] = [...page.querySelectorAll('path')].map((line) => line.getAttribute('d')!)
+  expect(usual).toMatch(/L306\.00 32\.00$/)
+  expect(usual.split('L')).toHaveLength(3)
+  expect(left).toMatch(/^M206\.00 138\.00L306\.00/)
+  act(() => root.unmount())
+})
+
+it('has both lines from the start with reduced motion', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  act(() => root.render(folded))
+  expect(page.querySelectorAll('path')).toHaveLength(2)
+  expect(hidden()).toEqual([])
+  expect(vi.getTimerCount()).toBe(0)
+  act(() => root.unmount())
+})

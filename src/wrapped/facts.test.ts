@@ -12,7 +12,7 @@ const games = Array.from({ length: 6 }, () => match(['Ann', 'Bob'], ['Cat', 'Dan
 const upset = { match: games[0], chance: 0.184 }
 const year = (from: number, to: number, more: Partial<PlayerWrapped> = {}) => ({
   name: 'Ann', matches: 12, wins: 6, days: 3, played: games, left: 0, partner: named('Bob'), toughest: named('Cat'), opponent: named('Dan'),
-  upset, streak: games, ratings: [{ day: '2026-01-01', elo: from }, { day: '2026-01-02', elo: to }], ...more,
+  upset, underdogWins: 2, streak: games, ratings: [{ day: '2026-01-01', elo: from }, { day: '2026-01-02', elo: to }], ...more,
 }) as PlayerWrapped
 const said = (wrapped: PlayerWrapped, rank: Rank | null, ever?: PlayerWrapped, matches = games) =>
   factsOf(ending(wrapped, rank), wrapped, matches, matches, rank, ever).map(({ label, value }) => `${label}: ${value}`)
@@ -25,7 +25,11 @@ it('has four, and leaves out what the headline says', () => {
   expect(said(year(600, 600), { place: 2, elo: 700.4 })).toEqual(['Games: 12', ...rest, 'Rating: 700'])
   // A climb says both.
   expect(said(year(600, 650), { place: 5, elo: 650 })).toEqual(['Games: 12', ...rest, 'Longest streak: 6 wins'])
-  expect(said(year(600, 650, { streak: games.slice(0, 2) }), null)).toEqual(['Games: 12', ...rest, 'Biggest upset: 18% chance'])
+  expect(said(year(600, 650, { streak: games.slice(0, 2) }), null)).toEqual(['Games: 12', ...rest, 'Days: 3'])
+  // A chance says nothing without its story, but wins as the underdog do, for someone without a place.
+  const often = { streak: games.slice(0, 2), underdogWins: 3 }
+  expect(said(year(600, 600, often), { place: 11, elo: 600 })).toEqual(['Games: 12', ...rest, 'Underdog wins: 3'])
+  expect(said(year(600, 600, often), { place: 10, elo: 600 }).join()).not.toContain('Underdog')
   // The games.
   expect(said(year(600, 600, { upset: null, streak: games.slice(0, 4) }), null)).toEqual([...rest, 'Longest streak: 4 wins', 'Days: 3'])
 })

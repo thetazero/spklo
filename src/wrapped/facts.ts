@@ -1,5 +1,6 @@
 import type { PlayedMatch } from '../data/load'
 import { mostWith, partnersOf } from './bars'
+import { wasUnderdog } from './chapters'
 import { count } from './count'
 import { topPlace, type Ending, type Rank } from './headline'
 import { rival, type PlayerWrapped } from './wrapped'
@@ -19,7 +20,7 @@ const STREAK_MIN = 3
 export function factsOf(
   { kind }: Ending, wrapped: PlayerWrapped, matches: PlayedMatch[], all: PlayedMatch[], rank: Rank | null, ever?: PlayerWrapped,
 ): Fact[] {
-  const { name, matches: games, streak, upset, days } = ever ?? wrapped
+  const { name, matches: games, streak, days } = ever ?? wrapped
   const label = (text: string) => (ever ? `${text}, all-time` : text)
   const teammates = partnersOf(matches, all, name)
   const partners = mostWith(teammates)
@@ -32,7 +33,7 @@ export function factsOf(
     faced && { label: label(faced.tough ? 'Toughest opponent' : 'Faced most'), value: faced.who.name },
     kind !== 'climb' && kind !== 'rise' && rank && place && { label: 'Rating', value: `${Math.round(rank.elo)}${kind === 'place' ? '' : `, ${place}`}` },
     kind !== 'streak' && streak.length >= STREAK_MIN && { label: label('Longest streak'), value: count(streak.length, 'win', 'wins') },
-    kind !== 'upset' && upset && { label: label('Biggest upset'), value: `${Math.max(1, Math.round(upset.chance * 100))}% chance` },
+    !ever && wasUnderdog(wrapped, rank) && { label: 'Underdog wins', value: `${wrapped.underdogWins}` },
     days > 1 && { label: label('Days'), value: `${days}` },
     new Set(teammates).size > 1 && { label: label('Teammates'), value: `${new Set(teammates).size}` },
   ]

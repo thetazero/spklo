@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { PlayedMatch } from '../data/load'
-import { allTime, groupGames, latestWrappedYear, mainVariant, personOf, wrapPlayer, wrappedPeople } from './wrapped'
+import { allTime, groupGames, latestWrappedYear, mainVariant, personOf, placeByGames, wrapPlayer, wrappedPeople } from './wrapped'
 
 const match = (played: string | null, win: string[], lose: string[], chance = 0.5): PlayedMatch => ({
   played,
@@ -74,10 +74,10 @@ it('says how someone did left-handed or injured, from 5 matches in the year', ()
     match('2026-01-02', ['Cat', 'Ann'], ['Bob', 'Dan']),
   ]
   expect(mainVariant(matches, 'Ann', '2026')).toBeNull()
-  expect(mainVariant(matches, 'Cat', '2026')).toMatchObject({ name: 'CrippleCat', how: 'injured', matches: 5, wins: 1 })
+  expect(mainVariant(matches, 'Cat', '2026')).toMatchObject({ name: 'CrippleCat', how: 'injured', at: [0, 1, 2, 3, 4], usualAt: [5] })
   const more = [...matches, match('2026-01-03', ['Bob', 'Dan'], ['AnnLeft', 'Cat'])]
   const left = mainVariant(more, 'Ann', '2026')!
-  expect(left).toMatchObject({ name: 'AnnLeft', how: 'left', matches: 5, wins: 4 })
+  expect(left).toMatchObject({ name: 'AnnLeft', how: 'left', at: [0, 1, 2, 3, 6], usualAt: [4, 5] })
   expect(left.ratings.map(({ day }) => day)).toEqual([...times(4, () => '2026-01-01'), '2026-01-03'])
 })
 
@@ -134,4 +134,26 @@ it('has everything since the first game for those who began two calendar years b
   expect(allTime(matches, 'Ann', '2024')).toBeNull()
   // A game of the year after changes nothing.
   expect(allTime([...matches, match('2027-01-01', ['Ann', 'Bob'], ['Cat', 'Dan'])], 'Ann', '2026')).toEqual(ann)
+})
+
+it('ranks people by games in the year, however they were playing', () => {
+  const matches = [
+    ...times(3, () => match('2025-01-01', ['Eve', 'Bob'], ['Cat', 'Dan'])),
+    ...times(2, () => match('2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan'])),
+    match('2026-01-02', ['AnnLeft', 'Bob'], ['Eve', 'Dan']),
+    match('2026-01-03', ['Ann', 'Cat'], ['Eve', 'Fay']),
+  ]
+  // Ann 4, Bob, Cat and Dan 3 each, Eve 2, Fay 1.
+  expect(['Ann', 'Bob', 'Cat', 'Dan', 'Eve', 'Fay'].map((name) => placeByGames(matches, name, '2026'))).toEqual([1, 2, 2, 2, 5, 6])
+})
+
+it('counts the wins of the less likely side', () => {
+  const matches = [
+    match('2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan'], 0.49),
+    match('2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan'], 0.5),
+    match('2026-01-01', ['Cat', 'Dan'], ['Ann', 'Bob'], 0.3),
+    match('2026-01-01', ['AnnLeft', 'Bob'], ['Cat', 'Dan'], 0.2),
+  ]
+  expect(wrapPlayer(matches, 'Ann', '2026')!.underdogWins).toBe(1)
+  expect(wrapPlayer(matches, 'Cat', '2026')!.underdogWins).toBe(1)
 })

@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { count } from './count'
+import { count, ordinal } from './count'
 import { ems } from './text'
 import type { Named, Upset } from './wrapped'
 
@@ -8,13 +8,13 @@ import type { Named, Upset } from './wrapped'
  * where there is a picture under it, and with `words`, where it has the card to itself, each word on its own.
  */
 export function Card({ label, big, text = `${big}`, words = false, children }: {
-  label: string; big: ReactNode; text?: string; words?: boolean; children?: ReactNode
+  label?: string; big: ReactNode; text?: string; words?: boolean; children?: ReactNode
 }) {
   const lines = words ? text.split(' ') : [text]
   const width = Math.max(...lines.map((line) => ems(line, 700)))
   return (
     <>
-      <p className="wrapped-in text-lg text-muted">{label}</p>
+      {label && <p className="wrapped-in text-lg text-muted">{label}</p>}
       <div className={`wrapped-in wrapped-big ${words ? 'wrapped-words' : ''}`} style={{ '--ems': width } as CSSProperties}>
         <p>{words ? lines.map((line, i) => <span key={i} className="block">{i > 0 && ' '}{line}</span>) : big}</p>
       </div>
@@ -48,20 +48,35 @@ export function UpsetCard({ name, upset: { match, chance } }: { name: string; up
   )
 }
 
-/** The group's games in the order played, one dot each, with the player's own lit. */
-export function GroupCard({ games, year }: { games: boolean[]; year: string }) {
-  const own = games.filter(Boolean).length
+/** The most games of anyone, down to this place, is worth saying. */
+const MOST = 5
+
+/** Their games of the year, among all of the group's in the order played: one dot each, with theirs lit. */
+export function StartCard({ label, group, place, days, left }: {
+  label: string; group: boolean[]; place: number; days: number; left: number
+}) {
+  const own = group.filter(Boolean).length
   // No taller than two thirds of its width, however many games there are, so that the card never scrolls.
-  const perRow = Math.max(15, Math.ceil(Math.sqrt(games.length * 1.5)))
+  const perRow = Math.max(15, Math.ceil(Math.sqrt(group.length * 1.5)))
   return (
-    <Card label={`In ${year} the group played`} big={count(games.length, 'game', 'games')}>
-      <p>You were in {own === games.length ? 'every one' : own}</p>
-      <svg viewBox={`0 0 ${perRow * 20} ${Math.ceil(games.length / perRow) * 20}`} className="mt-5 w-full" aria-hidden="true">
-        {games.map((mine, i) => (
+    <Card label={label} big={count(own, 'game', 'games')}>
+      {place <= MOST && <p>The {place > 1 && `${ordinal(place)} `}most of anyone</p>}
+      {own > 1 && <p className={place <= MOST ? 'text-base text-muted' : ''}>{days > 1 ? `Over ${days} days` : 'All in one day'}</p>}
+      {left > 0 && <p className="text-base text-muted">You played {left} of them left-handed.</p>}
+      <svg viewBox={`0 0 ${perRow * 20} ${Math.ceil(group.length / perRow) * 20}`} className="mt-5 w-full" aria-hidden="true">
+        {group.map((mine, i) => (
           <circle key={i} cx={(i % perRow) * 20 + 10} cy={Math.floor(i / perRow) * 20 + 10} r="6.5"
             fill={mine ? 'var(--color-fg)' : 'var(--color-line)'} />
         ))}
       </svg>
+      <p className="mt-2 text-base text-muted">The group played {group.length}</p>
     </Card>
   )
+}
+
+/** Wins that the ratings gave to the other side. */
+export function UnderdogCard({ wins, all }: { wins: number; all: boolean }) {
+  return all
+    ? <Card words big={count(wins, 'win', 'wins')}><p>You were the underdog in all of them.</p></Card>
+    : <Card words big={count(wins, 'time', 'times')}><p className="text-balance">you won a game you were supposed to lose.</p></Card>
 }

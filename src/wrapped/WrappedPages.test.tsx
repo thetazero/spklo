@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { PlayedMatch } from '../data/load'
 import { createEngine } from '../engine/main'
-import { UpsetCard } from './parts'
+import { StartCard, UnderdogCard, UpsetCard } from './parts'
 import { Poster } from './Poster'
 import { WrappedPage, WrappedPlayerPage } from './WrappedPages'
 
@@ -66,14 +66,11 @@ it('lists who has one', () => {
 it('goes through a year, and left-handed leads to the same one', () => {
   open('/wrapped/2026/player/AnnLeft')
   const seen = through()
-  // 5 left-handed games are a card of their own, so the first says nothing of them.
-  expect(seen[0]).toMatch(/11 gamesOver 2 days(?!You)/)
-  const left = seen.findIndex((t) => t.includes("Left-handed, you're"))
-  expect(seen[left]).toMatch(/Left-handed, you're\dth overall\d+ usual\d+ left-handed(\d+ apart)?Won 0 of 5/)
-  expect(seen[left - 1]).toContain('Your rating over 2026')
+  // 5 left-handed games are on the rating's card, so the first says nothing of them.
+  expect(seen[0]).toMatch(/11 gamesThe 3rd most of anyoneOver 2 daysThe group played 12$/)
+  expect(seen.at(-2)).toMatch(/Your rating over 2026.*\d+ left-handedLeft-handed, you're \dth overall\.$/)
   expect(seen[1]).toContain('You teamed up most withBob11 games')
   expect(seen.some((t) => t.includes('Your toughest opponentCatYou won 6 of 11.Going by the ratings, it should have been '))).toBe(true)
-  expect(seen.at(-2)).toContain('In 2026 the group played12 gamesYou were in 11')
   expect(seen.at(-1)).toContain('Share')
   // Beside the card: to its left goes back, to its right goes on.
   const story = page.querySelector<HTMLElement>('[role=dialog]')!
@@ -145,24 +142,21 @@ it('compares someone injured for a day', () => {
   expect(ann[0]).not.toContain('left-handed')
   while (!text().includes("Injured, you're")) press('ArrowLeft')
   const plot = page.querySelector('[role=dialog] svg[role=img]')!
-  expect(plot.getAttribute('aria-label')).toMatch(/^Rated \d+ usually and \d+ injured, \d+ apart$/)
-  // One day is a dot, beside the one line of the usual rating.
-  expect(plot.querySelectorAll('.wrapped-line')).toHaveLength(1)
-  expect(plot.querySelectorAll('circle')).toHaveLength(1)
+  expect(plot.getAttribute('aria-label')).toMatch(/, now \d+, and \d+ injured$/)
 })
 
 it('mentions a few left-handed games only on the first card', () => {
   open('/wrapped/2026/player/Dan', one.engine, played)
   const dan = through()
-  expect(dan[0]).toContain('You played 1 of the games left-handed.')
-  expect(dan.some((t) => t.includes("Left-handed, you're"))).toBe(false)
+  expect(dan[0]).toContain('You played 1 of them left-handed.')
+  expect(dan.slice(1).join()).not.toContain('eft-handed')
 })
 
 it('says so when it was all in one day, and who they faced most when nobody was tough', () => {
   const day = createEngine(Array.from({ length: 10 }, () => ({ winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) })))
   open('/wrapped/2026/player/Ann', day.engine, day.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
   const seen = through()
-  expect(seen[0]).toContain('10 gamesAll in one day')
+  expect(seen[0]).toContain('10 gamesThe most of anyoneAll in one day')
   expect(seen.some((t) => t.includes('You faced mostCatYou won 10 of 10'))).toBe(true)
 })
 
@@ -192,6 +186,26 @@ it('reads the poster of an upset out as sentences', () => {
     .toBe('Ann, spikeball 2026: 18% chance of winning. Ann and Bob beat Cat and Dan. Games: 12.')
 })
 
+it('says where someone is by games down to the 5th, among the dots of the group', () => {
+  const said = (place: number) => {
+    act(() => root.render(<StartCard label="Ann, your 2026" group={[true, false, true]} place={place} days={2} left={0} />))
+    return [...page.querySelectorAll('p')].map((p) => p.textContent).slice(2)
+  }
+  expect(said(1)).toEqual(['The most of anyone', 'Over 2 days', 'The group played 3'])
+  expect(said(5)[0]).toBe('The 5th most of anyone')
+  expect(said(6)).toEqual(['Over 2 days', 'The group played 3'])
+  expect([...page.querySelectorAll('circle')].map((dot) => dot.getAttribute('fill') === 'var(--color-fg)')).toEqual([true, false, true])
+})
+
+it('says how often they won as the underdog, or that it was every time', () => {
+  const said = (all: boolean) => {
+    act(() => root.render(<UnderdogCard wins={4} all={all} />))
+    return page.textContent
+  }
+  expect(said(false)).toBe('4 timesyou won a game you were supposed to lose.')
+  expect(said(true)).toBe('4 winsYou were the underdog in all of them.')
+})
+
 it('says "an" before a number that is read with a vowel', () => {
   const an = Array.from({ length: 44 }, (_, i) => i + 1).filter((n) => upsetCard(n / 100)[0]!.endsWith(' an'))
   expect(an).toEqual([8, 11, 18])
@@ -216,12 +230,12 @@ it('has a card since the first year after the rating, and in place of the all-ti
   const old = through()
   expect(old.filter((t) => t.includes('Since 202131 games31 wins'))).toHaveLength(1)
   expect(old.some((t) => t.includes('All-time31 games') || t.includes('Rated'))).toBe(false)
-  // The group's games are of the year, which follows all of theirs.
-  expect(old.some((t) => t.includes('In 2026 the group played12 games'))).toBe(true)
+  expect(old[0]).toContain('Old, your 2026')
+  expect(old[0]).toContain('The group played 12')
   open('/wrapped/2021/player/Ann', engine, earlier)
   const first = through()
   expect(first.some((t) => t.includes('Since'))).toBe(false)
-  expect(first.some((t) => t.includes('In 2021 the group played30 games'))).toBe(true)
+  expect(first[0]).toContain('The group played 30')
 })
 
 it('has nothing but Close on a card, and labelled buttons to go on and back', () => {
@@ -279,8 +293,8 @@ it('shows a place in the first ten only, on every card', () => {
   expect(eleventh).toContain('Your rating over 2026')
   expect(eleventh).not.toMatch(/overall|1\dth/)
   // Her left-handed place is two behind, with Old between them.
-  expect(all('Ann', 7)).toContain("Left-handed, you're10th overall")
-  expect(all('Ann', 8)).toMatch(/Left-handed, you played5 games.*Won 0 of 5/)
+  expect(all('Ann', 7)).toContain("Left-handed, you're 10th overall.")
+  expect(all('Ann', 8)).toMatch(/\d+ left-handed(?!Left-handed, you're)/)
   expect(all('Old', 9)).toContain('Your rank now10th')
   expect(all('Old', 10)).not.toContain('Your rank now')
 })
