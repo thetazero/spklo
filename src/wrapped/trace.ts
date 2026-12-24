@@ -1,5 +1,13 @@
 export type Point = [x: number, y: number]
 
+/** A rating at each match, spaced by match, in a plot 312 wide. */
+export function ratingPoints(elos: number[]): Point[] {
+  const low = Math.min(...elos)
+  // A rating that hardly moved is drawn nearly flat.
+  const span = Math.max(Math.max(...elos) - low, 25)
+  return elos.map((elo, i) => [6 + (i / Math.max(elos.length - 1, 1)) * 300, 138 - ((elo - low) / span) * 106])
+}
+
 /** How much of the line through `points` is drawn when it reaches each of them, from 0 to 1. */
 export function reached(points: Point[]): number[] {
   let length = 0
