@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest'
-import type { PlayedMatch } from '../data/load'
+import { emptyTable } from '../engine/history'
+import type { Row } from '../engine/types'
 import { factsOf } from './facts'
 import { ending, type Rank } from './headline'
 import type { Named, PlayerWrapped } from './wrapped'
 
-const match = (win: string[], lose: string[]): PlayedMatch => ({
-  played: '2026-01-01', winTeam: new Set(win), loseTeam: new Set(lose), expectedWinProbability: 0.5, beforeElos: {}, eloChanges: new Map(),
+const match = (win: string[], lose: string[]): Row => ({
+  played: '2026-01-01', winTeam: new Set(win), loseTeam: new Set(lose), expectedWinProbability: 0.5, before: emptyTable, after: emptyTable,
 })
 const named = (name: string): Named => ({ name, matches: 6, wins: 3, expected: 4 })
 const games = Array.from({ length: 6 }, () => match(['Ann', 'Bob'], ['Cat', 'Dan']))

@@ -1,21 +1,20 @@
-import type { Match, MatchAnalysis, RatingEngine } from "./types.ts";
+import type { Match, PlayerName, RatingEngine } from "./types.ts";
 
 import { EloEngine, type EloConfig } from "./elo.ts";
+import { History, writeRows } from "./history.ts";
 import { WhrEngine, type WhrConfig } from "./whr.ts";
 
-export type { Match, MatchAnalysis, PlayerName, RatingEngine } from "./types.ts";
+export type { Match, PlayerName, RatingEngine, Row, Table } from "./types.ts";
 export { EloEngine, type EloConfig } from "./elo.ts";
+export { History, changeIn, eloIn, playedIn, writeRows } from "./history.ts";
 export { WhrEngine, type WhrConfig, natToElo, ELO_ORIGIN, ELO_PER_NAT } from "./whr.ts";
-
-/** What the pages type their `engine` prop as. Either model satisfies it. */
-export type Engine = RatingEngine;
 
 export type EngineConfig = EloConfig | WhrConfig;
 
 /**
  * Whole-History Rating. Unlike Elo, it re-fits every player's entire rating
- * curve after each result, so a rating reflects everything that happened
- * before *and* after — see src/engine/whr.ts.
+ * curve after each result, so a rating reflects every match so far, and moves
+ * a little when someone's old teammates play — see src/engine/whr.ts.
  *
  * Tuned with the offline harness (`npm run eval`), which scores every match
  * prequentially and reports both all matches and only those between players
@@ -36,10 +35,9 @@ export const DEFAULT_WHR_CONFIG: WhrConfig = {
     varianceShrink: true,
     // A cap, not a count: the refit after each match stops as soon as it stops
     // moving. Leaving it half-converged makes each later refit finish digesting
-    // *earlier* matches, and that movement then shows up in the next match's
-    // `eloChanges` as if the match had caused it.
+    // *earlier* matches, and that movement then shows up in the next row
+    // of the table as if its match had caused it.
     incrementalSweeps: 100,
-    finalSweeps: 100,
 };
 
 /**
@@ -60,22 +58,12 @@ export function createRatingEngine(config: EngineConfig = DEFAULT_ENGINE_CONFIG)
     return config.model === "whr" ? new WhrEngine(config) : new EloEngine(config);
 }
 
-export interface EngineAndMatches {
-    engine: Engine;
-    analyzedMatches: MatchAnalysis[];
-}
+/** The chance the first team beats the second if they played next. */
+export type Chance = (team: ReadonlySet<PlayerName>, opponents: ReadonlySet<PlayerName>) => number;
 
-/**
- * Feed every match through the model in chronological order. Each analysis
- * records the prediction made *before* that match's result was known, so the
- * Stats page is scoring genuine out-of-sample predictions.
- */
-export function createEngine(
-    matches: Match[],
-    config: EngineConfig = DEFAULT_ENGINE_CONFIG,
-): EngineAndMatches {
+/** The whole history of these matches, which are in the order played, and what it says of the next one. */
+export function rate(matches: Match[], config: EngineConfig = DEFAULT_ENGINE_CONFIG): { history: History; chance: Chance } {
     const engine = createRatingEngine(config);
-    const analyzedMatches = matches.map((match) => engine.analyzeMatch(match));
-    engine.finalize();
-    return { engine, analyzedMatches };
+    const history = new History(writeRows(matches, engine));
+    return { history, chance: (team, opponents) => engine.getWinProbability(team, opponents) };
 }

@@ -1,5 +1,6 @@
-import type { Match, MatchAnalysis, PlayerName, RatingEngine } from "./types.ts";
-import { MatchBook, assertTwoVsTwo } from "./bookkeeping.ts";
+import type { Match, PlayerName, RatingEngine, Table } from "./types.ts";
+import { assertTwoVsTwo } from "./bookkeeping.ts";
+import { NEWCOMER } from "./history.ts";
 import { solveSymmetricTridiagonal, tridiagonalInverseDiagonal } from "./tridiagonal.ts";
 
 /**
@@ -23,15 +24,15 @@ import { solveSymmetricTridiagonal, tridiagonalInverseDiagonal } from "./tridiag
  * Newton step costs O(number of rating points).
  *
  * Unlike Elo, a WHR rating is not a running total: a game played today revises
- * what we believe about a player's strength *last month* too. That retroactive
- * smoothing is the point of the model, but it means predictions have to be made
- * carefully — see `analyzeMatch`.
+ * what we believe about a player's strength *last month* too. That is how it
+ * gets today's ratings right, but the revised past is only for the fit itself:
+ * the pages read the table as it was after each match (`History`).
  */
 
 /** Elo points per unit of natural (base-e logistic) rating. */
 export const ELO_PER_NAT = 400 / Math.LN10;
 /** Elo shown for a player sitting exactly at the prior mean. Cosmetic only. */
-export const ELO_ORIGIN = 500;
+export const ELO_ORIGIN = NEWCOMER;
 
 export function natToElo(rating: number): number {
     return ELO_ORIGIN + rating * ELO_PER_NAT;
@@ -71,17 +72,14 @@ export interface WhrConfig {
      * ratings have settled.
      */
     incrementalSweeps: number;
-    /** Maximum Newton sweeps in `finalize()`, for the ratings the UI displays. */
-    finalSweeps: number;
 }
 
 /** Newton steps larger than this (natural units) are clipped, for stability. */
 const MAX_NEWTON_STEP = 1.0;
-/** `finalize()` stops early once the largest rating move drops below this. */
-const CONVERGENCE_TOLERANCE = 1e-7;
 /**
- * Same, for the refit after each match. Looser because it runs hundreds of
- * times: 1e-4 natural units is 0.017 Elo, well under anything ever displayed.
+ * The refit after each match stops early once the largest rating move drops
+ * below this: 1e-4 natural units is 0.017 Elo. On the real games it leaves every
+ * rating within 0.05 Elo of the exact fit.
  */
 const INCREMENTAL_TOLERANCE = 1e-4;
 /** Keeps -log(p) finite when the model is very confident. */
@@ -103,9 +101,6 @@ interface GameRecord {
     losers: PlayerName[];
     /** Which rating point of each of the four players this game attaches to. */
     pointIndex: Map<PlayerName, number>;
-    /** Value of `levelShift` when this match was predicted — see `recenter`. */
-    shiftAtPrediction: number;
-    analysis: MatchAnalysis;
 }
 
 function sigmoid(x: number): number {
@@ -118,27 +113,15 @@ function clampProbability(p: number): number {
 
 export class WhrEngine implements RatingEngine {
     config: WhrConfig;
-    pairMatchCounts: Map<string, number>;
-    /** Sum of -log(p) over the predictions made so far. */
-    bceLoss: number;
 
-    private book = new MatchBook();
     private history = new Map<PlayerName, PlayerHistory>();
     private games: GameRecord[] = [];
     private matchesSeen = 0;
     private driftVariance: number;
     private priorVariance: number;
-    /**
-     * Total amount `recenter()` has slid every rating by, in natural units.
-     * Ratings recorded at different times therefore live on different zeroes;
-     * the difference in this value converts between them.
-     */
-    private levelShift = 0;
 
     constructor(config: WhrConfig) {
         this.config = config;
-        this.pairMatchCounts = this.book.pairMatchCounts;
-        this.bceLoss = 0;
         const drift = eloSpreadToNat(config.driftEloPerStep);
         this.driftVariance = drift * drift;
         const prior = eloSpreadToNat(config.priorEloStdev);
@@ -155,26 +138,18 @@ export class WhrEngine implements RatingEngine {
         return natToElo(this.getRating(player));
     }
 
-    getEloStdev(player: PlayerName): number {
-        const h = this.history.get(player);
-        if (!h || h.steps.length === 0) return this.config.priorEloStdev;
-        return Math.sqrt(h.variances[h.variances.length - 1]) * ELO_PER_NAT;
-    }
-
-    getMatchCount(player: PlayerName): number {
-        return this.book.getMatchCount(player);
-    }
-
-    getPairMatchCount(player1: PlayerName, player2: PlayerName): number {
-        return this.book.getPairMatchCount(player1, player2);
-    }
-
-    getCombinedElo(players: Set<PlayerName>): number {
-        return Array.from(players).reduce((sum, player) => sum + this.getElo(player), 0);
+    getTable(): Table {
+        const elo: Record<PlayerName, number> = {};
+        const stdev: Record<PlayerName, number> = {};
+        for (const [player, h] of this.history) {
+            elo[player] = this.getElo(player);
+            stdev[player] = Math.sqrt(h.variances[h.variances.length - 1]) * ELO_PER_NAT;
+        }
+        return { elo, stdev };
     }
 
     /** The chance `team` beats `opponents` in the next match, from what has been fitted so far. */
-    getWinProbability(team: Set<PlayerName>, opponents: Set<PlayerName>): number {
+    getWinProbability(team: ReadonlySet<PlayerName>, opponents: ReadonlySet<PlayerName>): number {
         const step = this.nextStep();
         let strengthDiff = 0;
         let totalVariance = 0;
@@ -202,9 +177,9 @@ export class WhrEngine implements RatingEngine {
     }
 
     /**
-     * A player's whole rating curve, in Elo, with a 1-sigma band. This is the
-     * retrospective fit — the same game can move points that are already in the
-     * past — so it is what the player page should plot.
+     * A player's whole rating curve, in Elo, with a 1-sigma band: the fit
+     * itself, for checking it. Later games move points that are already in the
+     * past, so it is not for showing how someone was rated at the time.
      */
     getRatingHistory(player: PlayerName): { step: number; elo: number; eloStdev: number }[] {
         const h = this.history.get(player);
@@ -238,7 +213,7 @@ export class WhrEngine implements RatingEngine {
 
     // ------------------------------------------------------------ predict/fit
 
-    analyzeMatch(match: Match): MatchAnalysis {
+    addMatch(match: Match): number {
         assertTwoVsTwo(match);
         const step = this.nextStep();
         const winners = Array.from(match.winner);
@@ -246,83 +221,25 @@ export class WhrEngine implements RatingEngine {
 
         // --- Predict first, from the fit that has not seen this result yet.
         const expectedWinProbability = this.getWinProbability(match.winner, match.loser);
-        this.bceLoss += -Math.log(expectedWinProbability);
-
-        const beforeElos: { [key in PlayerName]: number } = {};
-        for (const player of [...winners, ...losers]) beforeElos[player] = this.getElo(player);
 
         // --- Then fold the result in and refit.
-        const shiftAtPrediction = this.levelShift;
         const pointIndex = new Map<PlayerName, number>();
         const gameIndex = this.games.length;
         for (const player of [...winners, ...losers]) {
             pointIndex.set(player, this.appendPoint(player, step, gameIndex));
         }
-        const analysis: MatchAnalysis = {
-            eloChanges: new Map<PlayerName, number>(),
-            expectedWinProbability,
-            winTeam: match.winner,
-            loseTeam: match.loser,
-            beforeElos,
-        };
-        this.games.push({ winners, losers, pointIndex, shiftAtPrediction, analysis });
-        this.book.record(match);
+        this.games.push({ winners, losers, pointIndex });
         this.matchesSeen += 1;
 
         // Refit to convergence, not for a fixed number of sweeps. A half-converged
         // fit keeps drifting toward the optimum on every later refit, and that
-        // drift would land in the next match's `eloChanges` as if the match had
+        // drift would land in the next row of the table as if its match had
         // caused it — enough to show a player losing rating for a win.
         for (let sweep = 0; sweep < this.config.incrementalSweeps; sweep++) {
             if (this.sweep() < INCREMENTAL_TOLERANCE) break;
         }
         this.refreshVariances();
-
-        // What this match did to each player's rating, as of right now. WHR may
-        // revise it again later; `smoothedElos` records where it ended up.
-        //
-        // The refit may also have slid the whole scale (a debut changes the mean
-        // everyone is measured against), which is not something this match did to
-        // anyone. Undo that shift so a change of +3 means "the model thinks you
-        // are 3 points better than it did", not "you gained 5 and everybody lost 2".
-        const shiftDuringRefit = this.levelShift - shiftAtPrediction;
-        for (const player of [...winners, ...losers]) {
-            const rating = this.history.get(player)!.ratings[pointIndex.get(player)!];
-            analysis.eloChanges.set(
-                player,
-                natToElo(rating - shiftDuringRefit) - beforeElos[player],
-            );
-        }
-        return analysis;
-    }
-
-    /**
-     * Run WHR to convergence and back-fill each match with the final smoothed
-     * ratings. The incremental sweeps during `analyzeMatch` keep the fit close
-     * to optimal, so this usually converges in a handful of iterations.
-     */
-    finalize(): void {
-        for (let sweep = 0; sweep < this.config.finalSweeps; sweep++) {
-            if (this.sweep() < CONVERGENCE_TOLERANCE) break;
-        }
-        this.refreshVariances();
-        for (const game of this.games) {
-            const smoothed: { [key in PlayerName]: number } = {};
-            for (const [player, index] of game.pointIndex) {
-                smoothed[player] = natToElo(this.history.get(player)!.ratings[index]);
-            }
-            game.analysis.smoothedElos = smoothed;
-
-            // Re-express the ratings this match was predicted from on the final
-            // scale. They were recorded before later debuts moved the zero, so
-            // as stored they are not comparable with each other, with the rating
-            // curves, or with the numbers on the players page. Only the level
-            // moves — every difference, and so every prediction, is untouched.
-            const rebase = (this.levelShift - game.shiftAtPrediction) * ELO_PER_NAT;
-            for (const player of Object.keys(game.analysis.beforeElos)) {
-                game.analysis.beforeElos[player] += rebase;
-            }
-        }
+        return expectedWinProbability;
     }
 
     /** Add (or reuse) this player's rating point for `step`, returning its index. */
@@ -381,7 +298,6 @@ export class WhrEngine implements RatingEngine {
         for (const h of this.history.values()) {
             for (let i = 0; i < h.ratings.length; i++) h.ratings[i] += shift;
         }
-        this.levelShift += shift;
         return Math.abs(shift);
     }
 

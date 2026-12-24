@@ -4,8 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { PlayedMatch } from '../data/load'
-import { createEngine } from '../engine/main'
+import { History, rate } from '../engine/main'
 import { UpsetCard } from './parts'
 import { Poster } from './Poster'
 import { WrappedPage, WrappedPlayerPage } from './WrappedPages'
@@ -16,8 +15,12 @@ const games: [string, string[], string[]][] = [
   ...Array.from({ length: 5 }, (): [string, string[], string[]] => ['2026-01-02', ['Cat', 'Dan'], ['AnnLeft', 'Bob']]),
   ['2026-01-03', ['Old', 'Eve'], ['Cat', 'Dan']],
 ]
-const { engine, analyzedMatches } = createEngine(games.map(([, w, l]) => ({ winner: new Set(w), loser: new Set(l) })))
-const matches = analyzedMatches.map((match, i) => ({ ...match, played: games[i][0] }))
+const rated = (games: [string, string[], string[]][]) =>
+  rate(games.map(([played, w, l]) => ({ winner: new Set(w), loser: new Set(l), played }))).history
+const history = rated(games)
+const matches = history.rows
+/** The same, with the matches of 2025 in 2021. */
+const earlier = matches.map((match) => ({ ...match, played: match.played!.replace('2025', '2021') }))
 
 let root: Root
 let page: HTMLElement
@@ -33,13 +36,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const open = (path: string, rated = engine, played: PlayedMatch[] = matches) => act(() => root.render(
+const open = (path: string, shown = history) => act(() => root.render(
   <MemoryRouter key={path} initialEntries={[path]}>
     <main>
       <Routes>
         <Route path="/" element={<p>Home</p>} />
-        <Route path="wrapped/:year" element={<WrappedPage matches={played} />} />
-        <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={rated} matches={played} />} />
+        <Route path="wrapped/:year" element={<WrappedPage matches={shown.rows} />} />
+        <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage history={shown} />} />
       </Routes>
     </main>
   </MemoryRouter>,
@@ -135,11 +138,10 @@ const variantGames: [string, string[], string[]][] = [
   ...Array.from({ length: 5 }, (): [string, string[], string[]] => ['2026-01-02', ['Cat', 'Dan'], ['CrippleAnn', 'BobLeft']]),
   ['2026-01-03', ['Cat', 'DanLeft'], ['Ann', 'Bob']],
 ]
-const one = createEngine(variantGames.map(([, w, l]) => ({ winner: new Set(w), loser: new Set(l) })))
-const played = one.analyzedMatches.map((match, i) => ({ ...match, played: variantGames[i][0] }))
+const one = rated(variantGames)
 
 it('compares someone injured for a day', () => {
-  open('/wrapped/2026/player/CrippleAnn', one.engine, played)
+  open('/wrapped/2026/player/CrippleAnn', one)
   const ann = through()
   expect(ann.join()).not.toContain('Cripple')
   expect(ann[0]).not.toContain('left-handed')
@@ -152,15 +154,15 @@ it('compares someone injured for a day', () => {
 })
 
 it('mentions a few left-handed games only on the first card', () => {
-  open('/wrapped/2026/player/Dan', one.engine, played)
+  open('/wrapped/2026/player/Dan', one)
   const dan = through()
   expect(dan[0]).toContain('You played 1 of the games left-handed.')
   expect(dan.some((t) => t.includes("Left-handed, you're"))).toBe(false)
 })
 
 it('says so when it was all in one day, and who they faced most when nobody was tough', () => {
-  const day = createEngine(Array.from({ length: 10 }, () => ({ winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) })))
-  open('/wrapped/2026/player/Ann', day.engine, day.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
+  const day = rated(Array.from({ length: 10 }, () => ['2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan']]))
+  open('/wrapped/2026/player/Ann', day)
   const seen = through()
   expect(seen[0]).toContain('10 gamesAll in one day')
   expect(seen.some((t) => t.includes('You faced mostCatYou won 10 of 10'))).toBe(true)
@@ -179,9 +181,9 @@ const upsetCard = (chance: number) => {
 
 it('says an upset as a sentence, in order, with the win last', () => {
   expect(upsetCard(0.184)).toEqual(['You and Bob had an', '18% chance', 'of beating Cat\u00a0Short and Dan.', 'You won.'])
-  const strong = Array.from({ length: 10 }, () => ({ winner: new Set(['Cat', 'Dan']), loser: new Set(['Ann', 'Bob']) }))
-  const upset = createEngine([...strong, { winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) }])
-  open('/wrapped/2026/player/Ann', upset.engine, upset.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
+  const strong = Array.from({ length: 10 }, (): [string, string[], string[]] => ['2026-01-01', ['Cat', 'Dan'], ['Ann', 'Bob']])
+  const upset = rated([...strong, ['2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan']]])
+  open('/wrapped/2026/player/Ann', upset)
   expect(through().find((t) => t.includes('You won.'))).toMatch(/You and Bob had an?\d+% chanceof beating Cat and Dan\.You won\.$/)
 })
 
@@ -208,17 +210,16 @@ it('has the win come in after the rest, and at once with reduced motion', () => 
 })
 
 it('has a card since the first year after the rating, and in place of the all-time count of the shorter one', () => {
-  const earlier = matches.map((match) => ({ ...match, played: match.played.replace('2025', '2021') }))
-  open('/wrapped/2026/player/Ann', engine, earlier)
+  open('/wrapped/2026/player/Ann', new History(earlier))
   const ann = through()
   expect(ann[ann.findIndex((t) => t.includes('Your rating over 2026')) + 1]).toContain('Since 202141 games36 wins')
-  open('/wrapped/2026/player/Old', engine, earlier)
+  open('/wrapped/2026/player/Old', new History(earlier))
   const old = through()
   expect(old.filter((t) => t.includes('Since 202131 games31 wins'))).toHaveLength(1)
   expect(old.some((t) => t.includes('All-time31 games') || t.includes('Rated'))).toBe(false)
   // The group's games are of the year, which follows all of theirs.
   expect(old.some((t) => t.includes('In 2026 the group played12 games'))).toBe(true)
-  open('/wrapped/2021/player/Ann', engine, earlier)
+  open('/wrapped/2021/player/Ann', new History(earlier))
   const first = through()
   expect(first.some((t) => t.includes('Since'))).toBe(false)
   expect(first.some((t) => t.includes('In 2021 the group played30 games'))).toBe(true)
@@ -248,16 +249,16 @@ it('has nothing but Close on a card, and labelled buttons to go on and back', ()
 })
 
 it('leaves out the card since the first year when the rating fell by 10 or more, and nobody else loses theirs', () => {
-  const played = matches.map((match) => ({ ...match, played: match.played.replace('2025', '2021') }))
-  const year = played.filter((match) => match.played.startsWith('2026') && (match.winTeam.has('Ann') || match.loseTeam.has('Ann')))
-  const falling = (by: number) => played.map((match) => match === year.at(-1)
-    ? { ...match, smoothedElos: { ...match.smoothedElos, Ann: Math.round(year[0].smoothedElos!.Ann) - by } } : match)
-  open('/wrapped/2026/player/Ann', engine, falling(10))
+  const year = earlier.filter((match) => match.played.startsWith('2026') && (match.winTeam.has('Ann') || match.loseTeam.has('Ann')))
+  // The last match, which Ann sat out, is where the year ends.
+  const falling = (by: number) => new History(earlier.map((match) => match === earlier.at(-1)
+    ? { ...match, after: { ...match.after, elo: { ...match.after.elo, Ann: Math.round(year[0].after.elo.Ann) - by } } } : match))
+  open('/wrapped/2026/player/Ann', falling(10))
   const rough = through()
   expect(rough.some((t) => t.includes("You'll get them in 2027."))).toBe(true)
   expect(rough.some((t) => t.includes('Since 2021'))).toBe(false)
   open('/') // The same page again would stay on its last card.
-  open('/wrapped/2026/player/Ann', engine, falling(9))
+  open('/wrapped/2026/player/Ann', falling(9))
   const fine = through()
   expect(fine.some((t) => t.includes("You'll get them in 2027."))).toBe(false)
   expect(fine.some((t) => t.includes('Since 2021'))).toBe(true)

@@ -1,9 +1,9 @@
-import type { MatchAnalysis } from '../engine/main'
+import type { Row } from '../engine/main'
 import { computeCalibrationBuckets, computeRelativeDifference, formatRelativeDiff } from '../eval/metrics'
 import { Table } from './Table'
 
 interface CalibrationCardProps {
-  matches: MatchAnalysis[]
+  matches: readonly Row[]
   numBuckets?: number
 }
 

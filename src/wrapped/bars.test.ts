@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest'
-import type { PlayedMatch } from '../data/load'
+import { emptyTable } from '../engine/history'
+import type { Row } from '../engine/types'
 import { barsOf, mostWith, partnersOf } from './bars'
 
-const match = (win: string[], lose: string[], chance = 0.5): PlayedMatch => ({
+const match = (win: string[], lose: string[], chance = 0.5): Row => ({
   played: '2026-01-01', winTeam: new Set(win), loseTeam: new Set(lose),
-  expectedWinProbability: chance, beforeElos: {}, eloChanges: new Map(),
+  expectedWinProbability: chance, before: emptyTable, after: emptyTable,
 })
 const all = [
   match(['Ann', 'Bob'], ['Cat', 'Dan'], 0.2),
@@ -21,7 +22,7 @@ it('has a bar for each of their usual matches in order', () => {
 })
 
 it('lights the matches it is given, or else every win', () => {
-  const lit = (matches?: PlayedMatch[]) => barsOf(all, 'Cat', matches).map((bar) => bar.lit)
+  const lit = (matches?: readonly Row[]) => barsOf(all, 'Cat', matches).map((bar) => bar.lit)
   expect(lit([all[2]])).toEqual([false, false, true, false])
   expect(lit()).toEqual([false, true, true, false])
 })

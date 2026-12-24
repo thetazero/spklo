@@ -2,11 +2,11 @@ import { Page } from '../components/Page'
 import { StatisticsCard } from '../components/StatisticsCard'
 import { CalibrationCard } from '../components/CalibrationCard'
 import { PlayerCalibrationCard } from '../components/PlayerCalibrationCard'
-import type { MatchAnalysis } from '../engine/main'
+import type { Row } from '../engine/main'
 import { computeSummaryStats } from '../eval/metrics'
 
 interface StatsPageProps {
-  matches: MatchAnalysis[]
+  matches: readonly Row[]
 }
 
 export function StatsPage({ matches }: StatsPageProps) {

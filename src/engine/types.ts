@@ -3,48 +3,41 @@ export type PlayerName = string;
 export interface Match {
     winner: Set<PlayerName>;
     loser: Set<PlayerName>;
+    /** The day it was played, like 2026-12-23, if that is known. */
+    played?: string | null;
 }
 
-export interface MatchAnalysis {
-    /** Rating movement (Elo points) attributed to this match, per player. */
-    eloChanges: Map<PlayerName, number>;
-    /** Probability the model gave the actual winner *before* seeing the result. */
-    expectedWinProbability: number;
-    winTeam: Set<PlayerName>;
-    loseTeam: Set<PlayerName>;
-    /** Ratings the prediction above was made from. */
-    beforeElos: { [key in PlayerName]: number };
-    /**
-     * Whole-history ratings of the four players at this match's time, i.e. the
-     * final fit that also knows what happened *after*. Only WHR fills this in,
-     * and only once `finalize()` has run.
-     */
-    smoothedElos?: { [key in PlayerName]: number };
+/** Everyone's rating at one moment. Nobody edits one: the next match makes a new one. */
+export interface Table {
+    readonly elo: Readonly<Record<PlayerName, number>>;
+    /** How unsure the model is of each rating, as a standard deviation in Elo. Nothing if it does not say. */
+    readonly stdev: Readonly<Record<PlayerName, number>>;
 }
 
 /**
- * What the pages and the eval harness need from a rating model. Both the
- * incremental Elo model and WHR implement it, so they are interchangeable.
+ * One match and everyone's rating right after it. It is worked out from this match and the ones above it alone, and
+ * never written again, so no later match changes it.
+ */
+export interface Row {
+    readonly winTeam: ReadonlySet<PlayerName>;
+    readonly loseTeam: ReadonlySet<PlayerName>;
+    readonly played: string | null;
+    /** The chance the winners had, from the row above. */
+    readonly expectedWinProbability: number;
+    /** The ratings of the row above: the very same object. */
+    readonly before: Table;
+    readonly after: Table;
+}
+
+/**
+ * A rating model: hand it the matches in order. Both the incremental Elo model and WHR are one, so they are
+ * interchangeable. What it says is written down by `rate`, and that is all the pages see.
  */
 export interface RatingEngine {
-    /** Current rating, on the familiar ~500-centred Elo scale. */
-    getElo(player: PlayerName): number;
-    /** Posterior standard deviation of that rating, in Elo points (0 if the model has none). */
-    getEloStdev(player: PlayerName): number;
-    getMatchCount(player: PlayerName): number;
-    /** Every player the model has seen. */
-    getPlayers(): PlayerName[];
-    getCombinedElo(players: Set<PlayerName>): number;
-    /** The chance `team` beats `opponents` in the next match. */
-    getWinProbability(team: Set<PlayerName>, opponents: Set<PlayerName>): number;
-    getPairMatchCount(player1: PlayerName, player2: PlayerName): number;
-    /** How many matches each teammate pair has played together (Teams UI stat). */
-    pairMatchCounts: Map<string, number>;
-    /** Predict, then learn from, one match. Must be called in chronological order. */
-    analyzeMatch(match: Match): MatchAnalysis;
-    /**
-     * Called once after the last match. Elo has nothing to do here; WHR runs its
-     * remaining Newton iterations and back-fills the smoothed history.
-     */
-    finalize(): void;
+    /** Take in a match, and give the chance its winners had from the matches before it alone. */
+    addMatch(match: Match): number;
+    /** Everyone's rating from the matches so far. */
+    getTable(): Table;
+    /** The chance `team` beats `opponents` if they played next. */
+    getWinProbability(team: ReadonlySet<PlayerName>, opponents: ReadonlySet<PlayerName>): number;
 }

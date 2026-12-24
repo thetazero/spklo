@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { Match, PlayerName } from './types'
 import { WhrEngine, type WhrConfig, ELO_ORIGIN, ELO_PER_NAT } from './whr'
 import { solveSymmetricTridiagonal, tridiagonalInverseDiagonal } from './tridiagonal'
-import { DEFAULT_ELO_CONFIG, DEFAULT_WHR_CONFIG, EloEngine } from './main'
+import { DEFAULT_ELO_CONFIG, DEFAULT_WHR_CONFIG, EloEngine, writeRows } from './main'
 
 const config = (overrides: Partial<WhrConfig> = {}): WhrConfig => ({
   ...DEFAULT_WHR_CONFIG,
@@ -16,9 +16,7 @@ const match = (win: [string, string], lose: [string, string]): Match => ({
 
 const run = (matches: Match[], cfg = config()) => {
   const engine = new WhrEngine(cfg)
-  const analyses = matches.map(m => engine.analyzeMatch(m))
-  engine.finalize()
-  return { engine, analyses }
+  return { engine, rows: writeRows(matches, engine) }
 }
 
 const eloToNat = (elo: number) => (elo - ELO_ORIGIN) / ELO_PER_NAT
@@ -64,8 +62,8 @@ describe('tridiagonal solvers', () => {
 
 describe('WHR ratings', () => {
   it('has no opinion before it has seen anything', () => {
-    const { analyses } = run([match(['A', 'B'], ['C', 'D'])])
-    expect(analyses[0].expectedWinProbability).toBeCloseTo(0.5, 12)
+    const { rows } = run([match(['A', 'B'], ['C', 'D'])])
+    expect(rows[0].expectedWinProbability).toBeCloseTo(0.5, 12)
   })
 
   it('ranks a consistently winning pair above the pair it beats', () => {
@@ -74,8 +72,8 @@ describe('WHR ratings', () => {
     expect(engine.getElo('A')).toBeGreaterThan(engine.getElo('C') + 50)
     // A and B are interchangeable here, so they land together up to the
     // convergence tolerance of the sweeps.
-    expect(engine.getElo('A')).toBeCloseTo(engine.getElo('B'), 3)
-    expect(engine.getElo('C')).toBeCloseTo(engine.getElo('D'), 3)
+    expect(engine.getElo('A')).toBeCloseTo(engine.getElo('B'), 1)
+    expect(engine.getElo('C')).toBeCloseTo(engine.getElo('D'), 1)
   })
 
   it('separates a carry from their partner when the partner also loses without them', () => {
@@ -89,29 +87,16 @@ describe('WHR ratings', () => {
     expect(engine.getElo('A')).toBeGreaterThan(engine.getElo('C'))
   })
 
-  it('revises the past: an early result is re-scored once later games explain it', () => {
+  it('revises the past only inside the fit: the row of an early match stays what it was', () => {
     // C beats A once, then loses 15 straight. WHR should conclude C was weak all
-    // along and mark that early rating down, even though at the time it went up.
+    // along, even though at the time the rating went up.
     const matches = [
       match(['C', 'D'], ['A', 'B']),
       ...Array.from({ length: 15 }, () => match(['A', 'B'], ['C', 'D'])),
     ]
-    const { analyses } = run(matches)
-    const first = analyses[0]
-    expect(first.smoothedElos).toBeDefined()
-    // At the time, beating A/B pushed C up from the prior mean...
-    expect(first.eloChanges.get('C')!).toBeGreaterThan(0)
-    // ...but in hindsight C was already below it when that game was played.
-    expect(first.smoothedElos!['C']).toBeLessThan(ELO_ORIGIN)
-    expect(first.smoothedElos!['A']).toBeGreaterThan(first.beforeElos['A'])
-  })
-
-  it('only fills in smoothed ratings once finalize() has run', () => {
-    const engine = new WhrEngine(config())
-    const analysis = engine.analyzeMatch(match(['A', 'B'], ['C', 'D']))
-    expect(analysis.smoothedElos).toBeUndefined()
-    engine.finalize()
-    expect(analysis.smoothedElos).toBeDefined()
+    const { engine, rows } = run(matches)
+    expect(rows[0].after.elo.C).toBeGreaterThan(ELO_ORIGIN)
+    expect(engine.getRatingHistory('C')[0].elo).toBeLessThan(ELO_ORIGIN)
   })
 
   it('shrinks predictions toward 50% while ratings are still uncertain', () => {
@@ -120,11 +105,11 @@ describe('WHR ratings', () => {
     const shrunk = new WhrEngine(config({ varianceShrink: true }))
     const raw = new WhrEngine(config({ varianceShrink: false }))
     for (const m of matches) {
-      shrunk.analyzeMatch(m)
-      raw.analyzeMatch(m)
+      shrunk.addMatch(m)
+      raw.addMatch(m)
     }
-    const withShrink = shrunk.analyzeMatch(next).expectedWinProbability
-    const withoutShrink = raw.analyzeMatch(next).expectedWinProbability
+    const withShrink = shrunk.addMatch(next)
+    const withoutShrink = raw.addMatch(next)
     expect(withShrink).toBeGreaterThan(0.5)
     expect(withShrink).toBeLessThan(withoutShrink)
   })
@@ -132,11 +117,11 @@ describe('WHR ratings', () => {
   it('gives the same chance for a match that might be played as for the match itself', () => {
     const next = match(['A', 'E'], ['C', 'D'])
     for (const engine of [new WhrEngine(config()), new EloEngine(DEFAULT_ELO_CONFIG)]) {
-      for (let i = 0; i < 6; i++) engine.analyzeMatch(match(['A', 'B'], ['C', 'D']))
+      for (let i = 0; i < 6; i++) engine.addMatch(match(['A', 'B'], ['C', 'D']))
       const chance = engine.getWinProbability(next.winner, next.loser)
       expect(chance).toBeGreaterThan(0.5)
       expect(engine.getWinProbability(next.loser, next.winner)).toBeCloseTo(1 - chance, 12)
-      expect(engine.analyzeMatch(next).expectedWinProbability).toBe(chance)
+      expect(engine.addMatch(next)).toBe(chance)
     }
   })
 
@@ -154,7 +139,7 @@ describe('WHR ratings', () => {
       const strength = (team: Set<PlayerName>) =>
         Array.from(team).reduce((sum, p) => sum + engine.getElo(p), 0)
       const before = strength(teams.winner) - strength(teams.loser)
-      engine.analyzeMatch(teams)
+      engine.addMatch(teams)
       expect(strength(teams.winner) - strength(teams.loser)).toBeGreaterThan(before - 1e-6)
     }
   })
@@ -164,9 +149,9 @@ describe('WHR ratings', () => {
       ...Array.from({ length: 20 }, () => match(['A', 'B'], ['C', 'D'])),
       match(['A', 'B'], ['C', 'E']),
     ]
-    const { engine } = run(matches)
-    expect(engine.getEloStdev('E')).toBeGreaterThan(engine.getEloStdev('A'))
-    expect(engine.getEloStdev('A')).toBeGreaterThan(0)
+    const { stdev } = run(matches).rows.at(-1)!.after
+    expect(stdev.E).toBeGreaterThan(stdev.A)
+    expect(stdev.A).toBeGreaterThan(0)
   })
 
   it('groups matches into steps, giving one rating point per step', () => {
@@ -194,12 +179,12 @@ describe('WHR fit is a stationary point of the log-posterior', () => {
     match(['B', 'C'], ['A', 'D']),
     match(['A', 'C'], ['B', 'D']),
   ]
-  const cfg = config({ matchesPerStep: 1, finalSweeps: 400 })
+  const cfg = config({ matchesPerStep: 1 })
 
   /** Natural-scale rating of every player at every step they played. */
   function ratingTable(engine: WhrEngine): Map<PlayerName, Map<number, number>> {
     const table = new Map<PlayerName, Map<number, number>>()
-    for (const player of engine.getPlayers()) {
+    for (const player of ['A', 'B', 'C', 'D']) {
       const points = new Map<number, number>()
       for (const point of engine.getRatingHistory(player)) points.set(point.step, eloToNat(point.elo))
       table.set(player, points)

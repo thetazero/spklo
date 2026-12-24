@@ -1,5 +1,5 @@
 import type { Match } from '../engine/types'
-import { createRatingEngine, type EngineConfig, type MatchAnalysis } from '../engine/main'
+import { createRatingEngine, writeRows, type EngineConfig, type Row } from '../engine/main'
 import {
   computeSummaryStats,
   computeCalibrationBuckets,
@@ -60,7 +60,7 @@ export function computeMinPriorGames(matches: Match[]): number[] {
   })
 }
 
-function metricsFor(matches: MatchAnalysis[]): SplitMetrics {
+function metricsFor(matches: readonly Row[]): SplitMetrics {
   return {
     summary: computeSummaryStats(matches),
     calibration: computeCalibrationBuckets(matches),
@@ -68,7 +68,7 @@ function metricsFor(matches: MatchAnalysis[]): SplitMetrics {
   }
 }
 
-function viewFor(analyzed: MatchAnalysis[], minPrior: number[], minGames: number): EvalView {
+function viewFor(analyzed: readonly Row[], minPrior: number[], minGames: number): EvalView {
   const indices: number[] = []
   for (let i = 0; i < analyzed.length; i++) {
     if (minPrior[i] >= minGames) indices.push(i)
@@ -86,7 +86,7 @@ function viewFor(analyzed: MatchAnalysis[], minPrior: number[], minGames: number
  * Run the engine over every match in chronological order and score all of them.
  *
  * There is no train/test split, because there is nothing to hold out: the eval
- * is **prequential**. Every prediction in `MatchAnalysis.expectedWinProbability`
+ * is **prequential**. Every prediction in `Row.expectedWinProbability`
  * was recorded before that match's own result reached the model, so *every*
  * match is already an out-of-sample prediction. Splitting only threw away
  * sample size — it did not buy independence the sequential scan hadn't already
@@ -103,17 +103,14 @@ export function runEval(
   name = 'model',
   minGames = 5,
 ): EvalReport {
-  // Note: `finalize()` is deliberately not called. It re-fits the ratings the UI
-  // displays using the whole history; the metrics here only use the prediction
-  // each match was scored with *before* its result was known.
   const engine = createRatingEngine(config)
   // The engine emits per-seed debug lines via console.log; silence them for the
   // batch run (we score many configs) and restore afterwards so the report prints.
   const realLog = console.log
   console.log = () => {}
-  let analyzed: MatchAnalysis[]
+  let analyzed: readonly Row[]
   try {
-    analyzed = matches.map(m => engine.analyzeMatch(m))
+    analyzed = writeRows(matches, engine)
   } finally {
     console.log = realLog
   }

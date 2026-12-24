@@ -1,12 +1,12 @@
 import { Link, useParams } from 'react-router-dom'
 import { Page } from '../components/Page'
 import { formatDay } from '../data/day'
-import type { PlayedMatch } from '../data/load'
+import type { Row } from '../engine/types'
 import { DayCard } from './DayCard'
 import { playedDays, summarizeDay } from './summary'
 
 /** `#/day/2026-12-23`, or `#/day` for the latest. */
-export function DayPage({ matches }: { matches: PlayedMatch[] }) {
+export function DayPage({ matches }: { matches: readonly Row[] }) {
   const days = playedDays(matches)
   const day = useParams().day ?? days.at(-1)
   const summary = day ? summarizeDay(matches, day) : null

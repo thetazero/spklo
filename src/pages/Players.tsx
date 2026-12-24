@@ -1,19 +1,17 @@
 import { Page } from '../components/Page'
 import { PlayerRankings } from '../components/PlayerRankings'
-import type { PlayedMatch } from '../data/load'
 import { LatestDay } from '../day/RecapLink'
-import type { Engine } from '../engine/main'
+import type { History } from '../engine/main'
 
 interface PlayersPageProps {
-  engine: Engine
-  matches: PlayedMatch[]
+  history: History
 }
 
-export function PlayersPage({ engine, matches }: PlayersPageProps) {
+export function PlayersPage({ history }: PlayersPageProps) {
   return (
     <Page title="Players" intro="± is how uncertain the rating is. Tap a player for their history.">
-      <LatestDay matches={matches} />
-      <PlayerRankings engine={engine} />
+      <LatestDay matches={history.rows} />
+      <PlayerRankings history={history} />
     </Page>
   )
 }

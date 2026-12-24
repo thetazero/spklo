@@ -3,7 +3,8 @@ import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createEngine, type Match, type MatchAnalysis } from '../engine/main'
+import { emptyTable } from '../engine/history'
+import { rate, type Match, type Row } from '../engine/main'
 import { makeVariants, VariantsContext } from '../data/variants'
 import { DayPage } from '../day/DayPage'
 import { CalibrationCard } from './CalibrationCard'
@@ -41,9 +42,9 @@ const times = (n: number, win: string[], lose: string[]): Match[] =>
   Array.from({ length: n }, () => ({ winner: new Set(win), loser: new Set(lose) }))
 
 const details = (matches: Match[]) => {
-  const { engine, analyzedMatches } = createEngine(matches)
-  const played = analyzedMatches.map(match => ({ ...match, played: null }))
-  show(<MemoryRouter><DetailsPage engine={engine} matches={played} /></MemoryRouter>)
+  const { history } = rate(matches)
+  show(<MemoryRouter><DetailsPage history={history} /></MemoryRouter>)
+  return history
 }
 
 it('Details: another selection starts on its first page', () => {
@@ -85,6 +86,24 @@ it('Details: the graph of a rating that hardly moved has an axis that can be rea
   expect(new Set(ticks).size).toBe(ticks.length)
 })
 
+it('Details: the graph is the rating after each match they played, and ends at the rating on the players page', () => {
+  const matches = [...times(3, ['Ann', 'Bob'], ['Cat', 'Dan']), ...times(2, ['Cat', 'Eve'], ['Bob', 'Dan'])]
+  const history = details(matches)
+  click('button', 'Ann')
+  const slider = page.querySelector('[role=slider]')!
+  const press = (key: string) => act(() => { slider.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })) })
+  const read = () => slider.getAttribute('aria-valuetext')
+  const at = (row: number) => Math.round(history.rows[row].after.elo.Ann)
+  // Two matches without Ann since: they moved the rating too, which is now what the players page says.
+  expect(read()).toBe(`Now, ELO ${at(4)}`)
+  expect(at(4)).toBe(Math.round(history.getElo('Ann')))
+  expect(at(4)).not.toBe(at(2))
+  press('ArrowLeft')
+  expect(read()).toBe(`Match 3, ELO ${at(2)}`)
+  press('Home')
+  expect(read()).toBe(`Match 1, ELO ${at(0)}`)
+})
+
 const teams = (row: Element) => [...row.querySelectorAll('ul')].map(ul => ul.parentElement!.textContent)
 
 it('Details: the selected player is on the left, won or lost', () => {
@@ -98,8 +117,8 @@ it('Details: the selected player is on the left, won or lost', () => {
 })
 
 it('Matches: the winners are on the left with a chance that is never 0% or 100%, and a day has its recap', () => {
-  const { analyzedMatches } = createEngine(times(2, ['Ann', 'Bob'], ['Cat', 'Dan']))
-  const matches = analyzedMatches.map((match, i) => ({ ...match, played: '2026-12-23', expectedWinProbability: i ? 0.999 : 0.001 }))
+  const { history } = rate(times(2, ['Ann', 'Bob'], ['Cat', 'Dan']))
+  const matches = history.rows.map((match, i) => ({ ...match, played: '2026-12-23', expectedWinProbability: i ? 0.999 : 0.001 }))
   show(<MemoryRouter><MatchesPage matches={matches} /></MemoryRouter>)
   const rows = [...page.querySelectorAll('ol > li')].map(teams)
   expect(rows.map(([left]) => left!.split('Ann')[0])).toEqual(['Won, 99% chance', 'Won, 1% chance'])
@@ -107,9 +126,9 @@ it('Matches: the winners are on the left with a chance that is never 0% or 100%,
 })
 
 /** Matches with the chance the winners were given. */
-const analyzed = (win: string, lose: string, chance: number, n: number): MatchAnalysis[] =>
+const analyzed = (win: string, lose: string, chance: number, n: number): Row[] =>
   times(n, [win, 'x'], [lose, 'y']).map(match => ({
-    eloChanges: new Map(), expectedWinProbability: chance, winTeam: match.winner, loseTeam: match.loser, beforeElos: {},
+    played: null, expectedWinProbability: chance, winTeam: match.winner, loseTeam: match.loser, before: emptyTable, after: emptyTable,
   }))
 
 it('Stats: a player with no wins does not break sorting by difference', () => {
@@ -146,16 +165,15 @@ const both = [
   ...times(1, ['CrippleBob', 'Eve'], ['Ann', 'Dan']),
 ]
 const withVariants = (page: 'players' | 'matches' | 'details' | 'balanced' | 'day', path = '/') => {
-  const { engine, analyzedMatches } = createEngine(both)
-  const matches = analyzedMatches.map(match => ({ ...match, played: '2026-12-23' }))
+  const { history, chance } = rate(both.map(match => ({ ...match, played: '2026-12-23' })))
   show(
     <VariantsContext value={variants}>
       <MemoryRouter initialEntries={[path]}>
-        {page === 'players' && <PlayersPage engine={engine} matches={matches} />}
-        {page === 'matches' && <MatchesPage matches={matches} />}
-        {page === 'details' && <DetailsPage engine={engine} matches={matches} />}
-        {page === 'balanced' && <BalancedTeamPage engine={engine} />}
-        {page === 'day' && <DayPage matches={matches} />}
+        {page === 'players' && <PlayersPage history={history} />}
+        {page === 'matches' && <MatchesPage matches={history.rows} />}
+        {page === 'details' && <DetailsPage history={history} />}
+        {page === 'balanced' && <BalancedTeamPage history={history} chance={chance} />}
+        {page === 'day' && <DayPage matches={history.rows} />}
       </MemoryRouter>
     </VariantsContext>,
   )
@@ -192,9 +210,9 @@ it('Details: someone who plays both ways can be switched, on one graph', () => {
   expect([page.querySelector('h1')!.textContent, now()]).toEqual(['Ann (left-handed)', 'Left-handed'])
   expect(page.querySelectorAll('main ol > li')).toHaveLength(2)
   const slider = () => page.querySelector('[role=slider]')!
-  expect(slider().getAttribute('aria-valuetext')).toMatch(/^Match 5, left-handed, ELO/)
-  // Three as usual, two left-handed, then one as usual.
-  expect(slider().getAttribute('aria-valuemax')).toBe('6')
+  expect(slider().getAttribute('aria-valuetext')).toMatch(/^Now, left-handed, ELO/)
+  // Three as usual, two left-handed, then one as usual, and what the left-handed rating is after that one.
+  expect(slider().getAttribute('aria-valuemax')).toBe('7')
   expect(slider().textContent).toMatch(/Left-handed \d+/)
   click('nav a', 'Usual')
   expect([page.querySelector('h1')!.textContent, now()]).toEqual(['Ann', 'Usual'])
@@ -215,7 +233,7 @@ it('Details: someone who plays both ways can be switched, on one graph', () => {
 it('Details: someone who plays one way has no switch', () => {
   withVariants('details', '/details?p=Cat')
   expect(page.querySelector('nav')).toBeNull()
-  expect(page.querySelector('[role=slider]')!.getAttribute('aria-valuetext')).toMatch(/^Match 5, ELO/)
+  expect(page.querySelector('[role=slider]')!.getAttribute('aria-valuetext')).toMatch(/^Now, ELO/)
 })
 
 it('Balanced: someone picked both ways plays only one of them', () => {

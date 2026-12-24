@@ -18,7 +18,7 @@ EVAL_MIN_GAMES=10 npm run eval     # move the "experienced players" threshold (d
 ## Why there is no train/test split
 
 The eval is **prequential**: the model predicts each match before that match's
-result reaches it (`MatchAnalysis.expectedWinProbability` is recorded pre-update,
+result reaches it (`Row.expectedWinProbability` is recorded pre-update,
 and WHR's refit at match *i* has only seen matches `< i`). So *every* match is
 already an out-of-sample prediction — no future information flows backwards into
 an earlier one. Holding out the last 20% never bought independence the sequential

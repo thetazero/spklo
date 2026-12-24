@@ -1,4 +1,4 @@
-import type { MatchAnalysis } from '../engine/main'
+import type { Row } from '../engine/main'
 import type { PlayerName } from '../engine/types'
 
 /**
@@ -6,7 +6,7 @@ import type { PlayerName } from '../engine/types'
  * the offline eval harness. The UI components and `src/eval` both import from
  * here, so "the eval contains everything in stats" is literally the same code.
  *
- * Every metric is derived from `MatchAnalysis.expectedWinProbability`, which the
+ * Every metric is derived from `Row.expectedWinProbability`, which the
  * engine records *before* it applies the Elo update for that match. That makes
  * these numbers a proper prequential (predict-then-update) measure: on a held-out
  * slice they reflect out-of-sample predictions, not fitted-on-the-answer ones.
@@ -44,7 +44,7 @@ export function defaultCalibrationBucketCount(matchCount: number): number {
 }
 
 export function computeSummaryStats(
-  matches: MatchAnalysis[],
+  matches: readonly Row[],
   eceBuckets?: number,
 ): SummaryStats {
   const totalMatches = matches.length
@@ -101,7 +101,7 @@ export interface CalibrationBucket {
  * prediction are scored. (Moved verbatim from CalibrationCard so UI and eval agree.)
  */
 export function computeCalibrationBuckets(
-  matches: MatchAnalysis[],
+  matches: readonly Row[],
   numBuckets: number = defaultCalibrationBucketCount(matches.length),
 ): CalibrationBucket[] {
   const bucketSize = 0.5 / numBuckets // Only 50-100% range
@@ -144,7 +144,7 @@ export function computeCalibrationBuckets(
  * observed win rate across the calibration buckets.
  */
 export function computeExpectedCalibrationError(
-  matches: MatchAnalysis[],
+  matches: readonly Row[],
   numBuckets: number = defaultCalibrationBucketCount(matches.length),
 ): number {
   const buckets = computeCalibrationBuckets(matches, numBuckets)
@@ -168,7 +168,7 @@ export interface PlayerStats {
  * Players with <= `minMatches` games are dropped as too noisy to read.
  */
 export function computePlayerStats(
-  matches: MatchAnalysis[],
+  matches: readonly Row[],
   minMatches = 5,
 ): PlayerStats[] {
   const playerData = new Map<
