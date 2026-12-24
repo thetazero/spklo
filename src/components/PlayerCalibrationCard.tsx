@@ -1,5 +1,5 @@
 import { useVariants } from '../data/variants'
-import type { MatchAnalysis } from '../engine/main'
+import type { Row } from '../engine/main'
 import {
   computePlayerStats,
   computeRelativeDifference,
@@ -9,7 +9,7 @@ import { PlayerLabel } from './PlayerLabel'
 import { Table } from './Table'
 
 interface PlayerCalibrationCardProps {
-  matches: MatchAnalysis[]
+  matches: readonly Row[]
 }
 
 export function PlayerCalibrationCard({ matches }: PlayerCalibrationCardProps) {

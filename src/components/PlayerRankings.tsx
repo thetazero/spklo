@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
-import type { Engine } from '../engine/main'
+import type { History } from '../engine/main'
 import { detailsLink } from '../data/detailsLink'
 import { useVariants } from '../data/variants'
 import { PlayerLabel } from './PlayerLabel'
 import { Table } from './Table'
 
 interface PlayerRankingsProps {
-  engine: Engine
+  history: History
 }
 
 const columns = [
@@ -15,13 +15,13 @@ const columns = [
   { header: 'Matches', type: 'number' as const },
 ]
 
-export function PlayerRankings({ engine }: PlayerRankingsProps) {
+export function PlayerRankings({ history }: PlayerRankingsProps) {
   const { label } = useVariants()
-  const rows = engine.getPlayers()
-    .map(player => ({ player, elo: engine.getElo(player), stdev: engine.getEloStdev(player) }))
+  const rows = history.getPlayers()
+    .map(player => ({ player, elo: history.getElo(player), stdev: history.getEloStdev(player) }))
     .sort((a, b) => b.elo - a.elo)
     .map(({ player, elo, stdev }) => {
-      const matchCount = engine.getMatchCount(player)
+      const matchCount = history.getMatchCount(player)
       return [
         {
           simple: label(player),

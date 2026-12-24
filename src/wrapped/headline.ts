@@ -1,4 +1,4 @@
-import type { PlayedMatch } from '../data/load'
+import type { Row } from '../engine/types'
 import type { PlayerName } from '../engine/types'
 import { ordinal } from './count'
 import type { PlayerWrapped } from './wrapped'
@@ -26,10 +26,10 @@ export interface Ending {
   /** Broken between its parts, if at all. */
   detail: string[]
   /** The matches the number is about, if not the year as a whole. */
-  lit?: PlayedMatch[]
+  lit?: readonly Row[]
 }
 
-const others = (team: Set<PlayerName>, name: PlayerName) => [...team].filter((one) => one !== name).join()
+const others = (team: ReadonlySet<PlayerName>, name: PlayerName) => [...team].filter((one) => one !== name).join()
 
 /** The best thing about the year, for the last card. Never that a rating fell, or a place far down. */
 export function ending({ name, matches, ratings, streak, upset }: PlayerWrapped, rank: Rank | null): Ending {

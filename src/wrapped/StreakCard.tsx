@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { PlayedMatch } from '../data/load'
+import type { Row } from '../engine/types'
 import type { PlayerName } from '../engine/types'
 import { count } from './count'
 import { Card } from './parts'
@@ -14,7 +14,7 @@ const ENTER_MS = 300
 const wins = (n: number) => count(n, 'win', 'wins')
 
 /** The streak played back: each win slides in under the one before while the number counts up, and the last few stay. */
-export function StreakCard({ label, name, streak }: { label: string; name: PlayerName; streak: PlayedMatch[] }) {
+export function StreakCard({ label, name, streak }: { label: string; name: PlayerName; streak: readonly Row[] }) {
   const total = streak.length
   const [shown, setShown] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? total : 1)
   useEffect(() => {

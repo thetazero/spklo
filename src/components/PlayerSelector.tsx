@@ -1,10 +1,10 @@
-import type { Engine } from '../engine/main'
+import type { History } from '../engine/main'
 import { useVariants } from '../data/variants'
 import type { PlayerName } from '../engine/types'
 import { PlayerLabel } from './PlayerLabel'
 
 interface PlayerSelectorProps {
-  engine: Engine
+  history: History
   selectedPlayers: PlayerName[]
   onPlayerSelect: (player: PlayerName, shiftKey: boolean) => void
   /** Past this many, the rest cannot be picked. */
@@ -13,13 +13,13 @@ interface PlayerSelectorProps {
 
 const REGULARS = 12
 
-export function PlayerSelector({ engine, selectedPlayers, onPlayerSelect, maxPlayers = Infinity }: PlayerSelectorProps) {
+export function PlayerSelector({ history, selectedPlayers, onPlayerSelect, maxPlayers = Infinity }: PlayerSelectorProps) {
   const isFull = selectedPlayers.length >= maxPlayers
 
   const { person, label } = useVariants()
 
   // The people most likely to be there come first, and someone's variants stay with them. Both groups are by name.
-  const byMatches = engine.getPlayers().sort((a, b) => engine.getMatchCount(b) - engine.getMatchCount(a))
+  const byMatches = history.getPlayers().sort((a, b) => history.getMatchCount(b) - history.getMatchCount(a))
   const regulars = new Set(byMatches.filter(player => person(player) === player).slice(0, REGULARS))
   const inGroup = (regular: boolean) => byMatches
     .filter(player => regulars.has(person(player)) === regular)

@@ -1,4 +1,5 @@
-import type { PlayedMatch } from '../data/load'
+import type { Row } from '../engine/types'
+import { eloIn } from '../engine/main'
 import type { PlayerName } from '../engine/types'
 
 /** Enough matches this year for a wrapped of the year. */
@@ -24,7 +25,7 @@ export interface Tally {
 export type Named = Tally & { name: PlayerName }
 
 export interface Upset {
-  match: PlayedMatch
+  match: Row
   chance: number
 }
 
@@ -35,8 +36,8 @@ export interface PlayerWrapped {
   wins: number
   days: number
   /** The matches played as `name` itself, in order: the ratings, the upset and the streak are of these alone. */
-  played: PlayedMatch[]
-  /** Their rating at each of those matches, as judged now. */
+  played: readonly Row[]
+  /** Their rating right after each of those matches. */
   ratings: { day: string; elo: number }[]
   /** Who they teamed up with most. */
   partner: Named | null
@@ -46,7 +47,7 @@ export interface PlayerWrapped {
   opponent: Named | null
   upset: Upset | null
   /** Their longest run of wins, the latest if there are several. */
-  streak: PlayedMatch[]
+  streak: readonly Row[]
   /** Matches played left-handed. */
   left: number
 }
@@ -65,7 +66,7 @@ export interface Variant {
 
 const over = (tally: Tally) => tally.wins - tally.expected
 
-const everyone = (matches: PlayedMatch[]) =>
+const everyone = (matches: readonly Row[]) =>
   new Set(matches.flatMap((match) => [...match.winTeam, ...match.loseTeam]))
 
 /** `LoshaLeft` and `CrippleNeel` are players of their own to the ratings, but the same people as Losha and Neel. */
@@ -74,13 +75,13 @@ const person = (name: PlayerName, known: Set<PlayerName>): PlayerName => {
   return known.has(usual) ? usual : name
 }
 
-export const personOf = (matches: PlayedMatch[], name: PlayerName) => person(name, everyone(matches))
+export const personOf = (matches: readonly Row[], name: PlayerName) => person(name, everyone(matches))
 
-export const inYear = (matches: PlayedMatch[], year: string) =>
+export const inYear = (matches: readonly Row[], year: string) =>
   matches.filter((match) => match.played?.startsWith(`${year}-`))
 
 /** Matches of each person, however they were playing. */
-function countPeople(matches: PlayedMatch[], known: Set<PlayerName>): Map<PlayerName, number> {
+function countPeople(matches: readonly Row[], known: Set<PlayerName>): Map<PlayerName, number> {
   const counts = new Map<PlayerName, number>()
   for (const match of matches) {
     for (const name of [...match.winTeam, ...match.loseTeam]) {
@@ -92,7 +93,7 @@ function countPeople(matches: PlayedMatch[], known: Set<PlayerName>): Map<Player
 }
 
 /** Who gets a wrapped, most matches of the year first. `short`: there on their all-time matches alone. */
-export function wrappedPeople(all: PlayedMatch[], year: string): { name: PlayerName; matches: number; short: boolean }[] {
+export function wrappedPeople(all: readonly Row[], year: string): { name: PlayerName; matches: number; short: boolean }[] {
   const known = everyone(all)
   const ever = countPeople(all.filter((match) => !match.played || match.played < `${year}-99`), known)
   return [...countPeople(inYear(all, year), known)]
@@ -102,7 +103,7 @@ export function wrappedPeople(all: PlayedMatch[], year: string): { name: PlayerN
 }
 
 /** The last year someone played enough of, so a new year's first match does not take the old one's place. */
-export function latestWrappedYear(all: PlayedMatch[]): string | null {
+export function latestWrappedYear(all: readonly Row[]): string | null {
   const years = [...new Set(all.flatMap((match) => match.played?.slice(0, 4) ?? []))].sort().reverse()
   return years.find((year) => wrappedPeople(all, year).some((who) => !who.short)) ?? null
 }
@@ -126,30 +127,34 @@ class Tallies {
   }
 }
 
-const ratingIn = (match: PlayedMatch, name: PlayerName) =>
-  ({ day: match.played ?? '', elo: match.smoothedElos?.[name] ?? match.beforeElos[name] })
+const ratingIn = (match: Row, name: PlayerName) =>
+  ({ day: match.played ?? '', elo: eloIn(match.after, name) })
 
-const teams = (match: PlayedMatch) => [
+/** The last point is what the rating was in the end, after what others played since. */
+const endingAt = (ratings: PlayerWrapped['ratings'], matches: readonly Row[], name: PlayerName) =>
+  ratings.map((rating, i) => (i === ratings.length - 1 ? { ...rating, elo: eloIn(matches.at(-1)!.after, name) } : rating))
+
+const teams = (match: Row) => [
   { team: match.winTeam, others: match.loseTeam, won: true, chance: match.expectedWinProbability },
   { team: match.loseTeam, others: match.winTeam, won: false, chance: 1 - match.expectedWinProbability },
 ]
 
 /** The win that was least likely, if any was by the underdogs. */
-function biggestUpset(wins: PlayedMatch[]): Upset | null {
-  const least = wins.reduce<PlayedMatch | null>(
+function biggestUpset(wins: readonly Row[]): Upset | null {
+  const least = wins.reduce<Row | null>(
     (a, b) => (a && a.expectedWinProbability <= b.expectedWinProbability ? a : b), null)
   return least && least.expectedWinProbability < UPSET_CHANCE ? { match: least, chance: least.expectedWinProbability } : null
 }
 
 /** One player's year, or all of their matches when no year is given. Null if they have none. */
-export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string): PlayerWrapped | null {
+export function wrapPlayer(all: readonly Row[], name: PlayerName, year?: string): PlayerWrapped | null {
   const known = everyone(all)
   const matches = year ? inYear(all, year) : all
   const partners = new Tallies(), opponents = new Tallies()
-  const played: PlayedMatch[] = [], wins: PlayedMatch[] = []
+  const played: Row[] = [], wins: Row[] = []
   const ratings: PlayerWrapped['ratings'] = []
   const days = new Set<string>()
-  let run: PlayedMatch[] = [], streak: PlayedMatch[] = [], count = 0, winCount = 0, left = 0
+  let run: Row[] = [], streak: Row[] = [], count = 0, winCount = 0, left = 0
 
   for (const match of matches) {
     for (const { team, others, won, chance } of teams(match)) {
@@ -181,7 +186,7 @@ export function wrapPlayer(all: PlayedMatch[], name: PlayerName, year?: string):
     wins: winCount,
     days: days.size,
     played,
-    ratings,
+    ratings: endingAt(ratings, matches, name),
     partner: partners.first((tally) => -tally.matches),
     toughest: toughest && over(toughest) <= -RIVAL_GAP ? toughest : null,
     opponent: opponents.first((tally) => -tally.matches),
@@ -199,19 +204,19 @@ export const fell = (ratings: PlayerWrapped['ratings']) =>
   ratings.length > 0 && Math.round(ratings[0].elo) - Math.round(ratings.at(-1)!.elo) >= FELL_MIN
 
 /** Everything up to the end of the year, for someone who first played at least two years before it. Only in the latest year. */
-export function allTime(all: PlayedMatch[], name: PlayerName, year: string): AllTime | null {
+export function allTime(all: readonly Row[], name: PlayerName, year: string): AllTime | null {
   if (latestWrappedYear(all) !== year) return null
   const known = everyone(all)
-  const mine = all.filter((match) => (!match.played || match.played < `${year}-99`)
-    && [...match.winTeam, ...match.loseTeam].some((player) => person(player, known) === name))
+  const before = all.filter((match) => !match.played || match.played < `${year}-99`)
+  const mine = before.filter((match) => [...match.winTeam, ...match.loseTeam].some((player) => person(player, known) === name))
   const since = mine.flatMap((match) => match.played?.slice(0, 4) ?? []).sort()[0]
   if (!since || Number(year) - Number(since) < ALL_TIME_YEARS) return null
   const { matches, wins, ratings } = wrapPlayer(mine, name)!
-  return ratings.length > 1 ? { since, matches, wins, ratings } : null
+  return ratings.length > 1 ? { since, matches, wins, ratings: endingAt(ratings, before, name) } : null
 }
 
 /** The other way they played most in the year, if that was often enough to say how good they are at it. */
-export function mainVariant(all: PlayedMatch[], name: PlayerName, year: string): Variant | null {
+export function mainVariant(all: readonly Row[], name: PlayerName, year: string): Variant | null {
   const known = everyone(all)
   const matches = inYear(all, year)
   return [...known]
@@ -223,7 +228,7 @@ export function mainVariant(all: PlayedMatch[], name: PlayerName, year: string):
         how: other.endsWith('Left') ? 'left' : 'injured',
         matches: played.length,
         wins: played.filter((match) => match.winTeam.has(other)).length,
-        ratings: played.map((match) => ratingIn(match, other)),
+        ratings: endingAt(played.map((match) => ratingIn(match, other)), matches, other),
       }
     })
     .filter((variant) => variant.matches >= VARIANT_MIN)
@@ -231,7 +236,7 @@ export function mainVariant(all: PlayedMatch[], name: PlayerName, year: string):
 }
 
 /** Every game of the group's year, in the order played: whether this person was in it. */
-export function groupGames(all: PlayedMatch[], year: string, name: PlayerName): boolean[] {
+export function groupGames(all: readonly Row[], year: string, name: PlayerName): boolean[] {
   const known = everyone(all)
   return inYear(all, year).map((match) =>
     [...match.winTeam, ...match.loseTeam].some((player) => person(player, known) === name))

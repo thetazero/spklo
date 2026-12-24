@@ -1,16 +1,13 @@
-import type { PlayedMatch } from '../data/load'
+import { changeIn, eloIn, type Row } from '../engine/main'
 import { useVariants } from '../data/variants'
 
 /** A whole percent, but never a sure thing: a match was still played. */
 const percent = (chance: number) => Math.min(99, Math.max(1, Math.round(chance * 100)))
 
-function Team({ match, won }: { match: PlayedMatch; won: boolean }) {
+function Team({ match, won }: { match: Row; won: boolean }) {
   const { person, how } = useVariants()
-  const players = Array.from(won ? match.winTeam : match.loseTeam).map((name) => {
-    const change = match.eloChanges.get(name)
-    if (change === undefined) throw new Error(`No rating change for ${name}`)
-    return { name, elo: match.beforeElos[name] || 500, change }
-  })
+  const players = Array.from(won ? match.winTeam : match.loseTeam)
+    .map((name) => ({ name, elo: eloIn(match.before, name), change: changeIn(match, name) }))
   const wide = players.some(({ change }) => Math.abs(change) >= 99.95)
 
   return (
@@ -40,7 +37,7 @@ function Team({ match, won }: { match: PlayedMatch; won: boolean }) {
 }
 
 /** Who won and who lost, with each rating before the match and what it did to it. */
-export function MatchResult({ match, losersFirst }: { match: PlayedMatch; losersFirst: boolean }) {
+export function MatchResult({ match, losersFirst }: { match: Row; losersFirst: boolean }) {
   return (
     <div className="grid grid-cols-2 gap-3">
       <Team match={match} won={!losersFirst} />

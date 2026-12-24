@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { emptyTable } from '../engine/history'
 import { ending } from './headline'
 import type { PlayerWrapped, Upset } from './wrapped'
 
@@ -9,8 +10,8 @@ const upset = (chance: number): Upset => ({
     winTeam: new Set(['Ann', 'Bob']),
     loseTeam: new Set(['Cat', 'Dan']),
     expectedWinProbability: chance,
-    beforeElos: {},
-    eloChanges: new Map(),
+    before: emptyTable,
+    after: emptyTable,
   },
 })
 const wins = (n: number) => Array.from({ length: n }, () => upset(0.5).match)

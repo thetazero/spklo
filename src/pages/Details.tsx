@@ -9,27 +9,25 @@ import { TeamLabel } from '../components/PlayerLabel'
 import { PlayerSelector } from '../components/PlayerSelector'
 import { TeamCard } from '../components/TeamCard'
 import { detailsLink } from '../data/detailsLink'
-import type { PlayedMatch } from '../data/load'
 import { capital, useVariants } from '../data/variants'
-import type { Engine } from '../engine/main'
+import type { History } from '../engine/main'
 import type { PlayerName } from '../engine/types'
 
 interface DetailsPageProps {
-  engine: Engine
-  matches: PlayedMatch[]
+  history: History
 }
 
 const MAX_PLAYERS = 2
 
-export function DetailsPage({ engine, matches }: DetailsPageProps) {
+export function DetailsPage({ history }: DetailsPageProps) {
   // Who is selected lives in the address (`?p=Neel&p=Losha`), so that the
   // rankings can link to a player, and a history can be sent to someone.
   const [searchParams, setSearchParams] = useSearchParams()
   const { person, how, label, selves } = useVariants()
   const selectedPlayers = useMemo(() => {
-    const known = new Set(engine.getPlayers())
+    const known = new Set(history.getPlayers())
     return [...new Set(searchParams.getAll('p'))].filter(p => known.has(p)).slice(0, MAX_PLAYERS)
-  }, [searchParams, engine])
+  }, [searchParams, history])
 
   // Once someone is picked the list of everyone folds away: what you came for
   // is their history, not another screen and a half of names.
@@ -43,10 +41,10 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
   // One player: all their matches. Two: the ones they played as a team.
   const filteredMatches = useMemo(() => {
     if (selectedPlayers.length === 0) return []
-    return matches.filter(match =>
+    return history.rows.filter(match =>
       selectedPlayers.every(p => match.winTeam.has(p)) || selectedPlayers.every(p => match.loseTeam.has(p))
     )
-  }, [selectedPlayers, matches])
+  }, [selectedPlayers, history])
 
   const wins = filteredMatches.filter(match => selectedPlayers.every(p => match.winTeam.has(p))).length
   const losses = filteredMatches.length - wins
@@ -68,7 +66,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
   }
 
   const [player1, player2] = selectedPlayers
-  const known = engine.getPlayers()
+  const known = history.getPlayers()
   // Everyone the one player on show also plays as.
   const played = player1 && !player2 ? selves(player1).filter(p => known.includes(p)) : []
 
@@ -93,21 +91,21 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
         <TeamCard
           players={selectedPlayers.map(name => ({
             name,
-            elo: engine.getElo(name),
-            matchCount: engine.getMatchCount(name),
+            elo: history.getElo(name),
+            matchCount: history.getMatchCount(name),
           }))}
-          pairMatchCount={engine.getPairMatchCount(player1, player2)}
+          pairMatchCount={history.getPairMatchCount(player1, player2)}
           wins={wins}
           losses={losses}
-          totalElo={engine.getElo(player1) + engine.getElo(player2)}
+          totalElo={history.getElo(player1) + history.getElo(player2)}
         />
       ) : (
         <PlayerCard
-          elo={engine.getElo(player1)}
-          matchCount={engine.getMatchCount(player1)}
+          elo={history.getElo(player1)}
+          matchCount={history.getMatchCount(player1)}
           wins={wins}
           losses={losses}
-          eloStdev={engine.getEloStdev(player1)}
+          eloStdev={history.getEloStdev(player1)}
         />
       )}
       <div className="mt-4 flex gap-2">
@@ -142,7 +140,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
             </p>
           )}
           <PlayerSelector
-            engine={engine}
+            history={history}
             selectedPlayers={selectedPlayers}
             onPlayerSelect={handlePlayerSelect}
           />
@@ -152,7 +150,7 @@ export function DetailsPage({ engine, matches }: DetailsPageProps) {
       {filteredMatches.length > 0 && (
         // The key starts a new selection on its latest match and first page.
         <Fragment key={selectedPlayers.join()}>
-          <EloGraph allMatches={matches} selectedPlayers={selectedPlayers} otherSelves={played.filter(p => p !== player1)} />
+          <EloGraph history={history} selectedPlayers={selectedPlayers} otherSelves={played.filter(p => p !== player1)} />
           <h2 className="px-4 pt-6 text-lg font-semibold md:px-0">
             Match history ({filteredMatches.length} matches)
           </h2>

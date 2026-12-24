@@ -1,4 +1,4 @@
-import type { PlayedMatch } from '../data/load'
+import type { Row } from '../engine/types'
 import { mostWith, partnersOf } from './bars'
 import { count, ordinal } from './count'
 import { PLACE_MAX, type Ending, type Rank } from './headline'
@@ -17,7 +17,7 @@ const STREAK_MIN = 3
  * that a rating fell, or a place far down. With `ever`, few games this year, they are of all the matches instead.
  */
 export function factsOf(
-  { kind }: Ending, wrapped: PlayerWrapped, matches: PlayedMatch[], all: PlayedMatch[], rank: Rank | null, ever?: PlayerWrapped,
+  { kind }: Ending, wrapped: PlayerWrapped, matches: readonly Row[], all: readonly Row[], rank: Rank | null, ever?: PlayerWrapped,
 ): Fact[] {
   const { name, matches: games, ratings, toughest, opponent, streak, upset, days } = ever ?? wrapped
   const label = (text: string) => (ever ? `${text}, all-time` : text)

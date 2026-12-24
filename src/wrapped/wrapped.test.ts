@@ -1,14 +1,15 @@
 import { expect, it } from 'vitest'
-import type { PlayedMatch } from '../data/load'
+import { emptyTable } from '../engine/history'
+import type { Row } from '../engine/types'
 import { allTime, groupGames, latestWrappedYear, mainVariant, personOf, wrapPlayer, wrappedPeople } from './wrapped'
 
-const match = (played: string | null, win: string[], lose: string[], chance = 0.5): PlayedMatch => ({
+const match = (played: string | null, win: string[], lose: string[], chance = 0.5): Row => ({
   played,
   winTeam: new Set(win),
   loseTeam: new Set(lose),
   expectedWinProbability: chance,
-  beforeElos: Object.fromEntries([...win, ...lose].map((name) => [name, 500])),
-  eloChanges: new Map(),
+  before: emptyTable,
+  after: emptyTable,
 })
 const times = <T,>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i))
 

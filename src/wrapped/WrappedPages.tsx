@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { Page } from '../components/Page'
-import type { PlayedMatch } from '../data/load'
-import type { Engine } from '../engine/main'
+import type { Row } from '../engine/types'
+import type { History } from '../engine/main'
 import type { PlayerName } from '../engine/types'
 import { AllTimeCard } from './AllTimeCard'
 import { barsOf } from './bars'
@@ -28,7 +28,7 @@ const soFar = (year: string) => (year === String(new Date().getFullYear()) ? `${
 const cards = (all: (StoryCard | null)[]) => all.filter((card) => card !== null)
 const card = (id: string, content: ReactNode): StoryCard => ({ id, content })
 
-export function WrappedPage({ matches }: { matches: PlayedMatch[] }) {
+export function WrappedPage({ matches }: { matches: readonly Row[] }) {
   const { year = '' } = useParams()
   const people = wrappedPeople(matches, year)
   if (people.length === 0) return <Nothing year={year} />
@@ -65,7 +65,8 @@ function Nothing({ year }: { year: string }) {
   )
 }
 
-export function WrappedPlayerPage({ engine, matches }: { engine: Engine; matches: PlayedMatch[] }) {
+export function WrappedPlayerPage({ history }: { history: History }) {
+  const matches = history.rows
   const { year = '', name = '' } = useParams()
   const who = personOf(matches, name)
   if (who !== name) return <Navigate to={playerLink(year, who)} replace />
@@ -74,8 +75,8 @@ export function WrappedPlayerPage({ engine, matches }: { engine: Engine; matches
   if (!wrapped) return <Nothing year={year} />
 
   // The rank is today's, so an earlier year goes without it.
-  const rankOf = (player: PlayerName): Rank | null => latestWrappedYear(matches) === year && engine.getPlayers().includes(player)
-    ? { place: 1 + engine.getPlayers().filter((other) => engine.getElo(other) > engine.getElo(player)).length, elo: engine.getElo(player) }
+  const rankOf = (player: PlayerName): Rank | null => latestWrappedYear(matches) === year && history.getPlayers().includes(player)
+    ? { place: 1 + history.getPlayers().filter((other) => history.getElo(other) > history.getElo(player)).length, elo: history.getElo(player) }
     : null
   const rank = rankOf(name)
   const variant = mainVariant(matches, name, year)
@@ -106,7 +107,7 @@ const start = ({ name, matches, days, left }: PlayerWrapped, year: string, leftC
 ))
 
 /** With `ever`, few games this year: then the poster is of all their games. */
-const end = (wrapped: PlayerWrapped, all: PlayedMatch[], year: string, rank: Rank | null, ever?: PlayerWrapped): StoryCard => {
+const end = (wrapped: PlayerWrapped, all: readonly Row[], year: string, rank: Rank | null, ever?: PlayerWrapped): StoryCard => {
   const { name, ratings } = wrapped
   const best = ending(wrapped, rank)
   const matches = ever ? all : inYear(all, year)
@@ -122,7 +123,7 @@ const end = (wrapped: PlayerWrapped, all: PlayedMatch[], year: string, rank: Ran
 const allTimeCard = (since: AllTime, year: string) => card('since', <AllTimeCard ever={since} year={year} />)
 
 function playerCards(
-  wrapped: PlayerWrapped, all: PlayedMatch[], group: boolean[], year: string, rank: Rank | null,
+  wrapped: PlayerWrapped, all: readonly Row[], group: boolean[], year: string, rank: Rank | null,
   variant: (Variant & { place: number }) | null, since: AllTime | null,
 ): StoryCard[] {
   const { name, ratings, partner, toughest, opponent, upset, streak } = wrapped
@@ -146,7 +147,7 @@ function playerCards(
 
 /** Too few games to say much about the year, so it is those, and then everything before them. */
 function shortCards(
-  wrapped: PlayerWrapped, ever: PlayerWrapped, all: PlayedMatch[], group: boolean[], year: string, rank: Rank | null, since: AllTime | null,
+  wrapped: PlayerWrapped, ever: PlayerWrapped, all: readonly Row[], group: boolean[], year: string, rank: Rank | null, since: AllTime | null,
 ): StoryCard[] {
   const { name, played } = wrapped
   return cards([

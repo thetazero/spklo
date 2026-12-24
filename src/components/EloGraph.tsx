@@ -1,10 +1,10 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { capital, useVariants } from '../data/variants'
 import type { PlayerName } from '../engine/types'
-import type { MatchAnalysis } from '../engine/main'
+import { eloIn, type History, type Row } from '../engine/main'
 
 interface EloGraphProps {
-  allMatches: MatchAnalysis[]
+  history: History
   selectedPlayers: PlayerName[]
   /** Who else the one selected player plays as. Each gets a line, on one count of all their matches. */
   otherSelves?: PlayerName[]
@@ -12,47 +12,37 @@ interface EloGraphProps {
 
 const NOBODY: PlayerName[] = []
 
-export function EloGraph({ allMatches, selectedPlayers, otherSelves = NOBODY }: EloGraphProps) {
+export function EloGraph({ history, selectedPlayers, otherSelves = NOBODY }: EloGraphProps) {
   const { how, label } = useVariants()
   /** Which match is read out; the latest one until someone points at another. */
   const [picked, setPicked] = useState<number | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(800)
 
-  /** Each match's rating, and whose line it is on: the selected players' is 0. */
-  const history = useMemo(() => {
-    if (selectedPlayers.length === 0 || allMatches.length === 0) {
-      return []
-    }
-
-    // WHR fills in `smoothedElos`: the rating each player is judged to have had
-    // at that moment once the *whole* history is known. That is the curve worth
-    // plotting. Elo has no such thing, so fall back to the rating it went into
-    // the match with, plus a trailing point for the last update it applied.
-    const smoothed = allMatches.some(match => match.smoothedElos)
-    const eloAt = (match: MatchAnalysis, player: PlayerName): number =>
-      match.smoothedElos?.[player] ?? match.beforeElos[player] ?? 500
-    const eloAfter = (match: MatchAnalysis, player: PlayerName): number =>
-      eloAt(match, player) + (match.eloChanges.get(player) || 0)
-
+  /**
+   * The rating right after each match, and whose line it is on: the selected players' is 0. `slot` counts the matches,
+   * and has one more at the end for what the ratings are now, as they also move a little when others play.
+   */
+  const { points: series, slots, now } = useMemo(() => {
+    const { rows } = history
     const players = selectedPlayers.slice(0, 2)
     // One player: every match they played. Two: only the ones they played
     // together, charted as the team's combined rating.
     const lines = [players, ...otherSelves.map(p => [p])]
-    const relevant = allMatches.flatMap(match => {
-      const line = lines.findIndex(line => line.every(p => match.winTeam.has(p)) || line.every(p => match.loseTeam.has(p)))
-      return line < 0 ? [] : [{ match, line }]
+    const eloAt = (row: Row, line: number) => lines[line].reduce((sum, p) => sum + eloIn(row.after, p), 0)
+    const played = players.length === 0 ? [] : rows.flatMap(row => {
+      const line = lines.findIndex(line => line.every(p => row.winTeam.has(p)) || line.every(p => row.loseTeam.has(p)))
+      return line < 0 ? [] : [{ row, line }]
     })
-    if (relevant.length === 0) return []
-
-    const history = relevant.map(({ match, line }) => ({ line, elo: lines[line].reduce((sum, p) => sum + eloAt(match, p), 0) }))
-    if (!smoothed) {
-      const { match, line } = relevant[relevant.length - 1]
-      history.push({ line, elo: lines[line].reduce((sum, p) => sum + eloAfter(match, p), 0) })
-    }
-    return history
-  }, [selectedPlayers, otherSelves, allMatches])
-  const eloHistory = history.map(({ elo }) => elo)
+    const points = played.map(({ row, line }, slot) => ({ slot, line, elo: eloAt(row, line) }))
+    const since = [...new Set(played.map(({ line }) => line))]
+      .filter(line => played.filter(match => match.line === line).at(-1)!.row !== rows.at(-1))
+      .sort((a, b) => a - b)
+    points.push(...since.map(line => ({ slot: played.length, line, elo: eloAt(rows.at(-1)!, line) })))
+    const now = since.length > 0
+    return { points, slots: played.length + (now ? 1 : 0), now }
+  }, [selectedPlayers, otherSelves, history])
+  const eloHistory = series.map(({ elo }) => elo)
 
   // Draw the chart at whatever width the container actually has, so it never
   // forces the page to scroll sideways on a phone.
@@ -100,11 +90,12 @@ export function EloGraph({ allMatches, selectedPlayers, otherSelves = NOBODY }: 
   const chartHeight = height - marginTop - marginBottom
 
   // Calculate points for the line
-  const points = history.map(({ elo, line }, index) => {
-    // A single-match history has no span to spread over; pin it to the left edge.
-    const x = marginLeft + (eloHistory.length > 1 ? index / (eloHistory.length - 1) : 0) * chartWidth
+  const lastSlot = slots - 1
+  // A single-match history has no span to spread over; pin it to the left edge.
+  const xOf = (slot: number) => marginLeft + (lastSlot > 0 ? slot / lastSlot : 0) * chartWidth
+  const points = series.map(({ elo, line, slot }) => {
     const y = marginTop + chartHeight - ((elo - chartMin) / chartRange) * chartHeight
-    return { x, y, elo, line, matchIndex: index }
+    return { x: xOf(slot), y, elo, line, slot }
   })
 
   const lines = [selectedPlayers[0], ...otherSelves]
@@ -125,40 +116,40 @@ export function EloGraph({ allMatches, selectedPlayers, otherSelves = NOBODY }: 
 
   // X-axis ticks (fewer labels when there is less room for them)
   const xTickTarget = isNarrow ? 5 : 10
-  const xTickInterval = Math.max(1, Math.floor(eloHistory.length / xTickTarget))
-  // The last match always gets its label, so one just before it would sit on top of it.
-  const xTicks = points.filter((_, i) =>
-    i === eloHistory.length - 1 || (i % xTickInterval === 0 && eloHistory.length - 1 - i >= xTickInterval / 2)
+  const xTickInterval = Math.max(1, Math.floor(slots / xTickTarget))
+  const named = (slot: number) => (now && slot === lastSlot ? 'Now' : `Match ${slot + 1}`)
+  // The last one always gets its label, so one just before it would sit on top of it.
+  const xTicks = Array.from({ length: slots }, (_, slot) => slot).filter(slot =>
+    slot === lastSlot || (slot % xTickInterval === 0 && lastSlot - slot >= xTickInterval / 2)
   )
 
   // Hundreds of matches on a phone would run the dots together into a rope, so
   // they are only drawn when there is room between them.
-  const showDots = eloHistory.length === 1 || chartWidth / (eloHistory.length - 1) >= pointRadius * 3
+  const showDots = slots === 1 || chartWidth / lastSlot >= pointRadius * 3
 
-  const lastIndex = points.length - 1
   // Until someone points at a match, the latest on the selected players' own line.
-  const activeIndex = Math.min(picked ?? history.map(({ line }) => line).lastIndexOf(0), lastIndex)
-  const active = points[activeIndex]
+  const activeSlot = Math.min(picked ?? points.filter(({ line }) => line === 0).at(-1)!.slot, lastSlot)
+  const active = points.find(({ slot }) => slot === activeSlot)!
   const as = (line: number) => how(lines.find(l => l.line === line)!.name) ?? 'usual'
   const activeAs = lines.length > 1 ? `, ${as(active.line)}` : ''
 
   // Pick by the nearest match, so a finger can slide along the line.
   const pickNearest = (e: React.PointerEvent<SVGSVGElement>) => {
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left
-    const index = Math.round(((x - marginLeft) / chartWidth) * lastIndex)
-    setPicked(Math.max(0, Math.min(lastIndex, index)))
+    const index = Math.round(((x - marginLeft) / chartWidth) * lastSlot)
+    setPicked(Math.max(0, Math.min(lastSlot, index)))
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     const target = {
-      ArrowLeft: activeIndex - 1,
-      ArrowRight: activeIndex + 1,
+      ArrowLeft: activeSlot - 1,
+      ArrowRight: activeSlot + 1,
       Home: 0,
-      End: lastIndex,
+      End: lastSlot,
     }[e.key]
     if (target === undefined) return
     e.preventDefault()
-    setPicked(Math.max(0, Math.min(lastIndex, target)))
+    setPicked(Math.max(0, Math.min(lastSlot, target)))
   }
 
   return (
@@ -166,7 +157,7 @@ export function EloGraph({ allMatches, selectedPlayers, otherSelves = NOBODY }: 
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-lg font-semibold">ELO over time</h2>
         <p className="text-sm text-muted">
-          Match #{activeIndex + 1}{activeAs}: <span className="text-base font-semibold text-fg">{Math.round(active.elo)}</span>
+          {named(activeSlot)}{activeAs}: <span className="text-base font-semibold text-fg">{Math.round(active.elo)}</span>
         </p>
       </div>
       <div ref={containerRef} className="w-full">
@@ -179,9 +170,9 @@ export function EloGraph({ allMatches, selectedPlayers, otherSelves = NOBODY }: 
           tabIndex={0}
           aria-label={`ELO over time for ${lines.length > 1 ? lines.map(l => label(l.name)).join(' and ') : selectedPlayers.map(label).join(' and ')}, by match`}
           aria-valuemin={1}
-          aria-valuemax={points.length}
-          aria-valuenow={activeIndex + 1}
-          aria-valuetext={`Match ${activeIndex + 1}${activeAs}, ELO ${Math.round(active.elo)}`}
+          aria-valuemax={slots}
+          aria-valuenow={activeSlot + 1}
+          aria-valuetext={`${named(activeSlot)}${activeAs}, ELO ${Math.round(active.elo)}`}
           onKeyDown={handleKeyDown}
           onPointerDown={pickNearest}
           onPointerMove={pickNearest}
@@ -212,16 +203,16 @@ export function EloGraph({ allMatches, selectedPlayers, otherSelves = NOBODY }: 
           ))}
 
           {/* X-axis labels */}
-          {xTicks.map((point, i) => (
+          {xTicks.map(slot => (
             <text
-              key={i}
-              x={point.x}
+              key={slot}
+              x={now && slot === lastSlot ? width : xOf(slot)}
               y={height - marginBottom + 16}
-              textAnchor="middle"
+              textAnchor={now && slot === lastSlot ? 'end' : 'middle'}
               className="fill-muted"
               fontSize={tickFontSize}
             >
-              {point.matchIndex + 1}
+              {now && slot === lastSlot ? 'Now' : slot + 1}
             </text>
           ))}
 
@@ -251,14 +242,16 @@ export function EloGraph({ allMatches, selectedPlayers, otherSelves = NOBODY }: 
             <circle key={i} cx={point.x} cy={point.y} r={pointRadius} className={point.line === 0 ? 'fill-fg' : 'fill-muted'} />
           ))}
 
-          {/* Each line's name, at its end and clear of the other's. */}
+          {/* Each line's name, at its end, clear of the other's and of what the line did just before. */}
           {lines.length > 1 && lines.map(({ name, line, points }) => {
-            const { x, y } = points.at(-1)!
+            const { x, elo } = points.at(-1)!
+            const text = `${capital(as(line))} ${Math.round(elo)}`
+            const near = points.filter(p => Math.abs(p.x - x) < text.length * tickFontSize * 0.6).map(p => p.y)
             return (
               <text
                 key={name}
                 x={x}
-                y={line === highest.line ? y - 12 : y + 22}
+                y={line === highest.line ? Math.min(...near) - 12 : Math.max(...near) + 22}
                 textAnchor={x > marginLeft + chartWidth - 50 ? 'end' : x < marginLeft + 50 ? 'start' : 'middle'}
                 className={`stroke-page ${line === 0 ? 'fill-fg' : 'fill-muted'}`}
                 strokeWidth="4"
@@ -266,7 +259,7 @@ export function EloGraph({ allMatches, selectedPlayers, otherSelves = NOBODY }: 
                 fontSize={tickFontSize}
                 fontWeight="600"
               >
-                {capital(as(line))} {Math.round(points.at(-1)!.elo)}
+                {text}
               </text>
             )
           })}

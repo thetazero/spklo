@@ -1,10 +1,10 @@
-import type { PlayedMatch } from '../data/load'
+import type { Row } from '../engine/types'
 import type { PlayerName } from '../engine/types'
 import { personOf } from './wrapped'
 
 /** One of a person's matches. */
 export interface Bar {
-  match: PlayedMatch
+  match: Row
   won: boolean
   /** How little the ratings expected the result, from 0 to 1: the bar is as long as that. */
   surprise: number
@@ -15,7 +15,7 @@ export interface Bar {
  * A person's usual matches in the order played, without those left-handed or injured: a streak leaves them out, so
  * they would break it up. Those in `lit` are marked, or every win where there are none.
  */
-export function barsOf(matches: PlayedMatch[], name: PlayerName, lit: PlayedMatch[] = []): Bar[] {
+export function barsOf(matches: readonly Row[], name: PlayerName, lit: readonly Row[] = []): Bar[] {
   const marked = new Set(lit)
   return matches.filter((match) => match.winTeam.has(name) || match.loseTeam.has(name)).map((match) => {
     const won = match.winTeam.has(name)
@@ -24,7 +24,7 @@ export function barsOf(matches: PlayedMatch[], name: PlayerName, lit: PlayedMatc
 }
 
 /** Who a person played each of their matches with, however either was playing. */
-export function partnersOf(matches: PlayedMatch[], all: PlayedMatch[], name: PlayerName): PlayerName[] {
+export function partnersOf(matches: readonly Row[], all: readonly Row[], name: PlayerName): PlayerName[] {
   const people = new Map([...new Set(all.flatMap((match) => [...match.winTeam, ...match.loseTeam]))]
     .map((player) => [player, personOf(all, player)]))
   return matches.flatMap((match) => [match.winTeam, match.loseTeam].flatMap((team) => {

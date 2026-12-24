@@ -1,20 +1,19 @@
-import type { PlayedMatch } from '../data/load'
-import type { PlayerName } from '../engine/types'
+import { eloIn, type PlayerName, type Row } from '../engine/main'
 
 export interface Standing {
   name: PlayerName
   wins: number
   losses: number
-  /** Rating won and lost over the day so far, in Elo. */
+  /** What the day so far did to their rating, in Elo. That moves a little in matches they sit out too. */
   change: number
 }
 
 export interface DaySummary {
-  matches: PlayedMatch[]
+  matches: readonly Row[]
   /** The table before the first match, after it, and so on: one more than there are matches. */
   standings: Standing[][]
   /** The win the model thought least likely, if any winner was the underdog. */
-  upset: { match: PlayedMatch; chance: number } | null
+  upset: { match: Row; chance: number } | null
   climber: { name: PlayerName; change: number } | null
   /** The pair that won most above what it lost, from two wins up. */
   pair: { names: PlayerName[]; wins: number; losses: number } | null
@@ -26,12 +25,12 @@ const rank = (a: Standing, b: Standing) =>
   b.wins - b.losses - (a.wins - a.losses) || b.change - a.change || a.name.localeCompare(b.name)
 
 /** The days that have matches, oldest first. */
-export function playedDays(matches: PlayedMatch[]): string[] {
+export function playedDays(matches: readonly Row[]): string[] {
   return [...new Set(matches.flatMap((match) => match.played ?? []))].sort()
 }
 
 /** The day's matches, in the order played; null if there were none. */
-export function summarizeDay(all: PlayedMatch[], day: string): DaySummary | null {
+export function summarizeDay(all: readonly Row[], day: string): DaySummary | null {
   const matches = all.filter((match) => match.played === day)
   if (matches.length === 0) return null
 
@@ -46,12 +45,12 @@ export function summarizeDay(all: PlayedMatch[], day: string): DaySummary | null
     table = table
       .map((row) => {
         const won = match.winTeam.has(row.name)
-        if (!won && !match.loseTeam.has(row.name)) return row
+        const lost = match.loseTeam.has(row.name)
         return {
           name: row.name,
           wins: row.wins + (won ? 1 : 0),
-          losses: row.losses + (won ? 0 : 1),
-          change: row.change + (match.eloChanges.get(row.name) ?? 0),
+          losses: row.losses + (lost ? 1 : 0),
+          change: eloIn(match.after, row.name) - eloIn(matches[0].before, row.name),
         }
       })
       .sort(rank)

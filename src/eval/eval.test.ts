@@ -11,7 +11,7 @@ import {
   formatRelativeDiff,
   BASELINE_LOG_LOSS,
 } from './metrics'
-import type { MatchAnalysis } from '../engine/main'
+import type { Row } from '../engine/main'
 
 /**
  * The offline eval. Run it with:
@@ -101,8 +101,8 @@ describe('paired comparison', () => {
 })
 
 describe('metric math', () => {
-  const mk = (p: number): MatchAnalysis =>
-    ({ expectedWinProbability: p, winTeam: new Set(['A']), loseTeam: new Set(['B']) }) as unknown as MatchAnalysis
+  const mk = (p: number): Row =>
+    ({ expectedWinProbability: p, winTeam: new Set(['A']), loseTeam: new Set(['B']) }) as unknown as Row
 
   it('computes log loss, accuracy and brier from known inputs', () => {
     const s = computeSummaryStats([mk(0.5), mk(0.5)])
