@@ -71,7 +71,7 @@ export function Story({ label, cards }: { label: string; cards: StoryCard[] }) {
           <span className="text-sm text-muted">{at + 1} of {cards.length}</span>
           {at < last
             ? <Button primary onClick={() => setAt(at + 1)}>Next</Button>
-            : <Button onClick={() => setAt(0)}>Replay</Button>}
+            : <button className="-mr-2 min-h-11 px-2 font-medium text-accent" onClick={() => setAt(0)}>Replay</button>}
         </div>
       </div>
     </div>
