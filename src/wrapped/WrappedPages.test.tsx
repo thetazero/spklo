@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { PlayedMatch } from '../data/load'
+import { createEngine } from '../engine/main'
+import { WrappedPage, WrappedPlayerPage } from './WrappedPages'
+
+const games: [string, string[], string[]][] = [
+  ...Array.from({ length: 30 }, (): [string, string[], string[]] => ['2025-06-01', ['Old', 'Ann'], ['Cat', 'Dan']]),
+  ...Array.from({ length: 6 }, (): [string, string[], string[]] => ['2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan']]),
+  ...Array.from({ length: 5 }, (): [string, string[], string[]] => ['2026-01-02', ['Cat', 'Dan'], ['AnnLeft', 'Bob']]),
+  ['2026-01-03', ['Old', 'Eve'], ['Cat', 'Dan']],
+]
+const { engine, analyzedMatches } = createEngine(games.map(([, w, l]) => ({ winner: new Set(w), loser: new Set(l) })))
+const matches = analyzedMatches.map((match, i) => ({ ...match, played: games[i][0] }))
+
+let root: Root
+let page: HTMLElement
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  page = document.body.appendChild(document.createElement('div'))
+  root = createRoot(page)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  page.remove()
+  vi.unstubAllGlobals()
+})
+
+const open = (path: string, rated = engine, played: PlayedMatch[] = matches) => act(() => root.render(
+  <MemoryRouter key={path} initialEntries={[path]}>
+    <main>
+      <Routes>
+        <Route path="/" element={<p>Home</p>} />
+        <Route path="wrapped/:year" element={<WrappedPage matches={played} />} />
+        <Route path="wrapped/:year/player/:name" element={<WrappedPlayerPage engine={rated} matches={played} />} />
+      </Routes>
+    </main>
+  </MemoryRouter>,
+))
+const text = () => page.querySelector('main')!.textContent!
+const press = (key: string) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key })) })
+const through = () => {
+  const seen = [text()]
+  for (;;) {
+    press('ArrowRight')
+    if (text() === seen.at(-1)) return seen
+    seen.push(text())
+  }
+}
+
+it('lists who has one', () => {
+  open('/wrapped/2026')
+  const links = [...page.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+  expect(links).toEqual([
+    ...['Cat', 'Dan', 'Ann', 'Bob', 'Old'].map((n) => `/wrapped/2026/player/${n}`),
+  ])
+})
+
+it('goes through a year, and left-handed leads to the same one', () => {
+  open('/wrapped/2026/player/AnnLeft')
+  const seen = through()
+  // 5 left-handed games are a card of their own, so the first says nothing of them.
+  expect(seen[0]).toMatch(/11 gamesOver 2 days(?!You)/)
+  const left = seen.findIndex((t) => t.includes("Left-handed, you're"))
+  expect(seen[left]).toMatch(/Left-handed, you're\dth overall\d+ usual\d+ left-handed(\d+ apart)?Won 0 of 5/)
+  expect(seen[left - 1]).toContain('Your rating over 2026')
+  expect(seen[1]).toContain('You teamed up most withBob11 games')
+  expect(seen.some((t) => t.includes('Your toughest opponentCatYou won 6 of 11.Going by the ratings, it should have been '))).toBe(true)
+  expect(seen.at(-2)).toContain('The group played12 gamesYou were in 11')
+  expect(seen.at(-1)).toContain('Share')
+  // Beside the card: to its left goes back, to its right goes on.
+  const story = page.querySelector<HTMLElement>('[role=dialog]')!
+  story.firstElementChild!.getBoundingClientRect = () => ({ left: 300, width: 300 }) as DOMRect
+  const click = (clientX: number) => act(() => { story.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX })) })
+  click(100)
+  expect(text()).toBe(seen.at(-2))
+  click(800)
+  expect(text()).toBe(seen.at(-1))
+  press('ArrowLeft')
+  expect(text()).toBe(seen.at(-2))
+  press('Escape')
+  expect(text()).toBe('Home')
+})
+
+it('counts a winning streak up, and ends on its last five wins', () => {
+  // Its own timers: the rating card after it goes by frames.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    open('/wrapped/2026/player/Ann')
+    while (!page.querySelector('.streak')) press('ArrowRight')
+    const number = () => page.querySelector('[role=dialog] .text-5xl [aria-hidden]')!.textContent
+    const rows = () => [...page.querySelectorAll('.streak li')].map((row) => row.className)
+    expect(number()).toBe('1 win')
+    expect(page.querySelector('.sr-only')!.textContent).toBe('6 wins')
+    expect(rows()).toEqual(['', ...Array(5).fill('streak-next')])
+    for (let i = 0; i < 6; i++) act(() => { vi.runOnlyPendingTimers() })
+    expect(number()).toBe('6 wins')
+    expect(rows()).toEqual(['streak-gone', ...Array(5).fill('')])
+    expect(page.querySelector('.streak li')!.textContent).toBe('with Bob beat Cat + Dan')
+    // Leaving halfway stops it, and coming back starts it over.
+    press('ArrowRight')
+    expect(vi.getTimerCount()).toBe(0)
+    press('ArrowLeft')
+    expect(number()).toBe('1 win')
+    press('ArrowRight')
+    expect(vi.getTimerCount()).toBe(0)
+
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    press('ArrowLeft')
+    expect(number()).toBe('6 wins')
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('is shorter for someone there on their all-time matches', () => {
+  open('/wrapped/2026/player/Old')
+  const seen = through()
+  expect(seen[0]).not.toContain('day')
+  expect(seen.some((t) => t.includes('Won with Eveagainst Cat and Dan'))).toBe(true)
+  expect(seen.some((t) => t.includes('All-time31 games'))).toBe(true)
+  expect(seen.some((t) => t.includes('toughest'))).toBe(false)
+})
+
+const variantGames: [string, string[], string[]][] = [
+  ...Array.from({ length: 5 }, (): [string, string[], string[]] => ['2026-01-01', ['Ann', 'Bob'], ['Cat', 'Dan']]),
+  ...Array.from({ length: 5 }, (): [string, string[], string[]] => ['2026-01-02', ['Cat', 'Dan'], ['CrippleAnn', 'BobLeft']]),
+  ['2026-01-03', ['Cat', 'DanLeft'], ['Ann', 'Bob']],
+]
+const one = createEngine(variantGames.map(([, w, l]) => ({ winner: new Set(w), loser: new Set(l) })))
+const played = one.analyzedMatches.map((match, i) => ({ ...match, played: variantGames[i][0] }))
+
+it('compares someone injured for a day', () => {
+  open('/wrapped/2026/player/CrippleAnn', one.engine, played)
+  const ann = through()
+  expect(ann.join()).not.toContain('Cripple')
+  expect(ann[0]).not.toContain('left-handed')
+  while (!text().includes("Injured, you're")) press('ArrowLeft')
+  const plot = page.querySelector('[role=dialog] svg')!
+  expect(plot.getAttribute('aria-label')).toMatch(/^Rated \d+ usually and \d+ injured, \d+ apart$/)
+  // One day is a dot, beside the one line of the usual rating.
+  expect(plot.querySelectorAll('.wrapped-line')).toHaveLength(1)
+  expect(plot.querySelectorAll('circle')).toHaveLength(1)
+})
+
+it('mentions a few left-handed games only on the first card', () => {
+  open('/wrapped/2026/player/Dan', one.engine, played)
+  const dan = through()
+  expect(dan[0]).toContain('You played 1 of the games left-handed.')
+  expect(dan.some((t) => t.includes("Left-handed, you're"))).toBe(false)
+})
+
+it('says so when it was all in one day, and who they faced most when nobody was tough', () => {
+  const day = createEngine(Array.from({ length: 10 }, () => ({ winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) })))
+  open('/wrapped/2026/player/Ann', day.engine, day.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
+  const seen = through()
+  expect(seen[0]).toContain('10 gamesAll in one day')
+  expect(seen.some((t) => t.includes('You faced mostCatYou won 10 of 10'))).toBe(true)
+})
+
+it('says when someone has none', () => {
+  open('/wrapped/2026/player/Eve')
+  expect(text()).toContain('no wrapped here')
+})
+
+it('says who an upset was with and against, and nothing more', () => {
+  const strong = Array.from({ length: 10 }, () => ({ winner: new Set(['Cat', 'Dan']), loser: new Set(['Ann', 'Bob']) }))
+  const upset = createEngine([...strong, { winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) }])
+  open('/wrapped/2026/player/Ann', upset.engine, upset.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
+  expect(through().find((t) => t.includes('Your biggest upset'))).toMatch(/Your biggest upset\d+% chanceYou and Bob beat Cat and DanBack/)
+})
+
+it('has a card since the first year after the rating, and in place of the all-time count of the shorter one', () => {
+  const earlier = matches.map((match) => ({ ...match, played: match.played.replace('2025', '2021') }))
+  open('/wrapped/2026/player/Ann', engine, earlier)
+  const ann = through()
+  expect(ann[ann.findIndex((t) => t.includes('Your rating over 2026')) + 1]).toContain('Since 202141 games36 wins')
+  open('/wrapped/2026/player/Old', engine, earlier)
+  const old = through()
+  expect(old.filter((t) => t.includes('Since 202131 games31 wins'))).toHaveLength(1)
+  expect(old.some((t) => t.includes('All-time31 games') || t.includes('Rated'))).toBe(false)
+  open('/wrapped/2021/player/Ann', engine, earlier)
+  expect(through().some((t) => t.includes('Since'))).toBe(false)
+})
+
+it('leaves out the card since the first year when the rating fell by 10 or more, and nobody else loses theirs', () => {
+  const played = matches.map((match) => ({ ...match, played: match.played.replace('2025', '2021') }))
+  const year = played.filter((match) => match.played.startsWith('2026') && (match.winTeam.has('Ann') || match.loseTeam.has('Ann')))
+  const falling = (by: number) => played.map((match) => match === year.at(-1)
+    ? { ...match, smoothedElos: { ...match.smoothedElos, Ann: Math.round(year[0].smoothedElos!.Ann) - by } } : match)
+  open('/wrapped/2026/player/Ann', engine, falling(10))
+  const rough = through()
+  expect(rough.some((t) => t.includes("You'll get them in 2027."))).toBe(true)
+  expect(rough.some((t) => t.includes('Since 2021'))).toBe(false)
+  open('/') // The same page again would stay on its last card.
+  open('/wrapped/2026/player/Ann', engine, falling(9))
+  const fine = through()
+  expect(fine.some((t) => t.includes("You'll get them in 2027."))).toBe(false)
+  expect(fine.some((t) => t.includes('Since 2021'))).toBe(true)
+})

@@ -1,0 +1,55 @@
+import type { ReactNode } from 'react'
+import { count } from './count'
+import type { Named, Upset } from './wrapped'
+
+/** What a card is about, the one big thing on it, and the detail under that. */
+export function Card({ label, big, children }: { label: string; big: ReactNode; children?: ReactNode }) {
+  return (
+    <>
+      <p className="wrapped-in text-lg text-muted">{label}</p>
+      <p className="wrapped-in mt-1 text-5xl leading-tight font-bold break-words md:text-6xl">{big}</p>
+      {children && <div className="wrapped-in mt-4 text-lg md:text-xl">{children}</div>}
+    </>
+  )
+}
+
+export function ToughestCard({ who: { name, matches, wins, expected } }: { who: Named }) {
+  return (
+    <Card label="Your toughest opponent" big={name}>
+      <p>You won {wins || 'none'} of {matches}.</p>
+      {/* Always above the wins: the toughest is at least half a win short, and a half rounds up. */}
+      <p className="text-balance">Going by the ratings, it should have been {Math.round(expected)}.</p>
+    </Card>
+  )
+}
+
+/** A name that is not broken over two lines. */
+const whole = (name: string) => name.replaceAll(' ', '\u00a0')
+
+export function UpsetCard({ name, upset: { match, chance } }: { name: string; upset: Upset }) {
+  return (
+    <Card label="Your biggest upset" big={`${Math.round(chance * 100)}% chance`}>
+      <p>
+        You and {[...match.winTeam].filter((one) => one !== name).map(whole)} beat {[...match.loseTeam].map(whole).join(' and ')}
+      </p>
+    </Card>
+  )
+}
+
+/** The group's games in the order played, one dot each, with the player's own lit. */
+export function GroupCard({ games }: { games: boolean[] }) {
+  const own = games.filter(Boolean).length
+  // No taller than two thirds of its width, however many games there are, so that the card never scrolls.
+  const perRow = Math.max(15, Math.ceil(Math.sqrt(games.length * 1.5)))
+  return (
+    <Card label="The group played" big={count(games.length, 'game', 'games')}>
+      <p>You were in {own === games.length ? 'every one' : own}</p>
+      <svg viewBox={`0 0 ${perRow * 20} ${Math.ceil(games.length / perRow) * 20}`} className="mt-5 w-full" aria-hidden="true">
+        {games.map((mine, i) => (
+          <circle key={i} cx={(i % perRow) * 20 + 10} cy={Math.floor(i / perRow) * 20 + 10} r="6.5"
+            fill={mine ? 'var(--color-fg)' : 'var(--color-line)'} />
+        ))}
+      </svg>
+    </Card>
+  )
+}
