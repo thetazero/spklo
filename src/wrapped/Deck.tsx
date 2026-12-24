@@ -67,7 +67,7 @@ export function Deck({ label, cards, last: ending }: { label: string; cards: Rea
           {/* The key plays each card in afresh. */}
           {at === last ? ending(() => setAt(0)) : (
             <div key={at} className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-5">
-              <div className="my-auto pt-2 pb-8">{cards[at]}</div>
+              <div className="my-auto pt-2 pb-6">{cards[at]}</div>
             </div>
           )}
         </div>

@@ -53,7 +53,8 @@ export function Poster({ ref, name, year, poster: { say, art, small } }: PosterP
         <tspan fontSize="36" fontWeight="400" fillOpacity="0.7">spikeball</tspan> {year}
       </text>
       <g className="poster-land">
-        <text x={MARGIN - size * 0.03} y={base} fontSize={size} fontWeight="800" letterSpacing={-0.04 * size}>{say.big}</text>
+        {/* Set tight, but for a dash, which would touch the numbers. */}
+        <text x={MARGIN - size * 0.03} y={base} fontSize={size} fontWeight="800" letterSpacing={say.big.includes('-') ? 0 : -0.04 * size}>{say.big}</text>
         {after.lines.map((line, i) => <text key={i} x={MARGIN} y={afterAt(i)} fontSize={after.size} fontWeight="700">{line}</text>)}
         {end.lines.map((line, i) => <text key={i} x={MARGIN} y={endAt(i)} fontSize={end.size}>{line}</text>)}
       </g>
