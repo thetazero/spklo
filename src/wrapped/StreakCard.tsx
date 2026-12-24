@@ -40,7 +40,7 @@ export function StreakCard({ label, name, streak }: { label: string; name: Playe
   const gone = Math.max(0, shown - ROWS)
   return (
     // Read out as the finished card: only the hidden number changes.
-    <Card label={label} big={<><span aria-hidden="true">{wins(shown)}</span><span className="sr-only">{wins(total)}</span></>}>
+    <Card label={label} text={wins(total)} big={<><span aria-hidden="true" className="tabular-nums">{wins(shown)}</span><span className="sr-only">{wins(total)}</span></>}>
       <div ref={box} className="streak" style={{ height: `calc(${Math.min(total, ROWS)} * var(--row))` }}>
         <ol style={{ transform: `translateY(calc(${-gone} * var(--row)))` }}>
           {streak.map((match, i) => (

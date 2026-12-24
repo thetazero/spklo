@@ -20,6 +20,7 @@ let root: Root
 let page: HTMLElement
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   page = document.body.appendChild(document.createElement('div'))
   root = createRoot(page)
 })
@@ -69,11 +70,11 @@ it('goes through a year, and left-handed leads to the same one', () => {
   expect(seen[left - 1]).toContain('Your rating over 2026')
   expect(seen[1]).toContain('You teamed up most withBob11 games')
   expect(seen.some((t) => t.includes('Your toughest opponentCatYou won 6 of 11.Going by the ratings, it should have been '))).toBe(true)
-  expect(seen.at(-2)).toContain('The group played12 gamesYou were in 11')
+  expect(seen.at(-2)).toContain('In 2026 the group played12 gamesYou were in 11')
   expect(seen.at(-1)).toContain('Share')
   // Beside the card: to its left goes back, to its right goes on.
   const story = page.querySelector<HTMLElement>('[role=dialog]')!
-  story.firstElementChild!.getBoundingClientRect = () => ({ left: 300, width: 300 }) as DOMRect
+  story.querySelector('.story-card')!.getBoundingClientRect = () => ({ left: 300, width: 300 }) as DOMRect
   const click = (clientX: number) => act(() => { story.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX })) })
   click(100)
   expect(text()).toBe(seen.at(-2))
@@ -91,7 +92,7 @@ it('counts a winning streak up, and ends on its last five wins', () => {
   try {
     open('/wrapped/2026/player/Ann')
     while (!page.querySelector('.streak')) press('ArrowRight')
-    const number = () => page.querySelector('[role=dialog] .text-5xl [aria-hidden]')!.textContent
+    const number = () => page.querySelector('[role=dialog] .wrapped-big [aria-hidden]')!.textContent
     const rows = () => [...page.querySelectorAll('.streak li')].map((row) => row.className)
     expect(number()).toBe('1 win')
     expect(page.querySelector('.sr-only')!.textContent).toBe('6 wins')
@@ -140,7 +141,7 @@ it('compares someone injured for a day', () => {
   expect(ann.join()).not.toContain('Cripple')
   expect(ann[0]).not.toContain('left-handed')
   while (!text().includes("Injured, you're")) press('ArrowLeft')
-  const plot = page.querySelector('[role=dialog] svg')!
+  const plot = page.querySelector('[role=dialog] svg[role=img]')!
   expect(plot.getAttribute('aria-label')).toMatch(/^Rated \d+ usually and \d+ injured, \d+ apart$/)
   // One day is a dot, beside the one line of the usual rating.
   expect(plot.querySelectorAll('.wrapped-line')).toHaveLength(1)
@@ -171,7 +172,7 @@ it('says who an upset was with and against, and nothing more', () => {
   const strong = Array.from({ length: 10 }, () => ({ winner: new Set(['Cat', 'Dan']), loser: new Set(['Ann', 'Bob']) }))
   const upset = createEngine([...strong, { winner: new Set(['Ann', 'Bob']), loser: new Set(['Cat', 'Dan']) }])
   open('/wrapped/2026/player/Ann', upset.engine, upset.analyzedMatches.map((match) => ({ ...match, played: '2026-01-01' })))
-  expect(through().find((t) => t.includes('Your biggest upset'))).toMatch(/Your biggest upset\d+% chanceYou and Bob beat Cat and DanBack/)
+  expect(through().find((t) => t.includes('Your biggest upset'))).toMatch(/Your biggest upset\d+% chanceYou and Bob beat Cat and Dan$/)
 })
 
 it('has a card since the first year after the rating, and in place of the all-time count of the shorter one', () => {
@@ -183,8 +184,35 @@ it('has a card since the first year after the rating, and in place of the all-ti
   const old = through()
   expect(old.filter((t) => t.includes('Since 202131 games31 wins'))).toHaveLength(1)
   expect(old.some((t) => t.includes('All-time31 games') || t.includes('Rated'))).toBe(false)
+  // The group's games are of the year, which follows all of theirs.
+  expect(old.some((t) => t.includes('In 2026 the group played12 games'))).toBe(true)
   open('/wrapped/2021/player/Ann', engine, earlier)
-  expect(through().some((t) => t.includes('Since'))).toBe(false)
+  const first = through()
+  expect(first.some((t) => t.includes('Since'))).toBe(false)
+  expect(first.some((t) => t.includes('In 2021 the group played30 games'))).toBe(true)
+})
+
+it('has nothing but Close on a card, and labelled buttons to go on and back', () => {
+  open('/wrapped/2026/player/Ann')
+  const buttons = () => [...page.querySelectorAll<HTMLButtonElement>('[role=dialog] button')]
+  const named = (name: string) => buttons().find((b) => b.getAttribute('aria-label') === name)!
+  expect(buttons().map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['Previous', 'Close', 'Next'])
+  const cards = through()
+  expect(named('Next').disabled).toBe(true)
+  // Whose it is, on the first card and on the last.
+  expect(cards.map((t) => /^Ann/.test(t)).filter(Boolean)).toHaveLength(2)
+  const replay = buttons().find((b) => b.textContent === 'Replay')!
+  replay.focus()
+  act(() => replay.click())
+  expect(text()).toBe(cards[0])
+  expect(document.activeElement).toBe(page.querySelector('[role=dialog]'))
+  expect(named('Previous').disabled).toBe(true)
+  act(() => named('Next').click())
+  expect(text()).toBe(cards[1])
+  act(() => named('Previous').click())
+  expect(text()).toBe(cards[0])
+  act(() => named('Close').click())
+  expect(text()).toBe('Home')
 })
 
 it('leaves out the card since the first year when the rating fell by 10 or more, and nobody else loses theirs', () => {

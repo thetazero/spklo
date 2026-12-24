@@ -31,7 +31,7 @@ it('leads with a place in the top 3, then a climb, a streak, an upset, any rise,
   })
   const least = upset(0.24)
   expect(ending(year(500, 529, { upset: least, streak: wins(4) }), at(4))).toEqual({
-    kind: 'upset', big: '24%', words: 'chance, and won', detail: ['with Bob,', 'against Cat + Dan'], lit: [least.match],
+    kind: 'upset', big: '24%', words: 'chance', detail: ['Ann and Bob', 'beat Cat and Dan'], lit: [least.match],
   })
   expect(ending(year(500, 501), at(4))).toMatchObject({ kind: 'rise', big: '500 → 501', words: '4th overall' })
   expect(ending(year(500.1, 500.4), at(4))).toEqual({ kind: 'games', big: '12', words: 'games', detail: [] })

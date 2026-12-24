@@ -21,8 +21,8 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-/** Shares a page of the site: `path` is its address after the #. A `primary` one starts a line, and stays put when it answers. */
-export function ShareButton({ path, title, primary }: { path: string; title: string; primary?: boolean }) {
+/** Shares a page of the site: `path` is its address after the #. */
+export function ShareButton({ path, title }: { path: string; title: string }) {
   const [said, setSaid] = useState('')
 
   const share = async () => {
@@ -39,9 +39,9 @@ export function ShareButton({ path, title, primary }: { path: string; title: str
   }
 
   return (
-    <span className={`flex items-center ${primary ? 'flex-row-reverse justify-end' : ''}`}>
-      <span role="status" className={`text-sm text-muted ${!said ? '' : primary ? 'ml-3' : 'mr-3'}`}>{said}</span>
-      <Button primary={primary} onClick={share}>Share</Button>
+    <span className="flex items-center">
+      <span role="status" className={`text-sm text-muted ${said ? 'mr-3' : ''}`}>{said}</span>
+      <Button onClick={share}>Share</Button>
     </span>
   )
 }

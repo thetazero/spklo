@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { Page } from '../components/Page'
-import { ShareButton } from '../components/ShareButton'
 import type { PlayedMatch } from '../data/load'
 import type { Engine } from '../engine/main'
 import type { PlayerName } from '../engine/types'
 import { AllTimeCard } from './AllTimeCard'
-import { barsOf, company, partnersOf } from './bars'
+import { barsOf } from './bars'
 import { count, ordinal } from './count'
 import { EndCard } from './EndCard'
+import { factsOf } from './facts'
 import { ending, type Rank } from './headline'
 import { playerLink } from './links'
 import { Card, GroupCard, ToughestCard, UpsetCard } from './parts'
@@ -99,25 +99,24 @@ const games = (n: number) => count(n, 'game', 'games')
 
 /** `leftCard`: there is a card about their left-handed games, so this one need not mention them. */
 const start = ({ name, matches, days, left }: PlayerWrapped, year: string, leftCard = false) => card('start', (
-  <Card label={`${name}, your ${soFar(year)}`} big={games(matches)}>
+  <Card words label={`${name}, your ${soFar(year)}`} big={games(matches)}>
     {days > 1 ? <p>Over {days} days</p> : matches > 1 ? <p>All in one day</p> : null}
     {left > 0 && !leftCard && <p className="mt-2 text-base text-muted">You played {left} of the games left-handed.</p>}
   </Card>
 ))
 
-/** With `ever`, few games this year: then the bars are all of their games. */
-const end = (wrapped: PlayerWrapped, all: PlayedMatch[], year: string, rank: Rank | null, ever?: PlayerWrapped) => {
-  const { name } = wrapped
-  const title = `${name}'s ${year} in spikeball`
+/** With `ever`, few games this year: then the poster is of all their games. */
+const end = (wrapped: PlayerWrapped, all: PlayedMatch[], year: string, rank: Rank | null, ever?: PlayerWrapped): StoryCard => {
+  const { name, ratings } = wrapped
   const best = ending(wrapped, rank)
   const matches = ever ? all : inYear(all, year)
-  const line = ever ? `${games(ever.matches)} all-time, ${wrapped.matches} in ${year}`
-    : [best.kind === 'games' ? null : games(wrapped.matches), company(partnersOf(matches, all, name))].filter((part) => part).join(', ')
-  return card('end', (
-    <EndCard title={title} ending={best} bars={barsOf(matches, name, best.lit)} line={line}>
-      <ShareButton primary path={playerLink(year, name)} title={title} />
-    </EndCard>
-  ))
+  return {
+    id: 'end',
+    content: (replay) => (
+      <EndCard name={name} year={year} ending={best} bars={barsOf(matches, name, best.lit)} elos={ratings.map((r) => r.elo)}
+        facts={factsOf(best, wrapped, matches, all, rank, ever)} onReplay={replay} />
+    ),
+  }
 }
 
 const allTimeCard = (since: AllTime, year: string) => card('since', <AllTimeCard ever={since} year={year} />)
@@ -130,17 +129,17 @@ function playerCards(
   const compared = ratings.length > 0 ? variant : null
   return cards([
     start(wrapped, year, compared?.how === 'left'),
-    partner && card('partner', <Card label="You teamed up most with" big={partner.name}><p>{games(partner.matches)}</p></Card>),
+    partner && card('partner', <Card words label="You teamed up most with" big={partner.name}><p>{games(partner.matches)}</p></Card>),
     toughest ? card('against', <ToughestCard who={toughest} />)
       : opponent && card('against', (
-        <Card label="You faced most" big={opponent.name}><p>You won {opponent.wins || 'none'} of {opponent.matches}</p></Card>
+        <Card words label="You faced most" big={opponent.name}><p>You won {opponent.wins || 'none'} of {opponent.matches}</p></Card>
       )),
     upset && card('upset', <UpsetCard name={name} upset={upset} />),
     streak.length >= 3 ? card('streak', <StreakCard label="Your longest winning streak" name={name} streak={streak} />) : null,
     ratings.length > 1 ? card('rating', <RatingCard ratings={ratings} year={year} place={rank && ordinal(rank.place)} />) : null,
     since && allTimeCard(since, year),
     compared && card('variant', <VariantCard usual={ratings} variant={compared} place={compared.place} />),
-    card('group', <GroupCard games={group} />),
+    card('group', <GroupCard games={group} year={year} />),
     end(wrapped, all, year, rank),
   ])
 }
@@ -169,13 +168,13 @@ function shortCards(
         </ul>
       </>
     )) : null,
-    since ? allTimeCard(since, year) : card('ever', <Card label="All-time" big={games(ever.matches)} />),
+    since ? allTimeCard(since, year) : card('ever', <Card words label="All-time" big={games(ever.matches)} />),
     ever.partner && card('partner', (
-      <Card label="All-time, you teamed up most with" big={ever.partner.name}><p>{games(ever.partner.matches)}</p></Card>
+      <Card words label="All-time, you teamed up most with" big={ever.partner.name}><p>{games(ever.partner.matches)}</p></Card>
     )),
     ever.streak.length >= 3 ? card('streak', <StreakCard label="Your all-time longest winning streak" name={name} streak={ever.streak} />) : null,
-    rank && card('rank', <Card label="Your rank now" big={ordinal(rank.place)}>{!since && <p>Rated {Math.round(rank.elo)}.</p>}</Card>),
-    card('group', <GroupCard games={group} />),
+    rank && card('rank', <Card words label="Your rank now" big={ordinal(rank.place)}>{!since && <p>Rated {Math.round(rank.elo)}.</p>}</Card>),
+    card('group', <GroupCard games={group} year={year} />),
     end(wrapped, all, year, rank, ever),
   ])
 }
