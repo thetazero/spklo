@@ -16,6 +16,8 @@ RUN SPKLO_DIST=/dist cargo build --release --locked --bin spklo
 FROM scratch
 COPY --from=build --chown=1000:1000 /data /data
 COPY --from=build /server/target/release/spklo /spklo
+# What box shows while the site is not up. box.py copies it out of the image.
+COPY server/down.html /down.html
 USER 1000:1000
 VOLUME /data
 EXPOSE 8080
