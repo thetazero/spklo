@@ -70,7 +70,7 @@ it('goes through a year, and left-handed leads to the same one', () => {
   expect(seen[left - 1]).toContain('Your rating over 2026')
   expect(seen[1]).toContain('You teamed up most withBob11 games')
   expect(seen.some((t) => t.includes('Your toughest opponentCatYou won 6 of 11.Going by the ratings, it should have been '))).toBe(true)
-  expect(seen.at(-2)).toContain('The group played12 gamesYou were in 11')
+  expect(seen.at(-2)).toContain('In 2026 the group played12 gamesYou were in 11')
   expect(seen.at(-1)).toContain('Share')
   // Beside the card: to its left goes back, to its right goes on.
   const story = page.querySelector<HTMLElement>('[role=dialog]')!
@@ -184,8 +184,12 @@ it('has a card since the first year after the rating, and in place of the all-ti
   const old = through()
   expect(old.filter((t) => t.includes('Since 202131 games31 wins'))).toHaveLength(1)
   expect(old.some((t) => t.includes('All-time31 games') || t.includes('Rated'))).toBe(false)
+  // The group's games are of the year, which follows all of theirs.
+  expect(old.some((t) => t.includes('In 2026 the group played12 games'))).toBe(true)
   open('/wrapped/2021/player/Ann', engine, earlier)
-  expect(through().some((t) => t.includes('Since'))).toBe(false)
+  const first = through()
+  expect(first.some((t) => t.includes('Since'))).toBe(false)
+  expect(first.some((t) => t.includes('In 2021 the group played30 games'))).toBe(true)
 })
 
 it('has nothing but Close on a card, and labelled buttons to go on and back', () => {

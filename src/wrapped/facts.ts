@@ -28,7 +28,7 @@ export function factsOf(
   const facts: (Fact | false | null | undefined)[] = [
     kind !== 'games' && { label: label('Games'), value: `${games}` },
     partners.length > 0 && { label: label('Most with'), value: partners.join(' + ') },
-    toughest ? { label: label('Toughest'), value: toughest.name } : opponent && { label: label('Faced most'), value: opponent.name },
+    toughest ? { label: label('Toughest opponent'), value: toughest.name } : opponent && { label: label('Faced most'), value: opponent.name },
     kind !== 'climb' && kind !== 'rise' && elo !== undefined && { label: 'Rating', value: `${Math.round(elo)}${place}` },
     kind !== 'streak' && streak.length >= STREAK_MIN && { label: label('Longest streak'), value: count(streak.length, 'win', 'wins') },
     kind !== 'upset' && upset && { label: label('Biggest upset'), value: `${Math.max(1, Math.round(upset.chance * 100))}% chance` },

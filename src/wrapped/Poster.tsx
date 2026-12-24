@@ -7,7 +7,7 @@ import { FONT, fit } from './text'
 
 const MARGIN = 64
 /** The second column of facts. */
-const COLUMN = 560
+const COLUMN = 580
 /** Where the block with the facts begins: the wins stand on it, and the losses are cut into it. */
 const GROUND = 1130
 const CUT = 170
@@ -43,7 +43,7 @@ export function Poster({ ref, name, year, ending: { kind, big, words, detail }, 
       aria-label={`${name}, spikeball ${year}: ${said}. ${facts.map((fact) => `${fact.label}: ${fact.value}`).join('. ')}.`}
       fontFamily={FONT} style={{ fontVariantNumeric: 'normal' }} fill={INK}>
       <rect width={WIDTH} height={HEIGHT} fill={PAPER} />
-      <rect y={GROUND} width={WIDTH} height={HEIGHT - GROUND} />
+      <rect y={GROUND} width={WIDTH} height={HEIGHT - GROUND} shapeRendering="crispEdges" />
       {rated ? <Climb elos={elos} height={height} /> : <Skyline bars={bars} height={height} />}
 
       <text x={MARGIN} y="116" fontSize={fit(name, 56, 520)} fontWeight="700">{name}</text>
@@ -59,11 +59,12 @@ export function Poster({ ref, name, year, ending: { kind, big, words, detail }, 
       <g fill={PAPER}>
         {facts.map(({ label, value }, i) => {
           const x = i % 2 ? COLUMN : MARGIN
+          const room = i % 2 ? WIDTH - MARGIN - COLUMN : COLUMN - MARGIN - 70
           const y = (facts.length > 2 ? 1368 : 1430) + Math.floor(i / 2) * 134
           return (
             <g key={label}>
-              <text x={x} y={y} fontSize="34" fillOpacity="0.75">{label}</text>
-              <text x={x} y={y + 60} fontSize={fit(value, 56, i % 2 ? WIDTH - MARGIN - COLUMN : COLUMN - MARGIN - 30)} fontWeight="700">{value}</text>
+              <text x={x} y={y} fontSize={fit(label, 34, room, 400)} fillOpacity="0.75">{label}</text>
+              <text x={x} y={y + 60} fontSize={fit(value, 56, room)} fontWeight="700">{value}</text>
             </g>
           )
         })}
@@ -90,7 +91,7 @@ function Skyline({ bars, height }: { bars: Bar[]; height: number }) {
       {bars.map((bar, i) => {
         const size = bar.won ? up.get(bar)! * height : down.get(bar)! * CUT
         return (
-          <rect key={i} x={i * pitch + gap / 2} width={pitch - gap} y={bar.won ? GROUND - size : GROUND - 3} height={bar.won ? size : size + 3}
+          <rect key={i} x={i * pitch + gap / 2} width={pitch - gap} y={bar.won ? GROUND - size : GROUND - 6} height={bar.won ? size : size + 6}
             fill={!bar.won ? PAPER : bar.lit ? BLUE : INK}
             className={`poster-bar ${bar.won ? 'poster-won' : 'poster-lost'} ${bar.won && bar.lit ? 'poster-lit' : ''}`}
             style={{ '--at': i / bars.length } as CSSProperties} />

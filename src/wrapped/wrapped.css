@@ -177,7 +177,10 @@
   line-height: 1.1;
 }
 .wrapped-big p { font-size: min(4rem, 96cqw / var(--ems)); }
-.wrapped-words { line-height: 0.95; }
+.wrapped-words {
+  padding-bottom: 0.5rem;
+  line-height: 0.95;
+}
 .wrapped-words p {
   font-size: min(8.5rem, 17dvh, 96cqw / var(--ems));
   letter-spacing: -0.03em;

@@ -138,7 +138,7 @@ function playerCards(
     ratings.length > 1 ? card('rating', <RatingCard ratings={ratings} year={year} place={rank && ordinal(rank.place)} />) : null,
     since && allTimeCard(since, year),
     compared && card('variant', <VariantCard usual={ratings} variant={compared} place={compared.place} />),
-    card('group', <GroupCard games={group} />),
+    card('group', <GroupCard games={group} year={year} />),
     end(wrapped, all, year, rank),
   ])
 }
@@ -173,7 +173,7 @@ function shortCards(
     )),
     ever.streak.length >= 3 ? card('streak', <StreakCard label="Your all-time longest winning streak" name={name} streak={ever.streak} />) : null,
     rank && card('rank', <Card words label="Your rank now" big={ordinal(rank.place)}>{!since && <p>Rated {Math.round(rank.elo)}.</p>}</Card>),
-    card('group', <GroupCard games={group} />),
+    card('group', <GroupCard games={group} year={year} />),
     end(wrapped, all, year, rank, ever),
   ])
 }

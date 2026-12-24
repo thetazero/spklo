@@ -47,12 +47,12 @@ export function UpsetCard({ name, upset: { match, chance } }: { name: string; up
 }
 
 /** The group's games in the order played, one dot each, with the player's own lit. */
-export function GroupCard({ games }: { games: boolean[] }) {
+export function GroupCard({ games, year }: { games: boolean[]; year: string }) {
   const own = games.filter(Boolean).length
   // No taller than two thirds of its width, however many games there are, so that the card never scrolls.
   const perRow = Math.max(15, Math.ceil(Math.sqrt(games.length * 1.5)))
   return (
-    <Card label="The group played" big={count(games.length, 'game', 'games')}>
+    <Card label={`In ${year} the group played`} big={count(games.length, 'game', 'games')}>
       <p>You were in {own === games.length ? 'every one' : own}</p>
       <svg viewBox={`0 0 ${perRow * 20} ${Math.ceil(games.length / perRow) * 20}`} className="mt-5 w-full" aria-hidden="true">
         {games.map((mine, i) => (

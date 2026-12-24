@@ -18,7 +18,7 @@ const said = (wrapped: PlayerWrapped, rank: Rank | null, ever?: PlayerWrapped, m
   factsOf(ending(wrapped, rank), wrapped, matches, matches, rank, ever).map(({ label, value }) => `${label}: ${value}`)
 
 it('has four, and leaves out what the headline says', () => {
-  const [, ...rest] = ['Games: 12', 'Most with: Bob', 'Toughest: Cat']
+  const [, ...rest] = ['Games: 12', 'Most with: Bob', 'Toughest opponent: Cat']
   // A streak.
   expect(said(year(600, 600), { place: 5, elo: 600 })).toEqual(['Games: 12', ...rest, 'Rating: 600, 5th'])
   // A place, and then only the rating.
@@ -53,5 +53,5 @@ it('never says that a rating fell, or a place past 10th', () => {
 it('is of all their games for someone with few this year', () => {
   const ever = year(500, 600, { matches: 184, toughest: named('Eve') })
   expect(said(year(600, 600, { matches: 3 }), { place: 1, elo: 830 }, ever))
-    .toEqual(['Games, all-time: 184', 'Most with, all-time: Bob', 'Toughest, all-time: Eve', 'Rating: 830'])
+    .toEqual(['Games, all-time: 184', 'Most with, all-time: Bob', 'Toughest opponent, all-time: Eve', 'Rating: 830'])
 })
