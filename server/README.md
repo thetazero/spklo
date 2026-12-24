@@ -10,10 +10,13 @@
 {"id":404,"at":"2026-12-23T22:05:00Z","type":"game","era":"new","played":"2026-12-23","win":["Losha","Neel"],"lose":["Simon","Axel"]}
 {"id":405,"at":"2026-12-23T22:09:00Z","type":"fix","game":404,"lose":["Simon","August"]}
 {"id":406,"at":"2026-12-24T18:00:00Z","type":"remove","game":398,"why":"entered twice"}
+{"id":407,"at":"2026-12-24T18:05:00Z","type":"variant","name":"CrippleNeel","of":"Neel","as":"injured"}
 ```
 
 - `at` is when it was recorded (UTC); `played` is the day of the game, `null` where nobody kept it.
 - A `fix` changes only the fields it names; `"played":null` takes the date away.
+- A `variant` says a name is someone playing another way. They stay rated apart, but no game can have both in it, or two
+  variants of one person. A later one for the same name replaces it; `"of":null` (without `as`) undoes it.
 - `era` is `old` for the letters-only file of 2021 and `new` for everything since.
 - Games are in the order played: undated ones first, then by day, then as recorded.
 - `"more":true` says the next line came in the same request. A request counts only when all its lines are there.
@@ -24,7 +27,7 @@
 
 | | |
 |---|---|
-| `GET /api/games` | `{"events": 406, "games": [{id, era, played, win, lose}]}` |
+| `GET /api/games` | `{"events": 406, "games": [{id, era, played, win, lose}], "variants": [{name, of, as}]}` |
 | `GET /api/log` | the log as it is on disk |
 | `POST /api/events` | `{"after": 406, "events": [...]}` without `id` and `at`: records all or none. Needs `Authorization: Bearer <token>` |
 
@@ -42,6 +45,9 @@ npm run build && cd server && SPKLO_DATA=/tmp SPKLO_BIND=127.0.0.1 cargo run
 ## Deploy
 
 Merging to `main` publishes `ghcr.io/thetazero/spklo`. The version that is live is pinned in `projects/spike.yml` in `thetazero/box`.
+
+An image older than an event type refuses to start on a log that has one, as with `variant`. Once one is recorded, fix
+forward instead of going back.
 
 ## Backups
 

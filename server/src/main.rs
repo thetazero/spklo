@@ -33,7 +33,7 @@ fn error(code: StatusCode, message: impl Into<String>) -> Response {
 }
 
 fn games_json(log: &Log) -> Json<serde_json::Value> {
-    Json(json!({ "events": log.state().events, "games": log.state().games() }))
+    Json(json!({ "events": log.state().events, "games": log.state().games(), "variants": log.state().variants() }))
 }
 
 async fn games(State(app): Shared) -> impl IntoResponse {
