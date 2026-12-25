@@ -419,7 +419,7 @@ pub mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let mut log = Log::open(&dir.join("games.jsonl")).unwrap();
-        let game = |(win, lose): &Teams| Change::Game { era: Era::New, played: None, win: win.clone(), lose: lose.clone() };
+        let game = |(win, lose): &Teams| Change::Game { era: Era::New, played: None, win: win.clone(), lose: lose.clone(), score: None };
         if !games.is_empty() {
             log.append(0, games.iter().map(game).collect(), UNIX_EPOCH).unwrap();
         }

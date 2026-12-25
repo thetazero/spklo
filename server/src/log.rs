@@ -9,6 +9,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Deserializer, Serialize};
 
 pub type Team = [String; 2];
+/// The winners' points, then the losers'.
+pub type Score = [u8; 2];
 
 /// Which collection a game came from: the letters file of 2021, or everything since.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -29,8 +31,11 @@ pub enum Change {
         played: Option<String>,
         win: Team,
         lose: Team,
+        /// Only kept: nothing is worked out from it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        score: Option<Score>,
     },
-    /// A correction: only the fields it names change. `"played": null` takes the date away.
+    /// A correction: only the fields it names change. `"played": null` takes the date away, and `"score": null` the score.
     Fix {
         game: u64,
         #[serde(default, deserialize_with = "named", skip_serializing_if = "Option::is_none")]
@@ -39,6 +44,8 @@ pub enum Change {
         win: Option<Team>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lose: Option<Team>,
+        #[serde(default, deserialize_with = "named", skip_serializing_if = "Option::is_none")]
+        score: Option<Option<Score>>,
     },
     Remove { game: u64, why: String },
     /// `name` is `of` playing another way, such as left-handed: the same person, rated apart.
@@ -54,7 +61,7 @@ pub enum Change {
 }
 
 /// Tells a field that is there and null, `Some(None)`, from one that is not there, `None`.
-fn named<'de, D: Deserializer<'de>>(field: D) -> Result<Option<Option<String>>, D::Error> {
+fn named<'de, T: Deserialize<'de>, D: Deserializer<'de>>(field: D) -> Result<Option<Option<T>>, D::Error> {
     Option::deserialize(field).map(Some)
 }
 
@@ -78,6 +85,8 @@ pub struct Game {
     pub played: Option<String>,
     pub win: Team,
     pub lose: Team,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<Score>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -131,6 +140,9 @@ pub fn person<'a>(variants: &'a [Variant], name: &'a str) -> &'a str {
 fn check_game(game: &Game, variants: &[Variant]) -> Result<(), String> {
     if let Some(date) = &game.played {
         check_date(date)?;
+    }
+    if let Some([won, lost]) = game.score && won <= lost {
+        return Err(format!("the winners' points come first and are more: not {won}-{lost}"));
     }
     let players: Vec<&String> = game.win.iter().chain(&game.lose).collect();
     for (i, name) in players.iter().enumerate() {
@@ -193,13 +205,13 @@ impl State {
     fn apply(&mut self, change: &Change) -> Result<(), String> {
         let id = self.events + 1;
         match change {
-            Change::Game { era, played, win, lose } => {
-                let game = Game { id, era: *era, played: played.clone(), win: win.clone(), lose: lose.clone() };
+            Change::Game { era, played, win, lose, score } => {
+                let game = Game { id, era: *era, played: played.clone(), win: win.clone(), lose: lose.clone(), score: *score };
                 check_game(&game, &self.variants)?;
                 self.games.push(game);
             }
-            Change::Fix { game, played, win, lose } => {
-                if played.is_none() && win.is_none() && lose.is_none() {
+            Change::Fix { game, played, win, lose, score } => {
+                if played.is_none() && win.is_none() && lose.is_none() && score.is_none() {
                     return Err("a fix that changes nothing".into());
                 }
                 let i = self.find(*game)?;
@@ -207,6 +219,7 @@ impl State {
                 fixed.played = played.clone().unwrap_or(fixed.played);
                 fixed.win = win.clone().unwrap_or(fixed.win);
                 fixed.lose = lose.clone().unwrap_or(fixed.lose);
+                fixed.score = score.unwrap_or(fixed.score);
                 check_game(&fixed, &self.variants)?;
                 self.games[i] = fixed;
             }
@@ -365,7 +378,7 @@ mod tests {
         [a.into(), b.into()]
     }
     fn game(played: Option<&str>) -> Change {
-        Change::Game { era: Era::New, played: played.map(Into::into), win: team("Losha", "Neel"), lose: team("Simon", "Axel") }
+        Change::Game { era: Era::New, played: played.map(Into::into), win: team("Losha", "Neel"), lose: team("Simon", "Axel"), score: None }
     }
     fn add(log: &mut Log, changes: Vec<Change>) -> Result<(), AppendError> {
         log.append(log.state().events, changes, UNIX_EPOCH)
@@ -376,7 +389,7 @@ mod tests {
         let path = temp("replay");
         let mut log = Log::open(&path).unwrap();
         add(&mut log, vec![game(None), game(Some("2026-12-23")), game(None)]).unwrap();
-        let fix = Change::Fix { game: 2, played: None, win: None, lose: Some(team("Simon", "August")) };
+        let fix = Change::Fix { game: 2, played: None, win: None, lose: Some(team("Simon", "August")), score: None };
         add(&mut log, vec![fix]).unwrap();
         add(&mut log, vec![Change::Remove { game: 1, why: "twice".into() }]).unwrap();
         let games = log.state().games();
@@ -410,13 +423,38 @@ mod tests {
     }
 
     #[test]
+    fn a_score_is_kept_and_can_be_fixed_or_taken_away() {
+        let path = temp("score");
+        let mut log = Log::open(&path).unwrap();
+        let game = r#"{"type":"game","played":null,"win":["Losha","Neel"],"lose":["Simon","Axel"]"#;
+        send(&mut log, &format!(r#"[{game}}},{game},"score":[21,17]}}]"#)).unwrap();
+        let scores = |log: &Log| log.state().games().iter().map(|g| g.score).collect::<Vec<_>>();
+        assert_eq!(scores(&log), [None, Some([21, 17])]);
+        let lines = String::from_utf8(log.bytes().to_vec()).unwrap();
+        assert!(!lines.lines().next().unwrap().contains("score") && lines.ends_with(",\"score\":[21,17]}\n"), "{lines}");
+        // A fix of something else leaves it.
+        send(&mut log, r#"[{"type":"fix","game":2,"played":"2026-12-24"},{"type":"fix","game":1,"score":[25,23]}]"#).unwrap();
+        assert_eq!(scores(&log), [Some([25, 23]), Some([21, 17])]);
+        send(&mut log, r#"[{"type":"fix","game":1,"score":null}]"#).unwrap();
+        assert_eq!(scores(&log), [None, Some([21, 17])]);
+        assert_eq!(scores(&Log::open(&path).unwrap()), scores(&log));
+
+        let before = log.bytes().to_vec();
+        for bad in ["[17,21]", "[21,21]", "[21]", "[21,17,3]", "[21,-1]", "[300,17]", "\"21-17\""] {
+            assert!(send(&mut log, &format!(r#"[{game},"score":{bad}}}]"#)).is_err(), "{bad}");
+            assert!(send(&mut log, &format!(r#"[{{"type":"fix","game":2,"score":{bad}}}]"#)).is_err(), "{bad}");
+        }
+        assert_eq!(log.bytes(), before);
+    }
+
+    #[test]
     fn a_bad_event_records_none_of_them() {
         let path = temp("bad");
         let mut log = Log::open(&path).unwrap();
         let dated = |d: &str| game(Some(d));
-        let same = Change::Game { era: Era::New, played: None, win: team("Losha", "Neel"), lose: team("losha", "Axel") };
-        let blank = Change::Game { era: Era::New, played: None, win: team("Losha", ""), lose: team("Simon", "Axel") };
-        let nothing = Change::Fix { game: 1, played: None, win: None, lose: None };
+        let same = Change::Game { era: Era::New, played: None, win: team("Losha", "Neel"), lose: team("losha", "Axel"), score: None };
+        let blank = Change::Game { era: Era::New, played: None, win: team("Losha", ""), lose: team("Simon", "Axel"), score: None };
+        let nothing = Change::Fix { game: 1, played: None, win: None, lose: None, score: None };
         let missing = Change::Remove { game: 9, why: "x".into() };
         for bad in [dated("2026-02-29"), dated("2026-13-01"), dated("12/23/2026"), dated("2026-1é-1"), same, blank, nothing, missing] {
             let result = add(&mut log, vec![game(None), bad.clone()]);

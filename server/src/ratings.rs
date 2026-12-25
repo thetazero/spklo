@@ -300,7 +300,7 @@ mod tests {
         n.to_string()
     }
     fn game(played: Option<&str>, [a, b, c, d]: [u32; 4]) -> Change {
-        Change::Game { era: Era::New, played: played.map(Into::into), win: [name(a), name(b)], lose: [name(c), name(d)] }
+        Change::Game { era: Era::New, played: played.map(Into::into), win: [name(a), name(b)], lose: [name(c), name(d)], score: None }
     }
 
     /// Whatever happens to the log, following it gives what starting from nothing would.
@@ -315,8 +315,8 @@ mod tests {
                 game(Some("2026-12-20"), [3, 1, 2, 0]),
                 game(None, [91, 2, 1, 0]),
                 Change::Variant { name: "left".into(), of: Some(name(1)), how: Some("left-handed".into()) },
-                Change::Fix { game: 1, played: Some(Some("2026-12-22".into())), win: None, lose: None },
-                Change::Fix { game: 2, played: None, win: Some([name(3), name(2)]), lose: Some([name(1), name(92)]) },
+                Change::Fix { game: 1, played: Some(Some("2026-12-22".into())), win: None, lose: None, score: None },
+                Change::Fix { game: 2, played: None, win: Some([name(3), name(2)]), lose: Some([name(1), name(92)]), score: None },
                 game(Some("2026-12-24"), [0, 1, 2, 3]),
                 Change::Remove { game: 3, why: "twice".into() },
                 Change::Variant { name: "left".into(), of: None, how: None },
@@ -362,7 +362,7 @@ mod tests {
         };
         assert!(!starts_again(game(Some("2026-12-23"), [0, 1, 2, 3])));
         assert!(!starts_again(Change::Variant { name: "left".into(), of: Some(name(1)), how: Some("left-handed".into()) }));
-        assert!(!starts_again(Change::Fix { game: 30, played: Some(Some("2026-12-22".into())), win: None, lose: None }));
+        assert!(!starts_again(Change::Fix { game: 30, played: Some(Some("2026-12-22".into())), win: None, lose: None, score: None }));
         assert!(starts_again(Change::Remove { game: 31, why: "twice".into() }));
     }
 
@@ -441,7 +441,7 @@ mod tests {
         });
         until(&ratings, Option::is_some).await;
         for i in 0..20 {
-            let fix = Change::Fix { game: 1 + i % 5, played: None, win: Some([name(100 + i as u32), name(200)]), lose: None };
+            let fix = Change::Fix { game: 1 + i % 5, played: None, win: Some([name(100 + i as u32), name(200)]), lose: None, score: None };
             add(&mut log.lock().unwrap(), fix);
             ratings.wake();
             if i == 0 {

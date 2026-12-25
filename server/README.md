@@ -8,14 +8,16 @@ It works out the ratings too: see [docs/ratings.md](../docs/ratings.md).
 `/data/games.jsonl`, one JSON event a line, only ever added to. Replaying it gives the games.
 
 ```json
-{"id":404,"at":"2026-12-23T22:05:00Z","type":"game","era":"new","played":"2026-12-23","win":["Losha","Neel"],"lose":["Simon","Axel"]}
+{"id":404,"at":"2026-12-23T22:05:00Z","type":"game","era":"new","played":"2026-12-23","win":["Losha","Neel"],"lose":["Simon","Axel"],"score":[21,17]}
 {"id":405,"at":"2026-12-23T22:09:00Z","type":"fix","game":404,"lose":["Simon","August"]}
 {"id":406,"at":"2026-12-24T18:00:00Z","type":"remove","game":398,"why":"entered twice"}
 {"id":407,"at":"2026-12-24T18:05:00Z","type":"variant","name":"CrippleNeel","of":"Neel","as":"injured"}
 ```
 
 - `at` is when it was recorded (UTC); `played` is the day of the game, `null` where nobody kept it.
-- A `fix` changes only the fields it names; `"played":null` takes the date away.
+- A `fix` changes only the fields it names; `"played":null` takes the date away, and `"score":null` the score.
+- `score` is the winners' points, then the losers', and is left out when nobody kept it. It is only recorded: no rating or
+  page uses it.
 - A `variant` says a name is someone playing another way. They stay rated apart, but no game can have both in it, or two
   variants of one person. A later one for the same name replaces it; `"of":null` (without `as`) undoes it.
 - `era` is `old` for the letters-only file of 2021 and `new` for everything since.
@@ -29,7 +31,7 @@ It works out the ratings too: see [docs/ratings.md](../docs/ratings.md).
 | | |
 |---|---|
 | `GET /healthz` | 200 when the site is up, whatever the ratings do |
-| `GET /api/games` | `{"events": 406, "games": [{id, era, played, win, lose}], "variants": [{name, of, as}]}` |
+| `GET /api/games` | `{"events": 406, "games": [{id, era, played, win, lose, score?}], "variants": [{name, of, as}]}` |
 | `GET /api/log` | the log as it is on disk |
 | `GET /api/history` | `{"failed": null, "table": {version, newcomer, variants, games, players, chances, elos, stdevs}}` |
 | `GET /api/balanced?players=A&players=B…` | `{"version": 406, "matchups": [{difference, teams: [{players: [{name, elo, games}], elo, chance, together}]}]}` |
@@ -62,8 +64,8 @@ Merging to `main` publishes `ghcr.io/thetazero/spklo`. The version that is live 
 
 While `/healthz` doesn't answer, box shows [down.html](down.html) for every request.
 
-An image older than an event type refuses to start on a log that has one, as with `variant`. Once one is recorded, fix
-forward instead of going back.
+An image older than an event type or a field refuses to start on a log that has one, as with `variant` and `score`. Once one
+is recorded, fix forward instead of going back.
 
 ## Backups
 
