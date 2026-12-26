@@ -3,7 +3,7 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::{self, Thread};
 use std::time::Instant;
 use std::{fmt::Write as _, io, io::Write as _, process};
@@ -215,6 +215,7 @@ fn caught<T>(work: impl FnOnce() -> T) -> Option<T> {
 pub struct Ratings {
     thread: Thread,
     latest: watch::Receiver<Option<Outcome>>,
+    last: Arc<Mutex<(f64, bool)>>,
 }
 
 impl Ratings {
@@ -233,6 +234,8 @@ impl Ratings {
 
     fn keep(read: impl Fn() -> State + Send + 'static, mut rate: impl FnMut(&State) -> Published + Send + 'static) -> Ratings {
         let (publish, latest) = watch::channel(None);
+        let last = Arc::new(Mutex::new((0.0, false)));
+        let tell = last.clone();
         let work = move || -> () {
             let (mut done, mut good): (_, Outcome) = (None, None);
             loop {
@@ -244,6 +247,7 @@ impl Ratings {
                 }
                 let start = Instant::now();
                 let rated = caught(|| rate(&state));
+                *tell.lock().unwrap() = (start.elapsed().as_secs_f64(), rated.is_none());
                 done = Some(state.events);
                 let outcome = match rated {
                     Some(published) => {
@@ -261,13 +265,18 @@ impl Ratings {
             }
         };
         let thread = thread::Builder::new().name("ratings".into()).spawn(work).expect("a thread");
-        Ratings { thread: thread.thread().clone(), latest }
+        Ratings { thread: thread.thread().clone(), latest, last }
     }
 
     /// Of a server that could not rate any version.
     #[cfg(test)]
     pub fn none() -> Ratings {
         Ratings::keep(State::default, |_| panic!("for a test"))
+    }
+
+    /// How many seconds it last took, and whether it failed. 0 until it has been done once.
+    pub fn last(&self) -> (f64, bool) {
+        *self.last.lock().unwrap()
     }
 
     /// Says the log has changed. Does not wait, and cannot fail.
@@ -289,7 +298,7 @@ mod tests {
     use crate::log::{Change, Era, Log};
     use crate::whr::tests::{games, golden, league, log_with, rate, updated};
     use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-    use std::sync::{Mutex, mpsc};
+    use std::sync::mpsc;
     use serde_json::json;
     use std::time::{Duration, UNIX_EPOCH};
 
