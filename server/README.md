@@ -31,6 +31,7 @@ It works out the ratings too: see [docs/ratings.md](../docs/ratings.md).
 | | |
 |---|---|
 | `GET /healthz` | 200 when the site is up, whatever the ratings do |
+| `GET /metrics` | for Prometheus: how long requests took, by type and status, and how the ratings are doing. Totals only. Drawn at [peek.losha.dev/spike](https://peek.losha.dev/spike) |
 | `GET /api/games` | `{"events": 406, "games": [{id, era, played, win, lose, score?}], "variants": [{name, of, as}]}` |
 | `GET /api/log` | the log as it is on disk |
 | `GET /api/history` | `{"failed": null, "table": {version, newcomer, variants, games, players, chances, elos, stdevs}}` |

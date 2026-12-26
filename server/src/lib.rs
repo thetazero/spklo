@@ -2,6 +2,7 @@
 
 mod balanced;
 pub mod log;
+mod metrics;
 mod ratings;
 pub mod web;
 pub mod whr;

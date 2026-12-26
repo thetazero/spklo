@@ -2,12 +2,13 @@
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 use std::{env, io, process};
 
 use axum::Router;
-use axum::extract::{DefaultBodyLimit, Json, State};
+use axum::extract::{DefaultBodyLimit, Json, Request, State};
 use axum::http::{HeaderMap, StatusCode, Uri, header};
+use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use serde::Deserialize;
@@ -16,6 +17,7 @@ use sha2::{Digest, Sha256};
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::log::{AppendError, Change, Log};
+use crate::metrics::{self, Requests};
 use crate::ratings::{self, Ratings};
 use crate::balanced;
 
@@ -24,6 +26,7 @@ static FILES: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/files.rs"))
 struct App {
     log: Arc<Mutex<Log>>,
     ratings: Ratings,
+    requests: Requests,
     /// SHA-256 of the token that may write. Without one, nobody can.
     token: Option<[u8; 32]>,
 }
@@ -33,7 +36,7 @@ impl App {
     fn new(log: Log, token: Option<[u8; 32]>) -> App {
         let log = Arc::new(Mutex::new(log));
         let read = log.clone();
-        App { ratings: Ratings::start(move || read.lock().unwrap().state().clone()), log, token }
+        App { ratings: Ratings::start(move || read.lock().unwrap().state().clone()), requests: Requests::default(), log, token }
     }
 }
 
@@ -59,6 +62,30 @@ async fn raw_log(State(app): Shared) -> impl IntoResponse {
 /// if one of them is the reason, corrected.
 async fn healthz(State(app): Shared) -> impl IntoResponse {
     ([(header::CACHE_CONTROL, "no-store")], format!("ok, {} events\n", app.log.lock().unwrap().state().events))
+}
+
+/// Times every request, whatever it's answered.
+async fn timed(State(app): Shared, request: Request, next: Next) -> Response {
+    let (start, kind) = (Instant::now(), metrics::kind(request.uri().path()));
+    let response = next.run(request).await;
+    if let Some(kind) = kind {
+        app.requests.add(kind, response.status().as_u16(), start.elapsed());
+    }
+    response
+}
+
+async fn metrics_page(State(app): Shared) -> impl IntoResponse {
+    let mut page = String::new();
+    {
+        let log = app.log.lock().unwrap();
+        metrics::gauge(&mut page, "spike_games", "Games in the log.", log.state().games().len());
+        metrics::gauge(&mut page, "spike_events", "Lines in the log.", log.state().events);
+    }
+    let (seconds, failed) = app.ratings.last();
+    metrics::gauge(&mut page, "spike_rating_seconds", "How long the ratings last took to work out.", seconds);
+    metrics::gauge(&mut page, "spike_rating_failed", "1 if they couldn't be worked out the last time.", u8::from(failed));
+    app.requests.write(&mut page, "spike_request_seconds");
+    ([(header::CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8"), (header::CACHE_CONTROL, "no-store")], page)
 }
 
 /// The whole ratings table with its games, or 304 for a browser that has it.
@@ -155,9 +182,10 @@ async fn file(uri: Uri) -> Response {
     ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, cache)], *bytes).into_response()
 }
 
-fn router(app: App) -> Router {
+fn router(app: Arc<App>) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
+        .route("/metrics", get(metrics_page))
         .route("/api/games", get(games))
         .route("/api/log", get(raw_log))
         .route("/api/history", get(history))
@@ -165,7 +193,8 @@ fn router(app: App) -> Router {
         .route("/api/events", post(append))
         .fallback(get(file))
         .layer(DefaultBodyLimit::max(256 * 1024))
-        .with_state(Arc::new(app))
+        .layer(from_fn_with_state(app.clone(), timed))
+        .with_state(app)
 }
 
 fn parse_hash(hex: &str) -> Option<[u8; 32]> {
@@ -205,7 +234,7 @@ async fn serve() -> Result<(), String> {
         int.recv().await;
         process::exit(0)
     });
-    axum::serve(listener, router(App::new(log, token))).await.map_err(|e: io::Error| e.to_string())
+    axum::serve(listener, router(Arc::new(App::new(log, token)))).await.map_err(|e: io::Error| e.to_string())
 }
 
 /// The whole server: listens until it is told to stop.
@@ -223,6 +252,7 @@ mod tests {
     use super::*;
     use crate::whr::tests::{games, golden, log_with, rate};
     use axum::body::to_bytes;
+    use tower::ServiceExt;
     use serde_json::Value;
 
     fn app(name: &str, games: &[crate::whr::tests::Teams]) -> Arc<App> {
@@ -294,9 +324,31 @@ mod tests {
         assert_eq!(answer(&app("up-empty", &[])).await, (200, "ok, 0 events\n".into()));
 
         let log = log_with("up-unrated", &games(&golden()));
-        let app = Arc::new(App { log: Arc::new(Mutex::new(log)), ratings: Ratings::none(), token: None });
+        let app = Arc::new(App { log: Arc::new(Mutex::new(log)), ratings: Ratings::none(), requests: Requests::default(), token: None });
         assert_eq!(history(State(app.clone()), HeaderMap::new()).await.status(), 503);
         assert_eq!(answer(&app).await, (200, "ok, 414 events\n".into()));
+    }
+
+    #[tokio::test]
+    async fn metrics_say_how_long_each_type_of_request_took() {
+        let app = app("metrics", &games(&golden()));
+        caught_up(&app).await;
+        let routes = router(app.clone());
+        let ask = async |path: &str| {
+            let request = Request::builder().uri(path).body(axum::body::Body::empty()).unwrap();
+            let body = routes.clone().oneshot(request).await.unwrap().into_body();
+            String::from_utf8(to_bytes(body, usize::MAX).await.unwrap().to_vec()).unwrap()
+        };
+        for path in ["/api/history", "/api/history", "/api/balanced", "/nothing", "/healthz", "/metrics"] {
+            ask(path).await;
+        }
+        let page = ask("/metrics").await;
+        let counts: Vec<_> = page.lines().filter_map(|l| l.strip_prefix("spike_request_seconds_count")).collect();
+        let types = [r#"{type="balanced",status="4xx"} 1"#, r#"{type="file",status="4xx"} 1"#, r#"{type="history",status="2xx"} 2"#];
+        assert_eq!(counts, types);
+        assert!(page.contains("\nspike_games 414\n") && page.contains("\nspike_rating_failed 0\n"), "{page}");
+        let took = page.lines().find_map(|l| l.strip_prefix("spike_rating_seconds ")).unwrap();
+        assert!(took.parse::<f64>().unwrap() > 0.0);
     }
 
     #[tokio::test]
