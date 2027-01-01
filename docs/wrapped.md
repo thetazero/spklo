@@ -169,7 +169,7 @@ A climb is only a headline or a record if it is bigger than the ± of the rating
 | Few games this year, 30 or more in all | The first card is about the year. The rest is about all their years and starts with "Since 2021,". |
 | Fewer than 5 games as a variant | No second line. The first card says "You played 3 of them left-handed." |
 | Link to a variant | Leads to the person's own. Someone without a story, or an unknown year, gets a plain page. |
-| Renamed player | **Not handled:** the link with the old name finds nobody. |
+| Renamed player | The old name's link leads to the new one if `RENAMED` in `pages.tsx` has it. Otherwise it finds nobody. |
 | New facts in later years | **Not handled:** they would also change the stories of earlier years. |
 
 **A rating line has no hindsight.** Each point is the rating as it was right after that game, and later games do not change it. Only the last point is the rating at the end of the year, from all the games up to then, so it agrees with the big number, the place and the players page.
