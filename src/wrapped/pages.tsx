@@ -12,6 +12,9 @@ import { makeYear, type Year } from './year'
 
 const link = (year: number, name: string) => `/wrapped/${year}/player/${encodeURIComponent(name)}`
 
+/** Names spelled wrong when the links of 2026 went out, and what they became. */
+const RENAMED: Record<string, string> = { 'Mathew Short': 'Matthew Short' }
+
 /** The year in the address. */
 function useYear(history: History): Year {
   const year = Number(useParams().year)
@@ -44,9 +47,10 @@ export function WrappedPage({ history }: { history: History }) {
 export function WrappedPlayerPage({ history }: { history: History }) {
   const { name = '' } = useParams()
   const year = useYear(history)
-  const story = useMemo(() => makeStory(year, name), [year, name])
+  // The old name first, so that its link also works until the games are renamed.
+  const story = useMemo(() => makeStory(year, name) ?? makeStory(year, RENAMED[name] ?? name), [year, name])
   if (!story) return <Nothing />
-  // A variant's link leads to the person's.
+  // A variant's link leads to the person's, and an old name's to the new one.
   if (story.name !== name) return <Navigate to={link(year.year, story.name)} replace />
   return (
     <Deck

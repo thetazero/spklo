@@ -61,6 +61,12 @@ it('is a plain page for a name or a year without one', () => {
   }
 })
 
+it('leads from a name that was spelled wrong to the right one', () => {
+  open('/wrapped/2026/player/Mathew%20Short')
+  expect(heading()).toContain('Matthew Short, your 2026')
+  expect(page.querySelector('[role=dialog]')!.getAttribute('aria-label')).toBe('Matthew Short, 2026')
+})
+
 it('goes on and back by key, tap and button, and never past either end', () => {
   open('/wrapped/2026/player/LoshaLeft')
   expect(segments()).toBe('Card 1 of 8')
